@@ -209,6 +209,23 @@ const Templates = (() => {
         {"name": "Bars 1-12", "bars": 12, "play": {"Voices": "AAAABBBBCCCC", "Low voices": "AAAABBBBCCCC"}}
       ]
     },
+    // Hot Cross Buns: traditional English nursery rhyme (public domain), written out by hand.
+    // Three notes (E D C), then one note per beat: the classic first tune on a recorder.
+    {
+      id: 'hot-cross-buns', label: 'Hot Cross Buns', blurb: '100 BPM \u00b7 the easiest first tune: recorder, then chords, then bass',
+      bpm: 100, kit: 'acoustic', swing: 0, key: { root: 0, scale: 'major' },
+      drums: [],
+      synths: [
+        {"name": "Recorder", "instrument": "gm-recorder", "bars": 4, "A": [[0, 64, 4], [4, 62, 4], [8, 60, 8], [16, 64, 4], [20, 62, 4], [24, 60, 8], [32, 60, 2], [34, 60, 2], [36, 60, 2], [38, 60, 2], [40, 62, 2], [42, 62, 2], [44, 62, 2], [46, 62, 2], [48, 64, 4], [52, 62, 4], [56, 60, 8]]},
+        {"name": "Chords", "instrument": "real-piano", "bars": 4, "A": [[0, 48, 32], [0, 52, 32], [0, 55, 32], [32, 48, 8], [32, 52, 8], [32, 55, 8], [40, 47, 8], [40, 50, 8], [40, 55, 8], [48, 48, 16], [48, 52, 16], [48, 55, 16]]},
+        {"name": "Bass", "instrument": "real-cello", "bars": 4, "A": [[0, 36, 32], [32, 36, 8], [40, 31, 8], [48, 36, 16]]}
+      ],
+      sections: [
+        {"name": "Tune alone", "bars": 4, "play": {"Recorder": "AAAA"}},
+        {"name": "Add chords", "bars": 4, "play": {"Recorder": "AAAA", "Chords": "AAAA"}},
+        {"name": "Full band", "bars": 4, "play": {"Recorder": "AAAA", "Chords": "AAAA", "Bass": "AAAA"}}
+      ]
+    },
     {
       id: 'blank', label: 'Blank', blurb: 'Kick, snare, clap, hats and an 808 — all empty',
       bpm: 90, kit: 'trap', swing: 0, key: null,
