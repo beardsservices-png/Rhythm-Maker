@@ -18,6 +18,7 @@ const StartScreen = (() => {
 
   function choose(id) {
     return begin(() => {
+      window.dispatchEvent(new Event('bhs:new-project'));
       if (id === 'demo') Project.reset();
       else Project.restore(Templates.build(id));
       $('projName').value = '';
@@ -109,7 +110,7 @@ const StartScreen = (() => {
     try { taken = ((await (await fetch('/api/projects')).json()).names) || []; } catch (_) { /* offline: save will say so */ }
     for (let i = 2; taken.includes(name); i++) name = `${base} ${i}`;
     const sum = spec._summary;
-    await begin(() => { Project.restore(Templates.fromSpec(spec)); $('projName').value = name; });
+    await begin(() => { window.dispatchEvent(new Event('bhs:new-project')); Project.restore(Templates.fromSpec(spec)); $('projName').value = name; });
     fileMsg.hidden = true;
     App.msg(`Opened "${name}": ${sum.tracks} tracks, ${sum.bars} bars. Saving it to your library…`);
     const saveBtn = $('saveBtn');

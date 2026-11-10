@@ -24,13 +24,27 @@
     });
   }
 
-  async function save() {
-    let name = (nameIn.value || '').trim();
-    if (!name) {
-      name = (prompt('Name this track') || '').trim();
+  // The name of the saved track that is open right now. Saving under THIS name just
+  // updates it; saving under any other name that already exists asks first.
+  let loadedName = '';
+  const cleanName = (n) => String(n || '').replace(/[^a-z0-9 _-]+/gi, ' ').replace(/\s+/g, ' ').trim().slice(0, 64);
+
+  async function savedNames() {
+    try { return ((await (await fetch('/api/projects')).json()).names) || []; } catch (_) { return []; }
+  }
+
+  /** asCopy: always ask for a name, starting from "<current> copy", so the original is never touched. */
+  async function save(asCopy) {
+    let name = cleanName(nameIn.value);
+    if (asCopy === true || !name) {
+      const start = asCopy === true && name ? name + ' copy' : '';
+      name = cleanName(prompt(asCopy === true ? 'Save a copy as…' : 'Name this track', start));
       if (!name) return;
-      nameIn.value = name;
     }
+    if (name !== loadedName && (await savedNames()).includes(name)) {
+      if (!confirm(`"${name}" is already saved. Replace it?\n\n(Its old version is kept — Open → ⟲ brings it back. To keep both, press Cancel and use Save as… with a new name.)`)) return;
+    }
+    nameIn.value = name;
     saveBtn.disabled = true;
     App.msg('Saving…');
     try {
@@ -52,6 +66,7 @@
         });
         if (up.ok) uploaded++;
       }
+      loadedName = name;
       App.msg(`Saved "${name}"` + (uploaded ? ` with ${uploaded} audio clip${uploaded === 1 ? '' : 's'}.` : '.'));
     } catch (e) {
       App.msg('Could not save: ' + e.message, true);
@@ -60,10 +75,10 @@
     }
   }
 
-  async function load(name) {
+  async function load(name, versionId) {
     App.msg('Opening…');
     try {
-      const res = await fetch('/api/projects/' + encodeURIComponent(name));
+      const res = await fetch('/api/projects/' + encodeURIComponent(name) + (versionId ? '/versions/' + versionId : ''));
       if (!res.ok) throw new Error('not found');
       const { data } = await res.json();
       if (Transport.isPlaying) Transport.stop();
@@ -82,6 +97,15 @@
           restored++;
         } catch (_) { /* one missing clip shouldn't fail the whole load */ }
       }
+      if (versionId) {
+        // An older version opens as its own new name, so saving it can't replace the newer one by accident.
+        loadedName = '';
+        nameIn.value = cleanName(name + ' older');
+        App.select(Project.tracks()[0] && Project.tracks()[0].id);
+        App.msg(`Opened an older version of "${name}" as "${nameIn.value}". Press Save to keep it — "${name}" itself is untouched.`);
+        return;
+      }
+      loadedName = name;
       nameIn.value = name;
       App.select(Project.tracks()[0] && Project.tracks()[0].id);
       App.msg(`Opened "${name}"` + (restored ? ` with ${restored} audio clip${restored === 1 ? '' : 's'}.` : '.'));
@@ -110,12 +134,27 @@
         b.className = 'menuitem';
         b.textContent = n;
         b.addEventListener('click', () => { $('openMenu').hidden = true; load(n); });
+        const h = document.createElement('button');
+        h.className = 'mini';
+        h.textContent = '\u27F2';
+        h.title = 'Older versions of this track';
+        h.addEventListener('click', async (e) => {
+          e.stopPropagation();
+          let versions = [];
+          try { versions = ((await (await fetch('/api/projects/' + encodeURIComponent(n) + '/versions')).json()).versions) || []; } catch (_) { /* offline */ }
+          if (!versions.length) { App.msg(`"${n}" has no older versions yet — one is kept each time it is replaced.`); return; }
+          $('openMenu').hidden = true;
+          App.menu($('openBtn'), [{ heading: `Older versions of ${n}` }].concat(versions.map(v => ({
+            label: new Date(v.savedAt).toLocaleString([], { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' }),
+            act: () => load(n, v.id)
+          }))));
+        });
         const x = document.createElement('button');
         x.className = 'mini danger';
         x.textContent = '×';
         x.title = 'Delete';
         x.addEventListener('click', () => remove(n));
-        row.appendChild(b); row.appendChild(x);
+        row.appendChild(b); row.appendChild(h); row.appendChild(x);
         listEl.appendChild(row);
       });
     } catch (e) {
@@ -123,8 +162,10 @@
     }
   }
 
-  saveBtn.addEventListener('click', save);
+  saveBtn.addEventListener('click', () => save());
+  $('saveAsBtn').addEventListener('click', () => save(true));
   nameIn.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); save(); } });
+  nameIn.addEventListener('input', () => { /* typing a different name makes Save a new copy */ });
   $('openBtn').addEventListener('click', (e) => { refresh(); App.togglePop($('openMenu'), e.currentTarget); });
   $('newProjBtn').addEventListener('click', () => {
     $('openMenu').hidden = true;
@@ -136,6 +177,8 @@
     if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 's') { e.preventDefault(); save(); }
   });
 
+  // Starting something new (a template, a song file, a blank) is not the open track any more.
+  window.addEventListener('bhs:new-project', () => { loadedName = ''; });
   window.__bhsCollect = collect;
   window.__bhsLoad = load;
 })();

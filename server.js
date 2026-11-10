@@ -201,6 +201,11 @@ function writeModeStore(mode, store) {
 
 const PROJECT_DIR = path.join(DATA_DIR, 'projects');
 const AUDIO_DIR = path.join(DATA_DIR, 'audio');
+// Every time a saved track is replaced, the version it replaced is kept here
+// (project-history/<name>/<timestamp>.json, the newest HISTORY_KEEP of them),
+// so a save over the wrong name can always be taken back. Not listed as a track.
+const HISTORY_DIR = path.join(DATA_DIR, 'project-history');
+const HISTORY_KEEP = 10;
 const MAX_AUDIO_BYTES = 25 * 1024 * 1024;
 
 function safeName(n) {
@@ -210,6 +215,21 @@ function safeName(n) {
 function ensureDirs() {
   if (!fs.existsSync(PROJECT_DIR)) fs.mkdirSync(PROJECT_DIR, { recursive: true });
   if (!fs.existsSync(AUDIO_DIR)) fs.mkdirSync(AUDIO_DIR, { recursive: true });
+}
+
+/** Before a track is replaced, keep what it was (unless nothing changed). */
+function keepOldVersion(name, file, nextText) {
+  try {
+    if (!fs.existsSync(file)) return;
+    const prev = fs.readFileSync(file, 'utf8');
+    const strip = (t) => t.replace(/"savedAt":\s*"[^"]*",?/, '');
+    if (strip(prev) === strip(nextText)) return;                 // a re-save with no changes
+    const dir = path.join(HISTORY_DIR, name);
+    fs.mkdirSync(dir, { recursive: true });
+    fs.writeFileSync(path.join(dir, `${Date.now()}.json`), prev);
+    fs.readdirSync(dir).filter(f => /^\d+\.json$/.test(f)).sort((a, b) => parseInt(b, 10) - parseInt(a, 10))
+      .slice(HISTORY_KEEP).forEach(f => { try { fs.unlinkSync(path.join(dir, f)); } catch (_) { /* gone already */ } });
+  } catch (e) { console.error('history:', e.message); }   // never block a save over a backup
 }
 
 function json(res, code, obj) {
@@ -235,6 +255,7 @@ async function handleProjects(req, res, urlObj) {
   const name = parts[2] ? safeName(decodeURIComponent(parts[2])) : null;
   const isAudio = parts[3] === 'audio';
   const slot = parts[4] != null ? String(parseInt(parts[4], 10)) : null;
+  const isVersions = parts[3] === 'versions';
 
   if (req.method === 'GET' && !name) {
     const names = fs.existsSync(PROJECT_DIR)
@@ -244,6 +265,26 @@ async function handleProjects(req, res, urlObj) {
   }
 
   if (!name) return json(res, 400, { error: 'Missing or invalid project name.' });
+
+  if (isVersions) {
+    const dir = path.join(HISTORY_DIR, name);
+    if (req.method !== 'GET') return json(res, 405, { error: 'Method not allowed.' });
+    if (!parts[4]) {
+      const versions = fs.existsSync(dir)
+        ? fs.readdirSync(dir).filter(f => /^\d+\.json$/.test(f)).map(f => f.slice(0, -5)).sort((a, b) => b - a)
+          .map(id => ({ id, savedAt: new Date(+id).toISOString() }))
+        : [];
+      return json(res, 200, { name, versions });
+    }
+    const id = String(parts[4]).replace(/[^0-9]/g, '');
+    const vfile = path.join(dir, `${id}.json`);
+    if (!id || !fs.existsSync(vfile)) return json(res, 404, { error: 'No such version.' });
+    try {
+      return json(res, 200, { name, id, data: JSON.parse(fs.readFileSync(vfile, 'utf8')) });
+    } catch (e) {
+      return json(res, 500, { error: 'That version is corrupt.' });
+    }
+  }
 
   if (isAudio) {
     if (slot == null || !/^\d+$/.test(slot)) return json(res, 400, { error: 'Bad slot.' });
@@ -286,7 +327,9 @@ async function handleProjects(req, res, urlObj) {
     try {
       const raw = await readBody(req);
       const body = JSON.parse(raw || '{}');
-      fs.writeFileSync(file, JSON.stringify(body.data ?? body, null, 2));
+      const next = JSON.stringify(body.data ?? body, null, 2);
+      keepOldVersion(name, file, next);
+      fs.writeFileSync(file, next);
       return json(res, 200, { ok: true });
     } catch (e) {
       return json(res, 400, { error: 'Invalid request body.' });
