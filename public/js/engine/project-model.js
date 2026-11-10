@@ -24,6 +24,8 @@ const Project = (() => {
   const STEPS_PER_BAR = 16;
   const NAMES = ['A', 'B', 'C', 'D'];
   const COUNT = 4;
+  // Longest section / audio clip, in bars. A whole symphony movement is hundreds of bars at a slow tempo.
+  const MAX_LONG_BARS = 400;
   const OFF = -1;
 
   let state = null;
@@ -115,7 +117,7 @@ const Project = (() => {
   /** Pattern length in bars. Growing repeats what's there, so it keeps playing the same. */
   function setTrackBars(id, bars) {
     const t = track(id); if (!t) return;
-    bars = Math.max(1, Math.min(t.kind === 'audio' ? 64 : 4, bars | 0));
+    bars = Math.max(1, Math.min(t.kind === 'audio' ? MAX_LONG_BARS : 4, bars | 0));
     if (bars === t.bars) return;
     if (t.patterns) {
       const oldSteps = t.bars * STEPS_PER_BAR, newSteps = bars * STEPS_PER_BAR;
@@ -431,7 +433,7 @@ const Project = (() => {
 
   function setSectionBars(id, bars) {
     const s = section(id); if (!s) return;
-    bars = Math.max(1, Math.min(64, bars | 0));
+    bars = Math.max(1, Math.min(MAX_LONG_BARS, bars | 0));
     if (bars === s.bars) return;
     Object.keys(s.cells).forEach(tid => {
       const c = s.cells[tid];
@@ -490,7 +492,7 @@ const Project = (() => {
   function replaceSections(list) {
     if (!list || !list.length) return;
     state.sections = list.map((x, i) => {
-      const bars = Math.max(1, Math.min(64, x.bars | 0 || 4));
+      const bars = Math.max(1, Math.min(MAX_LONG_BARS, x.bars | 0 || 4));
       const s = { id: 's' + (state.nextId++), name: String(x.name || ('Section ' + (i + 1))).slice(0, 24), bars, solo: (x.solo || []).filter(id => track(id)), cells: {} };
       state.tracks.forEach(t => {
         const src = (x.cells || {})[t.id];

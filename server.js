@@ -206,7 +206,7 @@ const AUDIO_DIR = path.join(DATA_DIR, 'audio');
 // so a save over the wrong name can always be taken back. Not listed as a track.
 const HISTORY_DIR = path.join(DATA_DIR, 'project-history');
 const HISTORY_KEEP = 10;
-const MAX_AUDIO_BYTES = 25 * 1024 * 1024;
+const MAX_AUDIO_BYTES = 150 * 1024 * 1024;   // a long recording kept as MP3 is ~20 MB; as WAV it would be ~10x that
 
 function safeName(n) {
   return String(n || '').replace(/[^a-z0-9 _-]/gi, '').trim().slice(0, 64);
@@ -293,7 +293,9 @@ async function handleProjects(req, res, urlObj) {
     if (req.method === 'GET') {
       if (!fs.existsSync(file)) return json(res, 404, { error: 'No audio for that slot.' });
       const buf = fs.readFileSync(file);
-      res.writeHead(200, { 'Content-Type': 'audio/wav', 'Content-Length': buf.length });
+      // Clips are kept as the file they came in as (WAV or MP3): say which.
+      const isMp3 = buf.length > 3 && (buf.slice(0, 3).toString() === 'ID3' || (buf[0] === 0xff && (buf[1] & 0xe0) === 0xe0));
+      res.writeHead(200, { 'Content-Type': isMp3 ? 'audio/mpeg' : 'audio/wav', 'Content-Length': buf.length });
       return res.end(buf);
     }
     if (req.method === 'POST') {

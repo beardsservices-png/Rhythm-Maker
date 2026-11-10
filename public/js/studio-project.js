@@ -27,6 +27,14 @@
   // The name of the saved track that is open right now. Saving under THIS name just
   // updates it; saving under any other name that already exists asks first.
   let loadedName = '';
+
+  // Audio clips are saved as the file they came in as (an MP3 stays an MP3), not re-made into a WAV:
+  // a 7-minute piece is ~7 MB as MP3 and ~75 MB as WAV. `originals` holds those bytes per clip;
+  // `synced` remembers which clips the server already has under which name, so Save does not
+  // send a long recording again every time. Clips with no original (a recorded take) are sent as WAV.
+  const originals = new Map();          // audioId -> { bytes: ArrayBuffer, type }
+  const synced = new Set();             // "name|audioId"
+  window.__bhsKeepOriginal = (audioId, bytes, type) => { originals.set(audioId, { bytes, type }); };
   const cleanName = (n) => String(n || '').replace(/[^a-z0-9 _-]+/gi, ' ').replace(/\s+/g, ' ').trim().slice(0, 64);
 
   async function savedNames() {
@@ -57,17 +65,22 @@
       if (!res.ok) throw new Error('the server refused it (' + res.status + ')');
 
       const ids = new Set(Project.tracks().filter(t => t.kind === 'audio').map(t => t.audioId));
-      let uploaded = 0;
+      let uploaded = 0, failed = 0;
       for (const id of ids) {
         const buf = Project.getAudio(id);
         if (!buf) continue;
+        if (synced.has(name + '|' + id)) continue;                 // the server already has this one
+        const orig = originals.get(id);
         const up = await fetch(`/api/projects/${encodeURIComponent(name)}/audio/${id}`, {
-          method: 'POST', headers: { 'Content-Type': 'audio/wav' }, body: WavCodec.toBlob(buf)
+          method: 'POST',
+          headers: { 'Content-Type': orig ? (orig.type || 'application/octet-stream') : 'audio/wav' },
+          body: orig ? new Blob([orig.bytes], { type: orig.type || 'application/octet-stream' }) : WavCodec.toBlob(buf)
         });
-        if (up.ok) uploaded++;
+        if (up.ok) { uploaded++; synced.add(name + '|' + id); } else failed++;
       }
+      if (failed) App.msg(`Saved "${name}", but ${failed} audio clip${failed === 1 ? '' : 's'} could not be sent (too big for the server?). They will not be there next time you open it.`, true);
       loadedName = name;
-      App.msg(`Saved "${name}"` + (uploaded ? ` with ${uploaded} audio clip${uploaded === 1 ? '' : 's'}.` : '.'));
+      if (!failed) App.msg(`Saved "${name}"` + (uploaded ? ` with ${uploaded} audio clip${uploaded === 1 ? '' : 's'}.` : '.'));
     } catch (e) {
       App.msg('Could not save: ' + e.message, true);
     } finally {
@@ -83,6 +96,7 @@
       const { data } = await res.json();
       if (Transport.isPlaying) Transport.stop();
       const ctx = App.ensureAudio();
+      originals.clear(); synced.clear();                // clips belong to ONE open track
       Project.restore(data);
       window.dispatchEvent(new CustomEvent('bhs:apply-fx', { detail: { fx: data.fx || Effects.serialize() } }));
       if (data.mixer) { Mixer.restore(data.mixer); window.dispatchEvent(new CustomEvent('bhs:mixer-restored')); }
@@ -93,7 +107,10 @@
         try {
           const a = await fetch(`/api/projects/${encodeURIComponent(name)}/audio/${t.audioId}`);
           if (!a.ok) continue;
-          Project.setAudio(t.audioId, await WavCodec.decode(ctx, await a.arrayBuffer()));
+          const bytes = await a.arrayBuffer();
+          Project.setAudio(t.audioId, await WavCodec.decode(ctx, bytes));      // WAV or MP3: the browser's own decoder
+          originals.set(t.audioId, { bytes, type: a.headers.get('Content-Type') || 'audio/wav' });
+          if (!versionId) synced.add(name + '|' + t.audioId);                   // the server already has it under this name
           restored++;
         } catch (_) { /* one missing clip shouldn't fail the whole load */ }
       }
@@ -178,7 +195,7 @@
   });
 
   // Starting something new (a template, a song file, a blank) is not the open track any more.
-  window.addEventListener('bhs:new-project', () => { loadedName = ''; });
+  window.addEventListener('bhs:new-project', () => { loadedName = ''; originals.clear(); synced.clear(); });
   window.__bhsCollect = collect;
   window.__bhsLoad = load;
 })();

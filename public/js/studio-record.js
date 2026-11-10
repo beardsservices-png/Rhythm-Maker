@@ -94,9 +94,12 @@
     for (const f of files) {
       App.msg('Loading ' + f.name + '…');
       try {
-        const buffer = await ac.decodeAudioData(await f.arrayBuffer());
-        const bars = Math.max(1, Math.min(64, Math.round(buffer.duration / barSec())));
+        const bytes = await f.arrayBuffer();
+        const buffer = await ac.decodeAudioData(bytes.slice(0));
+        const bars = Math.max(1, Math.min(400, Math.round(buffer.duration / barSec())));
         const t = addAudioTrack(buffer, bars, f.name.replace(/\.[^.]+$/, '').slice(0, 40));
+        // Keep the file as it came (an MP3 is ~10x smaller than the WAV Save would otherwise make of it).
+        if (window.__bhsKeepOriginal) window.__bhsKeepOriginal(t.audioId, bytes, f.type || 'audio/mpeg');
         App.msg(`Added "${t.name}" — ${buffer.duration.toFixed(1)}s, looping every ${bars} bar${bars === 1 ? '' : 's'}. Its waveform is below.`);
       } catch (e) {
         App.msg('Could not read ' + f.name + ' — is it an audio file?', true);
