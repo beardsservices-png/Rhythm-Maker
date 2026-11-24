@@ -492,6 +492,16 @@
     window.dispatchEvent(new CustomEvent('bhs:play-track', { detail: { id: t.id } }));
     App.msg(`Added ${t.name}. It's open in the editor below — click in the piano roll to add notes, or play the keys at the bottom.`);
   }
+  /** Name a new part, then record it from the microphone straight into its pattern A. */
+  function voicePart(kind) {
+    const name = (prompt(kind === 'drum' ? 'Name this drum lane' : 'Name this instrument', kind === 'drum' ? 'My taps' : 'My hum') || '').trim().slice(0, 24);
+    if (!name) return;
+    const t = kind === 'drum'
+      ? Project.addTrack({ kind: 'drum', name: uniqueName(name), sound: { kit: Project.kit(), role: 'perc' }, bars: 2 })
+      : Project.addTrack({ kind: 'synth', name: uniqueName(name), instrument: 'real-piano', bars: 4 });
+    editTrack(t.id);
+    VoiceIn.fill(t.id);
+  }
   function addDrum(role) {
     const t = Project.addTrack({ kind: 'drum', name: uniqueName(DrumKits.roleLabel(role)), sound: { kit: Project.kit(), role } });
     editTrack(t.id);
@@ -522,7 +532,10 @@
   }
   document.getElementById('addTrackBtn').addEventListener('click', (e) => {
     const anchor = e.currentTarget;
-    const items = [{ heading: 'Instruments — play on the keys' }];
+    const items = [{ heading: 'From my voice — hum or tap, then name it' }];
+    items.push({ label: '\uD83C\uDFA4 Hum a tune \u2192 a new instrument\u2026', act: () => setTimeout(() => voicePart('synth'), 0) });
+    items.push({ label: '\uD83C\uDFA4 Tap or beatbox \u2192 a new drum lane\u2026', act: () => setTimeout(() => voicePart('drum'), 0) });
+    items.push({ heading: 'Instruments — play on the keys' });
     const groups = [];
     Instruments.list().forEach(i => { if (!groups.includes(i.group)) groups.push(i.group); });
     groups.forEach(g => {

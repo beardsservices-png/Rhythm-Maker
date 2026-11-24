@@ -758,3 +758,7 @@ body.studio:not(.tips) .tip { display: none; }
 .selbar b { font-weight: normal; color: #bcd6f2; margin-right: 4px; }
 .roll.selecting .roll-lane { touch-action: none; cursor: crosshair; }
 .roll.selecting .rnote { cursor: pointer; }
+
+/* 🎤 hum / tap in */
+.micbtn { color: var(--amber); }
+body.voicing .micbtn { opacity: .5; pointer-events: none; }

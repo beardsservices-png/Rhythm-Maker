@@ -242,6 +242,7 @@
     head.appendChild(kl);
     head.appendChild(btn('', 'Copy beat to…', 'Copy every lane\'s current pattern to another letter', (e, b) => copyMenu(sel, b, true)));
     head.appendChild(btn('', 'Copy lane to…', 'Copy this lane\'s pattern to another letter, or to another drum lane', (e, b) => copyMenu(sel, b, false)));
+    head.appendChild(btn('micbtn', '\uD83C\uDFA4 Tap in', `Record yourself tapping, clicking or beatboxing into ${sel.name} ${NAMES[sel.edit]}: a count-in, then ${sel.bars} bar${sel.bars === 1 ? '' : 's'}. Each tap becomes a hit (headphones on)`, () => VoiceIn.fill(sel.id)));
     head.appendChild(btn('', 'Clear lane', `Empty ${sel.name} ${NAMES[sel.edit]} (locked steps stay)`, () => Project.clearPattern(sel.id, sel.edit)));
     head.appendChild(lockButton('drum'));
     root.appendChild(head);
@@ -464,6 +465,7 @@
     nll.appendChild(nl);
     head.appendChild(nll);
     head.appendChild(btn('', 'Copy to…', 'Copy this pattern to another letter, or to another instrument', (e, b) => copyMenu(t, b, false)));
+    head.appendChild(btn('micbtn', '\uD83C\uDFA4 Hum in', `Record yourself humming or singing into ${t.name} ${NAMES[t.edit]}: a count-in, then ${t.bars} bar${t.bars === 1 ? '' : 's'}. Your tune becomes the notes (headphones on)`, () => VoiceIn.fill(t.id)));
     head.appendChild(btn('', 'Transpose…', 'Move the notes of one bar, or all of them, up or down — an octave, a whole step, a half step', (e, b) => transposeMenu(t, b)));
     head.appendChild(btn('', 'Clear', `Empty ${NAMES[t.edit]} (locked notes stay)`, () => Project.clearPattern(t.id, t.edit)));
     head.appendChild(lockButton('roll'));

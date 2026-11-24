@@ -39,6 +39,7 @@
   Recorder.onChange((s) => {
     paint(s.state);
     if (s.countingIn) recBtn.innerHTML = '1 · 2 · 3 · 4…';
+    if (window.__bhsVoiceCapture) return;        // 🎤 Hum in / Tap in is using the recorder: its take is not a track
     if (s.error) App.msg('Nothing was captured (' + s.error + '). Try again — keep it under a minute.', true);
     if (s.done && s.take) {
       const src = s.take.source;
