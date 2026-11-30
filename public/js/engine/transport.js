@@ -29,7 +29,8 @@ const Transport = (() => {
   const TICK_MS = 25;         // how often we top that up
   // How well the clock keeps up: a step scheduled after its own time was late
   // (the page was too busy to top the queue up in time) — that is a hiccup you hear.
-  const health = { steps: 0, late: 0, lateMaxMs: 0 };
+  // late = any step more than 5 ms behind; heard = late enough to hear (30 ms or more).
+  const health = { steps: 0, late: 0, heard: 0, lateMaxMs: 0 };
   // The visual clock runs on requestAnimationFrame, which never fires in a page that
   // isn't drawn (the Studio running hidden on the TV). A plain timer stands in then.
   let lastRaf = 0;
@@ -119,6 +120,7 @@ const Transport = (() => {
       health.steps++;
       const lateBy = ac.currentTime - nextStepTime;
       if (lateBy > 0.005) { health.late++; health.lateMaxMs = Math.max(health.lateMaxMs, Math.round(lateBy * 1000)); }
+      if (lateBy >= 0.030) health.heard++;
       const pos = positionOf(currentStep);
       const loopStep = loopEnabled
         ? loopStart + ((currentStep - loopStart) % loopLength + loopLength) % loopLength

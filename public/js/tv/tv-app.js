@@ -1322,8 +1322,9 @@
   if (layout.one) { const w = store.get('bhs.tv.layout', null); if (w && WINS[w.ws]) ws = w.ws; }
   TvClient.setWhere(savedWhere === 'tv' || savedWhere === 'pc' ? savedWhere : (TvInput.inApp ? 'tv' : 'pc'));
 
-  // ── is the TV fast enough? A late step is a hiccup you hear. The badge says so, and a few
-  // numbers go to the server log (/api/tv/report) so it can be checked without anyone at the TV. ──
+  // ── is the TV fast enough? The badge lights only for a step late enough to hear (30 ms or more, Brian
+  // 30 Nov 2026: tiny blips nobody hears were lighting it) or a real dropout. Every late step still goes
+  // to the server log (/api/tv/report) so it can be checked without anyone at the TV. ──
   const longTasks = { n: 0, max: 0 };
   try { new PerformanceObserver((l) => l.getEntries().forEach(e => { longTasks.n++; longTasks.max = Math.max(longTasks.max, e.duration); })).observe({ type: 'longtask', buffered: false }); } catch (_) { /* not supported */ }
   let lastHealth = null, troubleUntil = 0, wasPlaying = false, playedSince = 0, lastReport = 0, readySent = false;
@@ -1343,7 +1344,7 @@
     if (TvClient.where() !== 'tv' || TvClient.status() !== 'connected') return;
     const h = TvClient.health(); if (!h) return;
     if (!readySent) { readySent = true; report('ready', h); }
-    if (lastHealth && ((h.late || 0) > (lastHealth.late || 0) || (h.glitches || 0) > (lastHealth.glitches || 0))) troubleUntil = Date.now() + 15000;
+    if (lastHealth && ((h.heard || 0) > (lastHealth.heard || 0) || (h.glitches || 0) > (lastHealth.glitches || 0))) troubleUntil = Date.now() + 15000;
     lastHealth = h;
     const trouble = Date.now() < troubleUntil;
     if (trouble !== soundTrouble) { soundTrouble = trouble; paintConn(); }

@@ -440,6 +440,7 @@ const sendWhenFree = (page, c, p, o) => page.evaluate(async ([c, p, o]) => {
     ok('own: it schedules further ahead on the TV (rides over a busy moment)', (await hostFrame.evaluate(() => Transport.lookahead())) >= 0.3);
     const hl = await own.evaluate(() => TvClient.health());
     ok('own: it measures how the sound keeps up', hl && typeof hl.late === 'number' && hl.steps > 0, JSON.stringify(hl));
+    ok('own: it counts the late steps you could hear apart from tiny blips', hl && typeof hl.heard === 'number' && hl.heard <= hl.late, JSON.stringify(hl));
     await own.evaluate(() => TvInput.press('options', false));
     await hostFrame.waitForFunction(() => !Transport.isPlaying);
     r = await own.request.post(B + '/api/tv/report', { data: { where: 'tv', reason: 'test', late: 0, steps: 10, ua: 'test' } });
