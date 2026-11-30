@@ -42,6 +42,7 @@
     const [text, cls] = CONN[TvClient.status()];
     const c = $('conn'); c.textContent = text; c.className = 'tv-conn ' + cls;
     document.body.classList.toggle('noedit', TvClient.status() !== 'connected');
+    $('pcHint').hidden = TvClient.status() !== 'host-offline';   // opened on the PC by mistake? one click to the Studio
   }
 
   // ── helpers over the snapshot ──

@@ -26,6 +26,8 @@ body.tv { margin: 0; height: 100vh; display: flex; flex-direction: column; overf
 .tv-conn.ok { border-color: var(--teal); color: var(--teal); }
 .tv-conn.warn { border-color: var(--amber); color: var(--amber); }
 .tv-conn.bad { border-color: var(--red); color: var(--red); }
+.tv-pchint { font-size: .85rem; color: var(--paper); opacity: .75; text-decoration: underline; }
+.tv-pchint:focus { opacity: 1; outline: 2px solid var(--amber); }
 body.noedit .tv-main { opacity: .45; }
 
 .tv-nav { display: flex; gap: .6rem; padding: .8rem 0; align-items: center; }
