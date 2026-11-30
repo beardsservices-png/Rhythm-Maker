@@ -3,6 +3,10 @@
    the rem follows the screen width, so 1080p and 4K logical sizes both fit. */
 :root { --v0: var(--amber); --v1: var(--teal); --v2: var(--blue); --v3: var(--violet); }
 html { font-size: clamp(14px, 1.05vw, 44px); }
+/* The floor is 14 REAL pixels. Android TV calls a 1080p screen 960 px wide at 2x, so a
+   14 px floor there made everything 40% too big and pushed the right edge off screen. */
+@media (min-resolution: 1.5dppx) { html { font-size: clamp(9.33px, 1.05vw, 44px); } }
+@media (min-resolution: 2dppx) { html { font-size: clamp(7px, 1.05vw, 44px); } }
 body.tv { margin: 0; height: 100vh; display: flex; flex-direction: column; overflow: hidden;
   padding: 2.2vh 2.5vw 1.5vh; box-sizing: border-box; /* overscan-safe margins */ }
 .tv button { font-family: inherit; font-size: 1rem; padding: .55rem 1rem; background: var(--bg2); color: var(--paper);
@@ -22,10 +26,10 @@ body.tv { margin: 0; height: 100vh; display: flex; flex-direction: column; overf
 .tv-transport .tplay.on { background: var(--teal); border-color: var(--teal); }
 .tpos { font-size: 1.4rem; min-width: 6rem; text-align: center; color: var(--amber); }
 .tmode { display: inline-flex; gap: .2rem; }
-.tv-conn { padding: .4rem .8rem; border: 2px solid; border-radius: 4px; font-size: .95rem; }
-.tv-conn.ok { border-color: var(--teal); color: var(--teal); }
-.tv-conn.warn { border-color: var(--amber); color: var(--amber); }
-.tv-conn.bad { border-color: var(--red); color: var(--red); }
+.tv-conn { padding: .4rem .8rem; border: 2px solid; border-radius: 4px; font-size: .95rem; flex: none; white-space: nowrap; }
+.tv-conn.c-ok { border-color: var(--teal); color: var(--teal); }
+.tv-conn.c-warn { border-color: var(--amber); color: var(--amber); }
+.tv-conn.c-bad { border-color: var(--red); color: var(--red); }
 .tv-pchint { font-size: .85rem; color: var(--paper); opacity: .75; text-decoration: underline; }
 .tv-pchint:focus { opacity: 1; outline: 2px solid var(--amber); }
 body.noedit .tv-main { opacity: .45; }
@@ -102,7 +106,7 @@ body.noedit .tv-main { opacity: .45; }
 .mms { display: flex; gap: .3rem; flex-wrap: wrap; justify-content: center; }
 .mfoot { margin-top: 1rem; display: flex; gap: 1.5rem; align-items: center; }
 
-.tname small { font-size: .7rem; color: var(--dim); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.tname small { font-size: .7rem; line-height: 1.4; color: var(--dim); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .arr { position: relative; }
 .ticks { position: absolute; left: 0; top: 0; pointer-events: none; }
 .cell { position: absolute; top: 0; bottom: 0; padding: 0 .3rem !important; background: transparent !important; border: none !important;
@@ -154,6 +158,8 @@ body.noedit .tv-main { opacity: .45; }
 
 /* Pop-ups: menus, pickers, keyboard */
 .tv-overlay { position: fixed; inset: 0; background: rgba(10,10,8,.72); z-index: 20; display: flex; align-items: center; justify-content: center; }
+/* `hidden` must win over the display rules above, or the dark backdrop sits over the whole screen. */
+body.tv [hidden] { display: none !important; }
 .ov { background: var(--bg); border: 2px solid var(--amber); padding: 1.4rem 1.8rem; max-width: 62vw; max-height: 82vh; display: flex; flex-direction: column; }
 .ov.wide { max-width: 90vw; width: 90vw; }
 .ov h2 { margin: 0 0 .6rem; font-family: Georgia, serif; font-weight: normal; font-size: 1.5rem; }

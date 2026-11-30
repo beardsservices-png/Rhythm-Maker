@@ -383,6 +383,29 @@ const wait = (ms) => new Promise(r => setTimeout(r, ms));
     ok('app: the app can say a controller connected', /Controller connected/.test(await app.textContent('#toast')));
     await app.close();
 
+    // ── the TV's real screen: Android TV calls 1080p 960x540 at 2x. It must look like 1920x1080, not 40% bigger ──
+    const small = await (await browser.newContext({ viewport: { width: 960, height: 540 }, deviceScaleFactor: 2 })).newPage();
+    small.on('pageerror', e => errors.push('tv960: ' + e.message));
+    await small.goto(B + '/tv.html');
+    await small.waitForFunction(() => document.getElementById('conn').textContent === 'Connected' && document.querySelector('.cell'));
+    const fit = await small.evaluate(() => {
+      const c = document.getElementById('conn');
+      return { rem: parseFloat(getComputedStyle(document.documentElement).fontSize),
+        over: document.documentElement.scrollWidth - innerWidth,
+        connFits: c.scrollWidth <= c.clientWidth + 1,
+        overlayShown: getComputedStyle(document.getElementById('overlay')).display !== 'none' };
+    });
+    ok('TV size: laid out like 1920x1080 (rem ~10 px), nothing off the right edge', fit.rem > 9.5 && fit.rem < 10.6 && fit.over <= 0, JSON.stringify(fit));
+    ok('TV size: "Connected" fits its box, and no dark pop-up backdrop when nothing is open', fit.connFits && !fit.overlayShown, JSON.stringify(fit));
+    for (const ws of ['songs', 'patterns', 'drums', 'piano', 'mixer']) {
+      await small.evaluate((w) => document.querySelector(`.nav[data-ws="${w}"]`).click(), ws);
+      await wait(250);
+      const o = await small.evaluate(() => document.documentElement.scrollWidth - innerWidth);
+      if (o > 0) { ok('TV size: ' + ws + ' fits the width', false, o + ' px over'); }
+    }
+    ok('TV size: every screen fits the width', true);
+    await small.close();
+
     // ── a second Studio tab takes over; the first is told ──
     const st2 = await ctx.newPage();
     st2.on('pageerror', e => errors.push('studio2: ' + e.message));

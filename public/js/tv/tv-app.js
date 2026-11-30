@@ -34,6 +34,11 @@
   let catalog = null;          // instruments, kits, drums, library, templates — asked for once
   let songList = null;         // { names, current }
   let zoom = 1;
+  // Sizes drawn by code follow the root font (the rem), like the CSS, so the TV's 960-px-at-2x
+  // screen gets the same layout as a 1920 px one. Canvases draw at the screen's real pixels.
+  const remPx = () => parseFloat(getComputedStyle(document.documentElement).fontSize) || 16;
+  const prGut = () => Math.round(3.2 * remPx());
+  const DPR = () => Math.max(1, Math.min(3, window.devicePixelRatio || 1));
   let sawState = false;
   let wasStartOpen = false;
   let overlay = null;          // the open pop-up, if any
@@ -87,10 +92,10 @@
 
   // ── connection banner ──
   const CONN = {
-    offline: ['Reconnecting… editing is paused.', 'bad'],
-    'host-offline': ['Waiting for the PC: open BHS Studio and press TV.', 'warn'],
-    waiting: ['Connected — loading the song…', 'warn'],
-    connected: ['Connected', 'ok']
+    offline: ['Reconnecting… editing is paused.', 'c-bad'],
+    'host-offline': ['Waiting for the PC: open BHS Studio and press TV.', 'c-warn'],
+    waiting: ['Connected — loading the song…', 'c-warn'],
+    connected: ['Connected', 'c-ok']
   };
   function paintConn() {
     const st = TvClient.status();
@@ -199,7 +204,8 @@
   // ── Arrange: every bar of every track, with its hits / notes drawn in ──
   VIEWS.arrange = function () {
     const s = S(); const bars = Math.max(1, s.songBars);
-    const px = Math.round(Math.max(34, Math.min(150, (window.innerWidth * 0.7) / bars)) * zoom);
+    const u = remPx();
+    const px = Math.round(Math.max(1.7 * u, Math.min(7.5 * u, (window.innerWidth * 0.7) / bars)) * zoom);
     let secRow = '', x = 0;
     s.sections.forEach((sec, i) => {
       const looped = s.transport.loopSection === sec.id;
@@ -216,7 +222,7 @@
         btns += `<button class="f cell${c.v >= 0 ? ' on' : ''}${start ? ' start' : ''}" style="left:${b * px}px;width:${px}px" data-key="ar:c:${t.id}:${b}" data-act="cell" data-track="${t.id}" data-bar="${b}" data-v="${c.v}" data-help="${t.kind === 'audio' ? 'cellaudio' : 'cell'}" aria-label="${esc(t.name)} bar ${b + 1}: ${c.v >= 0 ? (t.kind === 'audio' ? 'on' : LET[c.v]) : 'off'}">${start && t.kind !== 'audio' ? LET[c.v] : ''}</button>`;
       });
       return `<div class="arow${t.id === selTrack ? ' sel' : ''}"><div class="aname">${nameButton(t, 'ar')}${msButtons(t, 'ar')}</div>` +
-             `<div class="alane" style="width:${bars * px}px"><canvas class="ticks" data-track="${t.id}" data-px="${px}" width="${bars * px}" height="10"></canvas>${btns}</div></div>`;
+             `<div class="alane" style="width:${bars * px}px"><canvas class="ticks" data-track="${t.id}" data-px="${px}" style="width:${bars * px}px" width="${bars * px}" height="10"></canvas>${btns}</div></div>`;
     }).join('');
     return `<div class="arr"><div class="ahead"><div class="aname"><button class="f" data-key="ar:zo" data-act="zoom" data-d="-1">Zoom −</button><button class="f" data-key="ar:zi" data-act="zoom" data-d="1">Zoom +</button></div>` +
            `<div class="alane" style="width:${bars * px}px"><div class="secs">${secRow}</div><div class="nums">${nums}</div></div></div>${rows}` +
@@ -230,9 +236,11 @@
     document.querySelectorAll('canvas.ticks').forEach(cv => {
       const t = track(cv.dataset.track); if (!t) return;
       const px = +cv.dataset.px; const h = cv.parentNode.clientHeight || 40;
-      cv.height = h;
+      const dpr = DPR(), wCss = parseFloat(cv.style.width) || cv.width;
+      cv.style.height = h + 'px'; cv.width = Math.round(wCss * dpr); cv.height = Math.round(h * dpr);
       const g = cv.getContext('2d');
-      g.clearRect(0, 0, cv.width, h);
+      g.setTransform(dpr, 0, 0, dpr, 0, 0);
+      g.clearRect(0, 0, wCss, h);
       const spb = s.stepsPerBar;
       let lo = 127, hi = 0;
       if (t.kind === 'synth') t.patterns.forEach(p => p.forEach(n => { lo = Math.min(lo, n.m); hi = Math.max(hi, n.m); }));
@@ -343,9 +351,11 @@
     const cv = $('prc'); const t = prTrack(); if (!cv || !t) return;
     const box = cv.parentNode;
     const W = box.clientWidth, H = box.clientHeight;
-    cv.width = W; cv.height = H;
+    const dpr = DPR();
+    cv.width = Math.round(W * dpr); cv.height = Math.round(H * dpr);
     const g = cv.getContext('2d');
-    const rows = 24, gut = 64, steps = t.bars * S().stepsPerBar;
+    g.setTransform(dpr, 0, 0, dpr, 0, 0);
+    const rows = 24, gut = prGut(), steps = t.bars * S().stepsPerBar;
     pr.s = Math.max(0, Math.min(steps - 1, pr.s));
     if (pr.m < pr.lo) pr.lo = pr.m; if (pr.m > pr.lo + rows - 1) pr.lo = pr.m - rows + 1;
     pr.lo = Math.max(12, Math.min(108 - rows + 1, pr.lo));
@@ -356,7 +366,7 @@
       g.fillStyle = BLACK.indexOf(m % 12) >= 0 ? 'rgba(0,0,0,0.35)' : 'rgba(233,225,204,0.05)';
       g.fillRect(gut, y, W - gut, rh - 1);
       g.fillStyle = m % 12 === 0 ? '#e9e1cc' : 'rgba(233,225,204,0.45)';
-      g.font = Math.round(Math.min(18, rh * 0.75)) + 'px monospace';
+      g.font = Math.round(Math.min(0.9 * remPx(), rh * 0.75)) + 'px monospace';
       if (m % 12 === 0 || m === pr.m) g.fillText(noteName(m), 4, y + rh * 0.78);
     }
     for (let k = 0; k <= steps; k++) {
@@ -1011,7 +1021,7 @@
     if (e.detail === 0) return;
     if (el.classList.contains('prgrid')) {
       const cv = $('prc'); const t = prTrack(); if (!cv || !t) return;
-      const rc = cv.getBoundingClientRect(); const gut = 64, steps = t.bars * S().stepsPerBar;
+      const rc = cv.getBoundingClientRect(); const gut = prGut(), steps = t.bars * S().stepsPerBar;
       if (e.clientX - rc.left < gut) return;
       pr.s = Math.max(0, Math.min(steps - 1, Math.floor((e.clientX - rc.left - gut) / ((rc.width - gut) / steps))));
       pr.m = pr.lo + Math.floor((rc.bottom - e.clientY) / (rc.height / 24));

@@ -50,9 +50,9 @@ password (nothing private in them).
 Studio address (e.g. a test copy at `http://<PC IP>:8080/tv.html`), Close. The sign-in
 page works with the remote and the TV's on-screen keyboard.
 
-Not yet run on the real TV (built and checked in the cloud: the APK installs as an
-Android TV app; the button mapping and the page side are tested). Check on first use:
-✕ ○ □ △, L1 R1 L2 R2, Share, Options, D-pad and left stick.
+Installed on the Hisense 30 Nov 2026 and connected. A change to the TV screen needs no
+reinstall: on the TV, hold Back for the menu -> Reload (or close and reopen the app).
+Still to confirm with the DualShock: ✕ ○ □ △, L1 R1 L2 R2, Share, Options, D-pad, stick.
 
 ## Without the app: the TV's browser
 

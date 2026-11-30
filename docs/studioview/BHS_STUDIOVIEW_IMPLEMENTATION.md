@@ -72,4 +72,10 @@ repo). Decision 29 Nov 2026: **sound stays on the PC**; the TV is a remote scree
   TV over Wi-Fi; HiBrowser path quirk found, so the home page got the **On the TV** card.
 - **30 Nov 2026** — Phase 6: the StudioView Android TV app (`tv-app/`), served with its
   installer from `public/apps/`. `TvInput.press` added for it; the page skips the
-  Gamepad API inside the app. Built and checked in a cloud session; not yet installed.
+  Gamepad API inside the app. Built and checked in a cloud session, then installed by Brian.
+- **30 Nov 2026 (later)** — On the TV it looked ~40% too big with the right edge cut off: Android
+  TV calls a 1080p screen 960x540 at 2x, and the page's 14 px minimum text size kicked in. The
+  floor is now 14 *real* pixels (`min-resolution` queries in `tv.css`); code-drawn sizes (bar
+  width, piano-roll gutter) follow the rem; canvases draw at real pixels. Also fixed: the pop-up
+  backdrop ignored `hidden` and dimmed the whole screen all the time, and the "Connected" box
+  shared the on-screen keyboard's `.ok` style and was squeezed. `tv.test.js` checks the TV size.
