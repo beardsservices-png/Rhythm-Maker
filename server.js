@@ -5,6 +5,7 @@ const fs = require('fs');
 const path = require('path');
 const crypto = require('crypto');
 const { handleStudioAssist } = require('./studio-assist');
+const { handleTv } = require('./tv-relay');
 
 const PORT = process.env.PORT || 8080;
 const ROOT = path.join(__dirname, 'public');
@@ -445,6 +446,9 @@ const server = http.createServer((req, res) => {
     loginRequired(req, res, urlObj);
     return;
   }
+
+  // BHS StudioView: the TV screen and the Studio tab on the PC talk through here.
+  if (handleTv(req, res, urlObj)) return;
 
   if (req.method === 'POST' && urlObj.pathname === '/api/studio-assist') {
     handleStudioAssist(req, res, readBody);

@@ -1,0 +1,35 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>BHS StudioView</title>
+<link rel="stylesheet" href="css/base.css">
+<link rel="stylesheet" href="css/tv.css">
+</head>
+<body class="tv">
+<header class="tv-top">
+  <div class="tv-brand">BHS <b>StudioView</b></div>
+  <div class="tv-proj" id="projName">—</div>
+  <div class="tv-transport" id="transport"></div>
+  <div class="tv-conn" id="conn" role="status">Connecting…</div>
+</header>
+
+<nav class="tv-nav" id="nav" aria-label="Workspaces">
+  <button class="f nav" data-key="nav:arrange" data-ws="arrange">Arrange</button>
+  <button class="f nav" data-key="nav:patterns" data-ws="patterns">Patterns</button>
+  <button class="f nav" data-key="nav:drums" data-ws="drums">Drum machine</button>
+  <button class="f nav" data-key="nav:mixer" data-ws="mixer">Mixer</button>
+  <span class="nav-later" title="Coming in a later phase">Piano roll — not built yet</span>
+</nav>
+
+<main class="tv-main" id="main" aria-live="off"></main>
+
+<div class="tv-toast" id="toast" role="alert" hidden></div>
+<footer class="tv-help" id="help"></footer>
+
+<script src="js/tv/tv-client.js"></script>
+<script src="js/tv/tv-input.js"></script>
+<script src="js/tv/tv-app.js"></script>
+</body>
+</html>

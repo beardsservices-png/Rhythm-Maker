@@ -1,0 +1,103 @@
+/* tv.css — BHS StudioView: the Studio's look (dark ground, amber = selected,
+   teal = activity), sized for a TV across the room. Everything is in rem and
+   the rem follows the screen width, so 1080p and 4K logical sizes both fit. */
+:root { --v0: var(--amber); --v1: var(--teal); --v2: var(--blue); --v3: var(--violet); }
+html { font-size: clamp(14px, 1.05vw, 44px); }
+body.tv { margin: 0; height: 100vh; display: flex; flex-direction: column; overflow: hidden;
+  padding: 2.2vh 2.5vw 1.5vh; box-sizing: border-box; /* overscan-safe margins */ }
+.tv button { font-family: inherit; font-size: 1rem; padding: .55rem 1rem; background: var(--bg2); color: var(--paper);
+  border: 2px solid var(--dim); border-radius: 4px; cursor: pointer; }
+.tv button.on { background: var(--amber); border-color: var(--amber); color: var(--bg2); font-weight: bold; }
+.tv button.primary { border-color: var(--amber); }
+/* Focus: unmistakable from the sofa, and never colour alone (thick ring + lift). */
+.tv .f:focus { outline: .3rem solid var(--paper); outline-offset: .18rem; position: relative; z-index: 3; box-shadow: 0 0 0 .55rem rgba(217,154,58,.45); }
+.tv .f:focus:not(.blk):not(.sec) { transform: scale(1.04); }
+@media (prefers-reduced-motion: reduce) { .tv .f:focus { transform: none !important; } }
+
+.tv-top { display: flex; align-items: center; gap: 1.2rem; padding-bottom: .8rem; border-bottom: 2px solid var(--paper); flex-wrap: wrap; }
+.tv-brand { font-family: Georgia, serif; font-size: 1.5rem; } .tv-brand b { color: var(--amber); }
+.tv-proj { font-size: 1.2rem; color: var(--paper); max-width: 22rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.tv-transport { display: flex; align-items: center; gap: .5rem; flex: 1; flex-wrap: wrap; }
+.tv-transport .tplay { min-width: 7rem; font-weight: bold; }
+.tv-transport .tplay.on { background: var(--teal); border-color: var(--teal); }
+.tpos { font-size: 1.4rem; min-width: 6rem; text-align: center; color: var(--amber); }
+.tmode { display: inline-flex; gap: .2rem; }
+.tv-conn { padding: .4rem .8rem; border: 2px solid; border-radius: 4px; font-size: .95rem; }
+.tv-conn.ok { border-color: var(--teal); color: var(--teal); }
+.tv-conn.warn { border-color: var(--amber); color: var(--amber); }
+.tv-conn.bad { border-color: var(--red); color: var(--red); }
+body.noedit .tv-main { opacity: .45; }
+
+.tv-nav { display: flex; gap: .6rem; padding: .8rem 0; align-items: center; }
+.tv-nav .nav { font-size: 1.15rem; padding: .6rem 1.6rem; letter-spacing: 1px; text-transform: uppercase; }
+.nav-later { color: var(--dim); font-size: .9rem; margin-left: 1rem; }
+
+.tv-main { flex: 1; overflow: auto; padding: .6rem .6rem 1rem; scrollbar-width: none; }
+.tv-main::-webkit-scrollbar { display: none; }
+.tv-help { border-top: 1px solid var(--dim); padding-top: .6rem; font-size: 1rem; color: var(--paper); opacity: .85; }
+.tv-toast { position: fixed; left: 50%; bottom: 4.5rem; transform: translateX(-50%); background: var(--bg2); border: 2px solid var(--teal);
+  padding: .8rem 1.4rem; font-size: 1.1rem; z-index: 10; max-width: 70vw; }
+.tv-toast.bad { border-color: var(--red); }
+.empty { font-size: 1.4rem; color: var(--dim); padding: 3rem; text-align: center; }
+.note { color: var(--dim); font-size: .9rem; }
+.sel > :first-child { box-shadow: inset .3rem 0 0 var(--amber); }
+.k-drum { --kc: var(--teal); } .k-synth { --kc: var(--violet); } .k-audio { --kc: var(--red); }
+
+/* M / S — the word appears when on, so state isn't colour only. */
+.ms { padding: .35rem .7rem !important; font-size: .9rem !important; }
+.ms.m.on { background: var(--red) !important; border-color: var(--red) !important; color: var(--paper) !important; }
+.ms.s.on { background: var(--teal) !important; border-color: var(--teal) !important; }
+.quiet { font-size: .8rem; color: var(--dim); margin-left: .3rem; }
+
+/* Arrange */
+.arr { display: inline-block; min-width: 100%; }
+.arow, .ahead { display: flex; align-items: stretch; margin-bottom: .35rem; }
+.aname { position: sticky; left: 0; z-index: 4; background: var(--bg); width: 19rem; flex: none; display: flex; gap: .3rem; align-items: center; padding-right: .5rem; }
+.tname { flex: 1; text-align: left; border-left: .35rem solid var(--kc) !important; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.alane { position: relative; height: 2.8rem; flex: none; background: rgba(233,225,204,.03); }
+.ahead .alane { height: 4.2rem; background: none; }
+.secs { position: absolute; top: 0; left: 0; right: 0; height: 2.3rem; }
+.sec { position: absolute; top: 0; height: 2.2rem; padding: .1rem .5rem !important; font-size: .9rem !important; text-align: left; overflow: hidden; white-space: nowrap; }
+.nums { position: absolute; bottom: 0; left: 0; right: 0; height: 1.6rem; }
+.nums span { position: absolute; font-size: .75rem; color: var(--dim); padding-left: .2rem; border-left: 1px solid var(--line); }
+.blk { position: absolute; top: .15rem; bottom: .15rem; padding: 0 .4rem !important; font-weight: bold; text-align: left; color: var(--bg2) !important; border: none !important; overflow: hidden; }
+.blk.v0 { background: var(--v0) !important; } .blk.v1 { background: var(--v1) !important; } .blk.v2 { background: var(--v2) !important; } .blk.v3 { background: var(--v3) !important; }
+
+/* Patterns */
+.plist { display: flex; flex-direction: column; gap: .6rem; }
+.prow { display: flex; align-items: center; gap: 1.5rem; }
+.pname { width: 22rem; display: flex; flex-direction: column; border-left: .35rem solid var(--kc); padding-left: .7rem; }
+.pname b { font-size: 1.2rem; } .pname span { color: var(--dim); font-size: .9rem; }
+.plet { display: flex; gap: .6rem; }
+.let { width: 5.5rem; height: 3.4rem; font-size: 1.6rem !important; font-weight: bold; display: flex; flex-direction: column; align-items: center; justify-content: center; line-height: 1; }
+.let small { font-size: .65rem; font-weight: normal; color: var(--dim); margin-top: .2rem; }
+.let.live { color: var(--bg2) !important; }
+.let.live.v0 { background: var(--v0); border-color: var(--v0); } .let.live.v1 { background: var(--v1); border-color: var(--v1); }
+.let.live.v2 { background: var(--v2); border-color: var(--v2); } .let.live.v3 { background: var(--v3); border-color: var(--v3); }
+.let.live small { color: var(--bg2); }
+.let.edit { text-decoration: underline; text-decoration-thickness: .2rem; text-underline-offset: .25rem; }
+.let.pend { border-style: dashed; }
+.pms { display: flex; gap: .4rem; align-items: center; }
+
+/* Drum machine */
+.dgrid { display: flex; flex-direction: column; gap: .5rem; }
+.drow { display: flex; align-items: center; gap: .8rem; }
+.dname { width: 20rem; flex: none; display: flex; align-items: center; gap: .4rem; }
+.dname b { flex: 1; font-size: 1.05rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.dlet { font-weight: bold; padding: .15rem .5rem; color: var(--bg2); }
+.dlet.v0 { background: var(--v0); } .dlet.v1 { background: var(--v1); } .dlet.v2 { background: var(--v2); } .dlet.v3 { background: var(--v3); }
+.steps { display: grid; grid-template-columns: repeat(min(var(--n), 32), minmax(1.6rem, 2.6rem)); gap: .25rem; }
+.step { height: 2.6rem; padding: 0 !important; font-size: 1.1rem !important; }
+.step.beat { border-color: var(--paper); }
+.step.lv1 { background: rgba(74,155,142,.45) !important; } .step.lv2 { background: var(--teal) !important; } .step.lv3 { background: var(--teal) !important; color: var(--bg2) !important; }
+.drow.locked .step { border-style: dotted; }
+
+/* Mixer */
+.mixer { display: flex; gap: .8rem; align-items: flex-end; }
+.mstrip { width: 7.5rem; display: flex; flex-direction: column; align-items: center; gap: .5rem; }
+.mname { font-size: .9rem; width: 100%; text-align: center; border-top: .3rem solid var(--kc); padding-top: .3rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.fader { position: relative; width: 4.2rem; height: 16rem; padding: 0 !important; overflow: hidden; }
+.fader .fill { position: absolute; left: 0; right: 0; bottom: 0; background: var(--amber); opacity: .75; }
+.fader .val { position: absolute; left: 0; right: 0; top: .4rem; font-size: .95rem; text-align: center; z-index: 1; }
+.mms { display: flex; gap: .3rem; flex-wrap: wrap; justify-content: center; }
+.mfoot { margin-top: 1rem; display: flex; gap: 1.5rem; align-items: center; }
