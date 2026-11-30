@@ -438,6 +438,7 @@ const sendWhenFree = (page, c, p, o) => page.evaluate(async ([c, p, o]) => {
     await own.waitForFunction((p) => TvClient.state().transport.position !== p, pos0, { timeout: 8000 });
     ok('own: Options plays it on the TV and the position moves, though that Studio is never drawn', true);
     ok('own: it schedules further ahead on the TV (rides over a busy moment)', (await hostFrame.evaluate(() => Transport.lookahead())) >= 0.3);
+    ok('own: the hidden Studio asks the TV for no screen frames (its loops run on a timer)', await hostFrame.evaluate(() => /setTimeout/.test(String(window.requestAnimationFrame))));
     const hl = await own.evaluate(() => TvClient.health());
     ok('own: it measures how the sound keeps up', hl && typeof hl.late === 'number' && hl.steps > 0, JSON.stringify(hl));
     ok('own: it counts the late steps you could hear apart from tiny blips', hl && typeof hl.heard === 'number' && hl.heard <= hl.late, JSON.stringify(hl));

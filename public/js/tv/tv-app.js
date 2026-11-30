@@ -177,10 +177,23 @@
   const letterColor = (v) => color(['--amber', '--teal', '--blue', '--violet'][v] || '--amber');
 
   // ── transport strip ──
+  // While a song plays only the position changes, about twice a second. Rebuilding the whole bar for that made
+  // the TV re-measure the entire page each time (with six screens open that ate most of its processor and notes
+  // went late, 30 Nov 2026), so a position-only change just swaps the counter's text.
+  let transportSig = null;
   function paintTransport() {
     const s = S(); const el = $('transport');
-    if (!s) { el.innerHTML = ''; return; }
+    if (!s) { el.innerHTML = ''; transportSig = null; return; }
     const tr = s.transport;
+    const sig = JSON.stringify([tr.playing, tr.mode, tr.bpm, tr.metronome, tr.loopSection, s.sections.map(x => x.id + ':' + x.name).join('|')]);
+    const pos = el.querySelector('.tpos');
+    if (sig === transportSig && pos) {
+      const text = String(tr.position || '1.1');
+      if (pos.textContent !== text) pos.textContent = text;
+      paintPlayhead();
+      return;
+    }
+    transportSig = sig;
     const loop = tr.loopSection ? (s.sections.find(x => x.id === tr.loopSection) || {}).name : null;
     const html =
       `<button class="f tplay${tr.playing ? ' on' : ''}" data-key="t:play" data-act="play">${tr.playing ? '■ Stop' : '▶ Play'}</button>` +
@@ -204,8 +217,9 @@
     const tr = s.transport;
     const bar = parseInt(String(tr.position || '1').split('.')[0], 10) - 1;
     const show = tr.playing && tr.mode === 'song' && bar >= 0;
-    ph.hidden = !show;
-    if (show) ph.style.left = (bar * +ph.dataset.px + +ph.dataset.x0) + 'px';
+    if (ph.hidden !== !show) ph.hidden = !show;                      // only touch the page when something changed
+    const left = (bar * +ph.dataset.px + +ph.dataset.x0) + 'px';
+    if (show && ph.style.left !== left) ph.style.left = left;
   }
 
   // ════════════════ screens ════════════════
