@@ -26,12 +26,18 @@ network isn't only yours.
 
 ## Getting the page onto the Hisense (Android TV 10)
 
-Not done yet. Android TV usually ships without a browser, so the plan is a small
-APK that only opens `tv.html` full screen in a WebView (package id to be agreed).
-Building it needs a JDK 17 + Android SDK on this PC (neither is installed — install
-only with approval), and installing it needs `adb connect` to the TV with you
-approving the prompt on screen. Read-only checks first:
-`adb shell getprop ro.build.version.sdk`, `adb shell dumpsys package com.google.android.webview | findstr versionName`.
+The TV (Hisense "SmartTV 4K FFM", Android 10, 1920x1080, WebView 158) already has
+a browser, **HiBrowser** (`com.hisense.hibrowser`). No app install is needed.
+
+- ADB works over Wi-Fi with only **USB debugging** on: `adb connect <TV IP>:5555`,
+  then accept the prompt on the TV. (Its USB port is a host port, so a USB-A to
+  USB-C cable can't carry ADB.)
+- **HiBrowser keeps only the host from a VIEW intent**: `am start -d https://site/tv.html`
+  opens `https://site/`. So the home page has an **On the TV** card. Open the site,
+  then click that card.
+- Sign in once with the app password; the cookie lasts.
+
+A full-screen launcher APK is still possible later (JDK 17 + Android SDK, not installed).
 
 ## Controller (DualShock 4 / TV remote / keyboard)
 
