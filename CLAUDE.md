@@ -134,8 +134,10 @@ and **BHS Studio** (`public/studio.html`). See `README.md` for the file map.
   password). Keep the page and the app in step: the app hands presses over with `TvInput.press()`.
   **Sound from the TV** (30 Nov, Brian's ask): inside the app the TV runs its own Studio in a hidden frame
   (`studio.html?tvhost=1`, messages handed over in the page, no relay); Songs → "The PC" goes back to the
-  laptop. A frame that's never drawn gets no `requestAnimationFrame`, so the transport/sequencer loops have
-  a timer stand-in — keep it if you touch them. The TV reports late notes to `/api/tv/report` (Railway log
+  laptop. The hidden Studio swaps `requestAnimationFrame` for a 50 ms timer (`js/tvhost-frames.js`, loaded first in
+  `studio.html`): its display loops asked for frames 60x a second even when stopped, and each frame made the TV
+  re-send every canvas on its screens (notes went late with six screens open). Keep loops in the hidden Studio
+  off real animation frames; the transport/sequencer timer stand-ins stay too. The TV reports late notes to `/api/tv/report` (Railway log
   `[tv-report]`). **▦ Windows**: show/hide screens, presets, saved layouts, move & resize by controller,
   stored in the TV's localStorage. Check every TV screen at 960×540 @2x (what the Hisense reports).
   Tests: `tests/tv.test.js`, `tv-app/check/run.sh`.
