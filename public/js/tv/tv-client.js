@@ -68,7 +68,7 @@ const TvClient = (() => {
     const msg = { v: V, type: 'command', requestId: id, command, payload: payload || {} };
     if (opts && opts.edit) msg.expectedRevision = revision;
     return new Promise((resolve) => {
-      inFlight = { id, resolve, timer: setTimeout(() => settle({ requestId: id, ok: false, error: { code: 'TIMEOUT', message: 'The Studio did not answer.' } }), 6000) };
+      inFlight = { id, resolve, timer: setTimeout(() => settle({ requestId: id, ok: false, error: { code: 'TIMEOUT', message: 'The Studio did not answer.' } }), (opts && opts.timeout) || 6000) };
       fetch(`/api/tv/send?role=tv&client=${clientId}`, {
         method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(msg)
       }).then(async r => {

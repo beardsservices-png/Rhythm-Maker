@@ -17,15 +17,17 @@
 </header>
 
 <nav class="tv-nav" id="nav" aria-label="Workspaces">
+  <button class="f nav" data-key="nav:songs" data-ws="songs">Songs</button>
   <button class="f nav" data-key="nav:arrange" data-ws="arrange">Arrange</button>
   <button class="f nav" data-key="nav:patterns" data-ws="patterns">Patterns</button>
   <button class="f nav" data-key="nav:drums" data-ws="drums">Drum machine</button>
+  <button class="f nav" data-key="nav:piano" data-ws="piano">Piano roll</button>
   <button class="f nav" data-key="nav:mixer" data-ws="mixer">Mixer</button>
-  <span class="nav-later" title="Coming in a later phase">Piano roll — not built yet</span>
 </nav>
 
 <main class="tv-main" id="main" aria-live="off"></main>
 
+<div class="tv-overlay" id="overlay" role="dialog" aria-modal="true" hidden></div>
 <div class="tv-toast" id="toast" role="alert" hidden></div>
 <footer class="tv-help" id="help"></footer>
 

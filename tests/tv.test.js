@@ -42,7 +42,7 @@ const wait = (ms) => new Promise(r => setTimeout(r, ms));
     ok('unknown command refused', r.status() === 400 && (await r.json()).error.code === 'UNKNOWN_COMMAND');
     r = await post('role=tv&client=tvtest01', { v: 2, type: 'command', requestId: 'r1', command: 'state.get' });
     ok('wrong protocol version refused', (await r.json()).error.code === 'BAD_VERSION');
-    r = await post('role=tv&client=tvtest01', { v: 1, type: 'command', requestId: 'r1', command: 'state.get', pad: 'x'.repeat(9000) });
+    r = await post('role=tv&client=tvtest01', { v: 1, type: 'command', requestId: 'r1', command: 'state.get', pad: 'x'.repeat(70000) });
     ok('oversized TV message refused', r.status() === 413);
     r = await post('role=host&client=nobody01', { v: 1, type: 'state.full', revision: 1, payload: {} });
     ok('a tab that is not the host cannot publish', r.status() === 409);
@@ -69,9 +69,9 @@ const wait = (ms) => new Promise(r => setTimeout(r, ms));
     await st.waitForFunction(() => TvLink.isOn() && /TV on · 1/.test(document.getElementById('tvBtn').textContent));
     ok('Studio TV button connects and counts the TV', true);
 
-    await tv.waitForFunction(() => document.getElementById('conn').textContent === 'Connected' && document.querySelector('.blk'));
+    await tv.waitForFunction(() => document.getElementById('conn').textContent === 'Connected' && document.querySelector('.cell'));
     const names = await st.evaluate(() => Project.tracks().map(t => t.name));
-    const tvNames = await tv.$$eval('.tname', els => els.map(e => e.textContent));
+    const tvNames = await tv.$$eval('.arow .tname', els => els.map(e => e.firstChild.textContent));
     ok('TV shows the real tracks', JSON.stringify(names) === JSON.stringify(tvNames), tvNames.slice(0, 4).join(', '));
     ok('TV shows the song name', (await tv.textContent('#projName')).length > 0);
 
@@ -81,7 +81,7 @@ const wait = (ms) => new Promise(r => setTimeout(r, ms));
     await tv.keyboard.press('Enter');
     await tv.waitForSelector('.step');
     const first = await tv.evaluate(() => { const e = document.activeElement; return e.dataset; });
-    ok('opening a tab puts focus in it', first.act === 'mute' || first.act === 'step' || first.act === 'solo', first.key);
+    ok('opening a tab puts focus in it', ['mute', 'step', 'solo', 'kit'].indexOf(first.act) >= 0, first.key);
     const target = await tv.evaluate(() => document.querySelector('.step').dataset);
     await tv.focus(`[data-key="${target.key}"]`);
     const before = await st.evaluate(({ track, v, i }) => Project.stepInfo(Project.pattern(track, +v)[+i]), target);
@@ -156,6 +156,204 @@ const wait = (ms) => new Promise(r => setTimeout(r, ms));
     const dbg = await st.evaluate(() => [Project.bpm(), window.__r.join(','), document.getElementById('status').textContent]);
     ok('undo from the TV undoes on the PC', u.ok && dbg[0] !== bpmBefore, JSON.stringify(dbg));
 
+    // ════════ the full Studio from the TV (catalog, songs, arrange, drums, piano roll, sounds, mixer) ════════
+    const dialogs = [];
+    st.on('dialog', d => { dialogs.push(d.message()); d.dismiss().catch(() => {}); });
+    // like the TV's own buttons: wait for anything already in flight, then send
+    const send = async (c, p, o) => { await tv.waitForFunction(() => !TvClient.busy()); await wait(80); return tv.evaluate(([c, p, o]) => TvClient.send(c, p, o), [c, p || {}, o || {}]); };
+    const sendEdit = (c, p) => send(c, p, { edit: true });
+    const pcState = () => st.evaluate(() => TvLink.snapshot());
+
+    let cat = await send('catalog.get');
+    ok('catalog lists instruments, kits, drums, library and templates',
+      cat.ok && cat.payload.instruments.length > 5 && cat.payload.kits.length > 1 && cat.payload.roles.length > 3 && cat.payload.templates.some(t => t.id === 'trap'));
+    cat = cat.payload;
+
+    // Arrange: per-bar cells with the hits drawn in
+    await tv.evaluate(() => { document.querySelector('[data-ws="arrange"]').focus(); });
+    await tv.keyboard.press('Enter');
+    await tv.waitForSelector('.cell');
+    const inked = await tv.evaluate(() => {
+      const cv = document.querySelector('canvas.ticks'); const g = cv.getContext('2d');
+      const d = g.getImageData(0, 0, cv.width, cv.height).data; let n = 0;
+      for (let i = 3; i < d.length; i += 4) if (d[i] > 0) n++;
+      return n;
+    });
+    ok('timeline draws the bars and their hits', inked > 500, inked + ' px');
+    let snap = await pcState();
+    const drum = snap.tracks.find(t => t.kind === 'drum');
+    const synth = snap.tracks.find(t => t.kind === 'synth');
+    const cellKey = `ar:c:${drum.id}:0`;
+    const cell0 = await st.evaluate((id) => Project.cellAt(id, 0), drum.id);
+    await tv.focus(`[data-key="${cellKey}"]`);
+    await tv.keyboard.press('Enter');
+    await st.waitForFunction(([id, was]) => Project.cellAt(id, 0) !== was, [drum.id, cell0]);
+    ok('✕ on a bar turns it on/off on the PC', true);
+    await tv.waitForFunction((k) => document.activeElement && document.activeElement.dataset.key === k, cellKey);
+    if (await st.evaluate((id) => Project.cellAt(id, 0), drum.id) < 0) {
+      await tv.keyboard.press('Enter');                                  // back on, with the neighbour's letter
+      await st.waitForFunction((id) => Project.cellAt(id, 0) >= 0, drum.id);
+    }
+    await tv.waitForFunction((k) => document.activeElement && document.activeElement.dataset.key === k && +document.activeElement.dataset.v >= 0, cellKey);
+    const letterBefore = await st.evaluate((id) => Project.cellAt(id, 0), drum.id);
+    await tv.keyboard.press('=');                                        // R2: next letter
+    await st.waitForFunction(([id, was]) => Project.cellAt(id, 0) !== was, [drum.id, letterBefore]);
+    const order = [-1, 0, 1, 2, 3];
+    ok('R2 on a bar changes its letter', await st.evaluate((id) => Project.cellAt(id, 0), drum.id) === order[(order.indexOf(letterBefore) + 1) % 5]);
+    await tv.waitForFunction((k) => document.activeElement && document.activeElement.dataset.key === k, cellKey);
+    await tv.keyboard.press('y');                                        // △: bar menu
+    await tv.waitForSelector('#overlay .ovi');
+    ok('△ opens the bar menu', /bar 1/.test(await tv.textContent('#overlay h2')));
+    await tv.keyboard.press('Escape');
+    await tv.waitForFunction(() => document.getElementById('overlay').hidden);
+    ok('○ closes it and focus returns to the bar', await tv.evaluate((k) => document.activeElement.dataset.key === k, cellKey));
+    r = await sendEdit('arrange.setCells', { edits: [{ track: drum.id, bar: 0, v: 9 }] });
+    ok('a bar letter outside A–D is refused', !r.ok && r.error.code === 'BAD_PATTERN');
+
+    // Sections
+    snap = await pcState();
+    const nSec = snap.sections.length;
+    r = await send('section.add', {});
+    ok('add a section', r.ok && (await pcState()).sections.length === nSec + 1);
+    const newSec = r.payload.section;
+    r = await send('section.setBars', { section: newSec, bars: 8 });
+    ok('set its length', r.ok && (await st.evaluate((id) => Project.section(id).bars, newSec)) === 8);
+    r = await send('section.rename', { section: newSec, name: 'Bridge' });
+    ok('rename it', r.ok && (await st.evaluate((id) => Project.section(id).name, newSec)) === 'Bridge');
+    r = await sendEdit('section.setTrack', { section: newSec, track: drum.id, v: 1 });
+    ok('a whole section plays B for one track', r.ok && (await st.evaluate(([s, t]) => Project.section(s).cells[t].every(v => v === 1), [newSec, drum.id])));
+    r = await send('section.duplicate', { index: nSec });
+    ok('duplicate it', r.ok && (await pcState()).sections.length === nSec + 2);
+    r = await sendEdit('section.remove', { index: nSec + 1 });
+    r = await sendEdit('section.remove', { index: nSec });
+    ok('delete them again', r.ok && (await pcState()).sections.length === nSec);
+
+    // Drum hit types
+    await tv.evaluate(() => document.querySelector('[data-ws="drums"]').focus());
+    await tv.keyboard.press('Enter');
+    await tv.waitForSelector('.step');
+    const sk = await tv.evaluate(() => { const b = Array.from(document.querySelectorAll('.step')).find(e => e.dataset.code === '0'); return b.dataset; });
+    await tv.focus(`[data-key="${sk.key}"]`);
+    await tv.keyboard.press('=');                                        // R2: off → soft
+    await st.waitForFunction(({ track, v, i }) => Project.codeOf(Project.pattern(track, +v)[+i]) === 1, sk);
+    await tv.waitForFunction((k) => document.activeElement && document.activeElement.dataset.key === k && document.activeElement.dataset.code === '1', sk.key);
+    await tv.keyboard.press('=');
+    await st.waitForFunction(({ track, v, i }) => Project.codeOf(Project.pattern(track, +v)[+i]) === 2, sk);
+    await tv.waitForFunction((k) => document.activeElement.dataset.key === k && document.activeElement.dataset.code === '2', sk.key);
+    await tv.keyboard.press('=');
+    await st.waitForFunction(({ track, v, i }) => Project.codeOf(Project.pattern(track, +v)[+i]) === 3, sk);
+    ok('R2 steps a hit soft → hit → accent on the PC', true);
+    await tv.waitForFunction((k) => document.activeElement.dataset.key === k && document.activeElement.dataset.code === '3', sk.key);
+    await tv.keyboard.press('y');
+    await tv.waitForSelector('#overlay .ovi');
+    await tv.click('#overlay .ovi >> text=Roll ×3');
+    await st.waitForFunction(({ track, v, i }) => Project.codeOf(Project.pattern(track, +v)[+i]) === 32, sk);
+    ok('△ hit menu sets a triplet roll', true);
+    r = await sendEdit('drums.setStep', { track: sk.track, v: +sk.v, i: +sk.i, code: 99 });
+    ok('an unknown hit type is refused', !r.ok && r.error.code === 'BAD_PAYLOAD');
+    await sendEdit('drums.setStep', { track: sk.track, v: +sk.v, i: +sk.i, code: 0 });
+
+    // Piano roll
+    await tv.evaluate(() => document.querySelector('[data-ws="piano"]').focus());
+    await tv.keyboard.press('Enter');
+    await tv.waitForSelector('.prgrid');
+    await tv.focus('.prgrid');
+    const prTid = await tv.evaluate(() => document.querySelector('.prgrid').dataset.track);
+    const v0 = await st.evaluate((id) => Project.track(id).edit, prTid);
+    await sendEdit('pattern.clear', { track: prTid, v: v0 });
+    await st.waitForFunction(([id, v]) => Project.pattern(id, v).length === 0, [prTid, v0]);
+    await tv.focus('.prgrid');
+    await tv.keyboard.press('ArrowRight'); await tv.keyboard.press('ArrowRight');
+    await tv.keyboard.press('ArrowUp');
+    await tv.keyboard.press('Enter');
+    await st.waitForFunction(([id, v]) => Project.pattern(id, v).length === 1, [prTid, v0]);
+    let note = await st.evaluate(([id, v]) => Project.pattern(id, v)[0], [prTid, v0]);
+    ok('✕ in the piano roll adds a note where the cursor is', note.s === 2 && note.l === 4, JSON.stringify(note));
+    await tv.waitForFunction(() => document.activeElement && document.activeElement.classList.contains('prgrid'));
+    await tv.keyboard.press('=');
+    await st.waitForFunction(([id, v]) => Project.pattern(id, v)[0] && Project.pattern(id, v)[0].l === 5, [prTid, v0]);
+    ok('R2 makes that note longer', true);
+    await tv.waitForFunction(() => document.activeElement && document.activeElement.classList.contains('prgrid'));
+    await tv.keyboard.press('Enter');
+    await st.waitForFunction(([id, v]) => Project.pattern(id, v).length === 0, [prTid, v0]);
+    ok('✕ on a note removes it', true);
+    r = await sendEdit('notes.set', { track: prTid, v: v0, notes: [{ s: 0, m: 60, l: 2 }, { s: 4, m: 64, l: 2 }, { s: 8, m: 67, l: 4 }] });
+    ok('a whole pattern of notes can be written', r.ok && (await st.evaluate(([id, v]) => Project.pattern(id, v).length, [prTid, v0])) === 3);
+    r = await sendEdit('notes.set', { track: prTid, v: v0, notes: [{ s: -1, m: 60, l: 1 }] });
+    ok('a note outside the pattern is refused', !r.ok);
+
+    // Sounds and tracks
+    const other = cat.instruments.find(x => x.id !== synth.instrument);
+    r = await send('track.setInstrument', { track: synth.id, instrument: other.id });
+    ok('change an instrument from the TV', r.ok && (await st.evaluate((id) => Project.track(id).instrument, synth.id)) === other.id);
+    r = await send('track.setDrumSound', { track: drum.id, kit: cat.kits[1].id, role: 'snare' });
+    ok('borrow a drum sound from another kit', r.ok && (await st.evaluate((id) => Project.track(id).sound, drum.id)).role === 'snare');
+    r = await send('project.setKit', { kit: cat.kits[0].id });
+    ok('change the whole kit', r.ok && (await st.evaluate(() => Project.kit())) === cat.kits[0].id);
+    const nTracks = (await pcState()).tracks.length;
+    r = await send('track.add', { kind: 'synth', instrument: cat.instruments[0].id });
+    const added = r.payload && r.payload.track;
+    ok('add an instrument', r.ok && (await pcState()).tracks.length === nTracks + 1);
+    r = await send('track.add', { kind: 'drum', role: 'clap' });
+    const addedDrum = r.payload && r.payload.track;
+    ok('add a drum lane', r.ok && (await pcState()).tracks.length === nTracks + 2);
+    r = await send('track.setBars', { track: added, bars: 4 });
+    ok('set a pattern to 4 bars', r.ok && (await st.evaluate((id) => Project.track(id).bars, added)) === 4);
+    r = await sendEdit('track.remove', { track: added });
+    r = await sendEdit('track.remove', { track: addedDrum });
+    ok('delete tracks', r.ok && (await pcState()).tracks.length === nTracks);
+
+    // Sound picker from the controller
+    await tv.evaluate(() => document.querySelector('[data-ws="arrange"]').focus());
+    await tv.keyboard.press('Enter');
+    await tv.waitForSelector('.cell');
+    await tv.focus(`[data-key="ar:t:${synth.id}"]`);
+    await tv.keyboard.press('Enter');
+    await tv.waitForSelector('#overlay .ovi');
+    await tv.click('#overlay .ovi >> text=Change sound…');
+    await tv.waitForFunction(() => /Sound for/.test(document.querySelector('#overlay h2') ? document.querySelector('#overlay h2').textContent : ''));
+    const pick = await tv.evaluate(() => { const b = Array.from(document.querySelectorAll('#overlay .ovi')).find(x => !x.classList.contains('on')); b.focus(); return b.textContent; });
+    await tv.keyboard.press('Enter');
+    await st.waitForFunction((id) => Project.track(id).instrument !== null, synth.id);
+    await wait(300);
+    ok('the sound picker changes the instrument and stays open to try more', await tv.evaluate(() => !document.getElementById('overlay').hidden), pick);
+    await tv.keyboard.press('Escape');
+
+    // Mixer pan + master
+    r = await send('mixer.setPan', { track: drum.id, value: -0.5 });
+    ok('pan from the TV', r.ok && Math.abs((await st.evaluate((id) => Mixer.snapshot().find(c => c.id === id).pan, drum.id)) + 0.5) < 0.01);
+    r = await send('mixer.setMaster', { value: 0.7 });
+    await wait(200);
+    ok('master volume from the TV', r.ok && Math.abs((await st.evaluate(() => Mixer.getMasterVolume())) - 0.7) < 0.03);
+
+    // Songs: save with a name typed on the TV, list, open, templates
+    await tv.evaluate(() => document.querySelector('[data-ws="songs"]').focus());
+    await tv.keyboard.press('Enter');
+    await tv.waitForSelector('[data-key="so:saveas"]');
+    await tv.focus('[data-key="so:saveas"]');
+    await tv.keyboard.press('Enter');
+    await tv.waitForSelector('.osk');
+    await tv.click('[data-key="ok:clear"]');
+    for (const k of ['ok:1:T', 'ok:3:V', 'ok:space', 'ok:0:1']) await tv.click(`[data-key="${k}"]`);
+    ok('on-screen keyboard types', /^tv 1$/.test((await tv.textContent('.okshow')).replace('▏', '')), await tv.textContent('.okshow'));
+    await tv.click('[data-key="ok:done"]');
+    await st.waitForFunction(() => /Saved "tv 1"/.test(document.getElementById('status').textContent), null, { timeout: 15000 });
+    const list = await send('project.list');
+    ok('saved on the PC under the typed name, no pop-ups there', list.ok && list.payload.names.indexOf('tv 1') >= 0 && dialogs.length === 0, dialogs.join(' | '));
+    r = await send('project.save', { name: 'tv 1' });
+    ok('saving the open song again just updates it', r.ok);
+    r = await send('project.template', { id: 'lofi' }, { timeout: 20000 });
+    ok('start from a template', r.ok && (await st.evaluate(() => !StartScreen.isOpen())));
+    r = await send('project.save', { name: 'tv 1' });
+    ok('a different song cannot quietly overwrite a saved name', !r.ok && r.error.code === 'NAME_TAKEN');
+    r = await send('project.open', { name: 'tv 1' }, { timeout: 30000 });
+    ok('open a saved song from the TV', r.ok && (await st.evaluate(() => document.getElementById('projName').value)) === 'tv 1');
+    r = await send('project.open', { name: 'no such song' }, { timeout: 30000 });
+    ok('opening a missing song is reported', !r.ok);
+    r = await send('project.template', { id: 'nope' });
+    ok('unknown template refused', !r.ok && r.error.code === 'BAD_TEMPLATE');
+    ok('no dialogs popped up on the PC at all', dialogs.length === 0, dialogs.join(' | '));
+
     // ── a second Studio tab takes over; the first is told ──
     const st2 = await ctx.newPage();
     st2.on('pageerror', e => errors.push('studio2: ' + e.message));
@@ -176,9 +374,22 @@ const wait = (ms) => new Promise(r => setTimeout(r, ms));
     res = await tv.evaluate(() => TvClient.send('transport.play'));
     ok('commands while the PC is gone are refused, not queued', !res.ok && res.error.code === 'HOST_OFFLINE');
 
+    // ── a Studio still on its start screen: the TV jumps to Songs and can pick for it ──
+    const st3 = await ctx.newPage();
+    st3.on('pageerror', e => errors.push('studio3: ' + e.message));
+    await st3.goto(B + '/studio.html');
+    await st3.waitForSelector('.ss-tpl');
+    await st3.evaluate(() => TvLink.start());
+    await tv.waitForSelector('.songs .card', { timeout: 10000 });
+    ok('TV opens on Songs while the PC shows its start screen', true);
+    res = await tv.evaluate(() => TvClient.send('project.template', { id: 'house' }, { timeout: 20000 }));
+    await st3.waitForFunction(() => !StartScreen.isOpen());
+    ok('picking a template on the TV closes the PC start screen', res.ok);
+    await st3.evaluate(() => TvLink.stop());
+
     ok('no page errors', errors.length === 0, errors.join(' | '));
   } catch (e) {
-    fail++; console.log('  FAIL  threw: ' + e.message.split('\n')[0]);
+    fail++; console.log('  FAIL  threw: ' + e.message.split('\n')[0] + ' @ line ' + ((e.stack.match(/tv\.test\.js:(\d+)/) || [])[1]));
   } finally {
     await browser.close();
     server.kill();

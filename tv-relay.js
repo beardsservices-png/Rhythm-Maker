@@ -9,20 +9,25 @@
 const crypto = require('crypto');
 
 const PROTOCOL = 1;
-const MAX_TV_BODY = 8 * 1024;                // a TV only ever sends one small command
+const MAX_TV_BODY = 64 * 1024;               // a TV sends one command; a full piano-roll pattern is the biggest
 const MAX_HOST_BODY = 4 * 1024 * 1024;       // the host sends whole-song snapshots
 const HEARTBEAT_MS = 20000;
 
 // Every command a TV may send. Each one maps to a real Studio operation in
 // public/js/studio-tv-link.js; anything else is refused here, before the host.
 const TV_COMMANDS = new Set([
-  'state.get',
+  'state.get', 'catalog.get',
+  'project.list', 'project.open', 'project.template', 'project.continue', 'project.save',
+  'project.setKit', 'project.setSwing', 'project.undo', 'project.redo',
   'transport.play', 'transport.stop', 'transport.setBpm', 'transport.setClick',
   'transport.setMode', 'transport.loopSection',
-  'mixer.setVolume', 'mixer.setMute', 'mixer.setSolo', 'mixer.clearSolo',
-  'pattern.select',
-  'drums.toggleStep',
-  'project.undo', 'project.redo', 'project.save'
+  'mixer.setVolume', 'mixer.setPan', 'mixer.setMaster', 'mixer.setMute', 'mixer.setSolo', 'mixer.clearSolo',
+  'track.add', 'track.remove', 'track.move', 'track.setInstrument', 'track.setDrumSound', 'track.setBars', 'track.preview',
+  'pattern.select', 'pattern.edit', 'pattern.clear', 'pattern.copy',
+  'drums.toggleStep', 'drums.setStep',
+  'notes.set',
+  'arrange.setCells',
+  'section.setTrack', 'section.add', 'section.duplicate', 'section.remove', 'section.move', 'section.setBars', 'section.rename'
 ]);
 const HOST_TYPES = new Set(['state.full', 'state.update', 'command.result']);
 const CLIENT_ID = /^[A-Za-z0-9_-]{6,64}$/;

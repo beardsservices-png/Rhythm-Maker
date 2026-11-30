@@ -42,14 +42,18 @@
   }
 
   /** asCopy: always ask for a name, starting from "<current> copy", so the original is never touched. */
-  async function save(asCopy) {
-    let name = cleanName(nameIn.value);
-    if (asCopy === true || !name) {
+  // quiet: { name, replace } from StudioView — the name was chosen and any replace
+  // was confirmed on the TV, so nothing pops up on a PC nobody is sitting at.
+  async function save(asCopy, quiet) {
+    let name = cleanName(quiet && quiet.name ? quiet.name : nameIn.value);
+    if (quiet && !name) return false;
+    if (!quiet && (asCopy === true || !name)) {
       const start = asCopy === true && name ? name + ' copy' : '';
       name = cleanName(prompt(asCopy === true ? 'Save a copy as…' : 'Name this track', start));
       if (!name) return;
     }
-    if (name !== loadedName && (await savedNames()).includes(name)) {
+    if (name !== loadedName && !(quiet && quiet.replace) && (await savedNames()).includes(name)) {
+      if (quiet) return false;
       if (!confirm(`"${name}" is already saved. Replace it?\n\n(Its old version is kept — Open → ⟲ brings it back. To keep both, press Cancel and use Save as… with a new name.)`)) return;
     }
     nameIn.value = name;
@@ -81,8 +85,11 @@
       if (failed) App.msg(`Saved "${name}", but ${failed} audio clip${failed === 1 ? '' : 's'} could not be sent (too big for the server?). They will not be there next time you open it.`, true);
       loadedName = name;
       if (!failed) App.msg(`Saved "${name}"` + (uploaded ? ` with ${uploaded} audio clip${uploaded === 1 ? '' : 's'}.` : '.'));
+      nameIn.dispatchEvent(new Event('change'));
+      return name;
     } catch (e) {
       App.msg('Could not save: ' + e.message, true);
+      if (quiet) throw e;
     } finally {
       saveBtn.disabled = false;
     }
@@ -198,4 +205,5 @@
   window.addEventListener('bhs:new-project', () => { loadedName = ''; originals.clear(); synced.clear(); });
   window.__bhsCollect = collect;
   window.__bhsLoad = load;
+  window.__bhsSave = (opts) => save(false, opts || {});
 })();

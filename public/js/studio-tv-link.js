@@ -36,14 +36,14 @@ const TvLink = (() => {
     if (t.kind === 'synth') out.instrument = t.instrument;
     if (t.patterns) {
       out.patterns = t.patterns.map(p => t.kind === 'drum'
-        ? p.map(stepLevel)
+        ? p.map(x => Project.codeOf(x))           // 0 off · 1 soft · 2 hit · 3 accent · tens digit = roll
         : p.map(n => ({ s: n.s, m: n.m, l: n.l, vel: n.vel == null ? 1 : n.vel })));
       out.filled = t.patterns.map(p => t.kind === 'drum' ? p.some(Boolean) : p.length > 0);
     }
     return out;
   }
   function mixerDto() {
-    return { master: Mixer.getMasterVolume(),
+    return { master: Math.round(Mixer.getMasterVolume() * 100) / 100,
              channels: Mixer.snapshot().map(c => ({ id: c.id, volume: c.volume, pan: c.pan, muted: c.muted, soloed: c.soloed, audible: c.audible })) };
   }
   function transportDto() {
@@ -53,7 +53,7 @@ const TvLink = (() => {
   }
   function snapshot() {
     return {
-      project: { name: ($('projName') && $('projName').value) || 'Untitled track' },
+      project: { name: ($('projName') && $('projName').value) || 'Untitled track', named: !!($('projName') && $('projName').value.trim()) },
       stepsPerBar: Project.STEPS_PER_BAR, patternNames: Project.NAMES,
       key: Project.key(), swing: Project.swing(), kit: Project.kit(),
       tracks: Project.tracks().map(trackDto),
@@ -61,7 +61,8 @@ const TvLink = (() => {
       songBars: Project.songBars(),
       mixer: mixerDto(),
       transport: transportDto(),
-      selectedTrack: App.selected()
+      selectedTrack: App.selected(),
+      startOpen: typeof StartScreen !== 'undefined' && StartScreen.isOpen()
     };
   }
 
@@ -101,10 +102,115 @@ const TvLink = (() => {
   }
 
   // Edits to the song must name the revision they were made against.
-  const EDITS = new Set(['drums.toggleStep']);
+  const EDITS = new Set(['drums.toggleStep', 'drums.setStep', 'notes.set', 'arrange.setCells', 'section.setTrack',
+                         'section.remove', 'pattern.clear', 'pattern.copy', 'track.remove']);
+  const OFF = -1;
+  const STEP_CODES = new Set([0, 1, 2, 3, 21, 22, 23, 31, 32, 33, 41, 42, 43]);
+  function needStr(x, name, max) {
+    if (typeof x !== 'string' || !x.trim() || x.length > (max || 60)) throw new CmdError('BAD_PAYLOAD', `${name} is missing or too long.`);
+    return x.trim();
+  }
+  function needSection(p) {
+    const sec = Project.section(String(p.section || ''));
+    if (!sec) throw new CmdError('BAD_SECTION', 'That section does not exist.');
+    return sec;
+  }
+  function needIndex(p) {
+    if (!isInt(p.index) || p.index < 0 || p.index >= Project.sections().length) throw new CmdError('BAD_SECTION', 'That section does not exist.');
+    return p.index;
+  }
+  function needCell(v) {
+    if (!isInt(v) || v < OFF || v >= Project.COUNT) throw new CmdError('BAD_PATTERN', 'A bar plays A–D (0–3) or nothing (-1).');
+    return v;
+  }
+  function needPatterned(p, kind) {
+    const t = needTrack(p, kind);
+    if (t.kind === 'audio') throw new CmdError('BAD_TRACK', 'A recording has no A–D patterns.');
+    return t;
+  }
+  function uniqueName(base) {
+    const names = new Set(Project.tracks().map(t => t.name));
+    if (!names.has(base)) return base;
+    for (let i = 2; ; i++) if (!names.has(base + ' ' + i)) return base + ' ' + i;
+  }
+  // Short previews so a choice made on the TV is heard straight away from the PC.
+  function hitPreview(t) {
+    const ac = App.ensureAudio(); if (!ac || !t || t.kind !== 'drum') return;
+    try { DrumKits.hit(ac, Mixer.input(t.id), t.sound, ac.currentTime + 0.02, 0.9); } catch (_) {}
+  }
+  function notePreview(t, midi) {
+    const ac = App.ensureAudio(); if (!ac || !t || t.kind !== 'synth') return;
+    try {
+      const h = Instruments.noteOn(ac, Sequencer.liveInput(t.id), t.instrument, midi, 0.8, ac.currentTime + 0.02, t.params);
+      if (h) h.release(ac.currentTime + 0.35);
+    } catch (_) {}
+  }
+  function libLoaded(role) {
+    return typeof Samples !== 'undefined' && Samples.loadLib ? Samples.loadLib(role).catch(() => {}) : Promise.resolve();
+  }
+  function hasLib(id) { return typeof Samples !== 'undefined' && !!Samples.library()[id]; }
+  function openedFromTv() {
+    if (typeof StartScreen !== 'undefined' && StartScreen.isOpen()) StartScreen.hide();
+    if (typeof History !== 'undefined' && History.resume) History.resume();
+    const first = Project.tracks()[0];
+    if (first) App.select(first.id);
+    queueFull();
+  }
 
   const COMMANDS = {
     'state.get': () => ({ state: snapshot() }),
+    'catalog.get': () => ({
+      templates: Templates.list().map(t => ({ id: t.id, label: t.label, blurb: t.blurb || '' }))
+        .concat([{ id: 'demo', label: 'BHS demo', blurb: '90 BPM · the beat the Studio ships with' }]),
+      instruments: Instruments.list(),
+      kits: DrumKits.kits(),
+      roles: DrumKits.ROLES.map(r => ({ id: r.id, label: r.label })),
+      library: DrumKits.library()
+    }),
+
+    // ── songs ──
+    'project.list': async () => {
+      const r = await fetch('/api/projects');
+      const j = await r.json();
+      return { names: (j.names || []).slice().sort((a, b) => a.localeCompare(b)), current: ($('projName') && $('projName').value) || '' };
+    },
+    'project.open': async (p) => {
+      const name = needStr(p.name, 'name', 120);
+      if (Transport.isPlaying) Transport.stop();
+      await window.__bhsLoad(name);
+      if ($('projName').value !== name) throw new CmdError('NOT_FOUND', `Could not open "${name}".`);
+      openedFromTv();
+      return { name };
+    },
+    'project.template': async (p) => {
+      const id = needStr(p.id, 'id', 40);
+      if (id !== 'demo' && !Templates.list().some(t => t.id === id)) throw new CmdError('BAD_TEMPLATE', 'That template does not exist.');
+      await StartScreen.choose(id);
+      openedFromTv();
+    },
+    'project.continue': async () => {
+      await StartScreen.cont();
+      openedFromTv();
+    },
+    'project.save': async (p) => {
+      const name = typeof p.name === 'string' ? p.name.trim().slice(0, 80) : (($('projName') && $('projName').value) || '').trim();
+      if (!name) throw new CmdError('NEED_NAME', 'Give the song a name first.');
+      if ($('saveBtn').disabled) throw new CmdError('BUSY', 'A save is already running.');
+      let saved;
+      try { saved = await window.__bhsSave({ name, replace: p.replace === true }); }
+      catch (e) { throw new CmdError('SAVE_FAILED', 'Could not save: ' + e.message); }
+      if (saved === false || saved == null) throw new CmdError('NAME_TAKEN', `"${name}" is already saved.`);
+      queueFull();
+      return { name: saved };
+    },
+    'project.setKit': (p) => {
+      if (!DrumKits.KITS[p.kit]) throw new CmdError('BAD_PAYLOAD', 'That kit does not exist.');
+      Project.setKit(p.kit);
+      hitPreview(Project.tracks().find(t => t.kind === 'drum' && t.sound.kit !== 'lib'));
+    },
+    'project.setSwing': (p) => { Project.setSwing(needNum(p.value, 0, 0.6, 'value')); },
+
+    // ── transport ──
     'transport.play': () => { if (!App.ensureAudio()) throw new CmdError('NO_AUDIO', 'This browser has no Web Audio.'); if (!Transport.isPlaying) Transport.play(); },
     'transport.stop': () => { if (Transport.isPlaying) Transport.stop(); },
     'transport.setBpm': (p) => { Project.setBpm(needNum(p.bpm, 40, 220, 'bpm')); return { bpm: Project.bpm() }; },
@@ -117,16 +223,86 @@ const TvLink = (() => {
       if (p.section != null && !Project.section(String(p.section))) throw new CmdError('BAD_SECTION', 'That section does not exist.');
       Sequencer.loopSection(p.section == null ? null : String(p.section));
     },
+
+    // ── mixer ──
     'mixer.setVolume': (p) => { const t = mixerChannel(p); Mixer.setVolume(t.id, needNum(p.value, 0, 1.5, 'value')); },
+    'mixer.setPan': (p) => { const t = mixerChannel(p); Mixer.setPan(t.id, needNum(p.value, -1, 1, 'value')); },
+    'mixer.setMaster': (p) => { Mixer.setMasterVolume(needNum(p.value, 0, 1.5, 'value')); setTimeout(() => sendScope('mixer', mixerDto()), 90); },   // the gain glides for ~50 ms
     'mixer.setMute': (p) => { const t = mixerChannel(p); Mixer.setMuted(t.id, needBool(p.on, 'on')); },
     'mixer.setSolo': (p) => { const t = mixerChannel(p); Mixer.setSoloed(t.id, needBool(p.on, 'on')); },
     'mixer.clearSolo': () => { Mixer.clearSolo(); },
-    'pattern.select': (p) => {
+
+    // ── tracks ──
+    'track.add': async (p) => {
+      let t;
+      if (p.kind === 'synth') {
+        if (!Instruments.list().some(x => x.id === p.instrument)) throw new CmdError('BAD_PAYLOAD', 'That instrument does not exist.');
+        const inst = Instruments.get(p.instrument);
+        t = Project.addTrack({ kind: 'synth', name: uniqueName(inst.label), instrument: p.instrument, bars: inst.group === 'Bass' ? 1 : 2 });
+      } else if (p.kind === 'drum') {
+        if (!DrumKits.ROLES.some(r => r.id === p.role)) throw new CmdError('BAD_PAYLOAD', 'That drum does not exist.');
+        t = Project.addTrack({ kind: 'drum', name: uniqueName(DrumKits.roleLabel(p.role)), sound: { kit: Project.kit(), role: p.role } });
+      } else if (p.kind === 'lib') {
+        if (!hasLib(p.id)) throw new CmdError('BAD_PAYLOAD', 'That sound does not exist.');
+        const info = Samples.library()[p.id];
+        t = Project.addTrack({ kind: 'drum', name: uniqueName(info.label || p.id), sound: { kit: 'lib', role: p.id } });
+        await libLoaded(p.id);
+      } else throw new CmdError('BAD_PAYLOAD', 'kind must be synth, drum or lib.');
+      App.select(t.id);
+      if (t.kind === 'drum') hitPreview(t); else notePreview(t, 60);
+      return { track: t.id };
+    },
+    'track.remove': (p) => {
       const t = needTrack(p);
-      if (t.kind === 'audio') throw new CmdError('BAD_TRACK', 'A recording has no A–D patterns.');
+      if (Project.tracks().length <= 1) throw new CmdError('LAST_TRACK', 'A song needs at least one track.');
+      Project.removeTrack(t.id);
+    },
+    'track.move': (p) => {
+      const t = needTrack(p);
+      if (p.dir !== -1 && p.dir !== 1) throw new CmdError('BAD_PAYLOAD', 'dir must be -1 or 1.');
+      Project.moveTrack(t.id, p.dir);
+    },
+    'track.setInstrument': (p) => {
+      const t = needTrack(p, 'synth');
+      if (!Instruments.list().some(x => x.id === p.instrument)) throw new CmdError('BAD_PAYLOAD', 'That instrument does not exist.');
+      Project.setInstrument(t.id, p.instrument);
+      notePreview(Project.track(t.id), 60);
+    },
+    'track.setDrumSound': async (p) => {
+      const t = needTrack(p, 'drum');
+      if (p.kit === 'lib') {
+        if (!hasLib(p.role)) throw new CmdError('BAD_PAYLOAD', 'That sound does not exist.');
+        await libLoaded(p.role);
+      } else if (!DrumKits.KITS[p.kit] || !DrumKits.ROLES.some(r => r.id === p.role)) throw new CmdError('BAD_PAYLOAD', 'That drum sound does not exist.');
+      Project.setSound(t.id, { kit: p.kit, role: p.role });
+      hitPreview(Project.track(t.id));
+    },
+    'track.setBars': (p) => {
+      const t = needPatterned(p);
+      if ([1, 2, 4].indexOf(p.bars) < 0) throw new CmdError('BAD_PAYLOAD', 'A pattern is 1, 2 or 4 bars.');
+      Project.setTrackBars(t.id, p.bars);
+    },
+    'track.preview': (p) => {
+      const t = needTrack(p);
+      if (t.kind === 'synth') notePreview(t, isInt(p.m) ? Math.max(0, Math.min(127, p.m)) : 60); else hitPreview(t);
+    },
+
+    // ── patterns ──
+    'pattern.select': (p) => {
+      const t = needPatterned(p);
       Project.setLive(t.id, needLetter(p));
       App.select(t.id);
     },
+    'pattern.edit': (p) => { const t = needPatterned(p); Project.setEdit(t.id, needLetter(p)); App.select(t.id); },
+    'pattern.clear': (p) => { const t = needPatterned(p); Project.clearPattern(t.id, needLetter(p)); },
+    'pattern.copy': (p) => {
+      const t = needPatterned(p);
+      const from = needLetter({ v: p.from }), to = needLetter({ v: p.to });
+      if (from === to) throw new CmdError('BAD_PAYLOAD', 'Pick a different letter to copy to.');
+      Project.copyPattern(t.id, from, to);
+    },
+
+    // ── drums ──
     'drums.toggleStep': (p) => {
       const t = needTrack(p, 'drum');
       const v = needLetter(p);
@@ -134,14 +310,87 @@ const TvLink = (() => {
       if (!isInt(p.i) || p.i < 0 || p.i >= len) throw new CmdError('BAD_STEP', `Step must be 0–${len - 1}.`);
       if (Project.stepLocked(t.id, v, p.i)) throw new CmdError('LOCKED', 'That step is locked.');
       const now = Project.toggleStep(t.id, v, p.i);
+      if (now) hitPreview(t);
       return { level: stepLevel(now) };
     },
+    'drums.setStep': (p) => {
+      const t = needTrack(p, 'drum');
+      const v = needLetter(p);
+      const cur = Project.pattern(t.id, v);
+      if (!isInt(p.i) || p.i < 0 || p.i >= cur.length) throw new CmdError('BAD_STEP', `Step must be 0–${cur.length - 1}.`);
+      if (!STEP_CODES.has(p.code)) throw new CmdError('BAD_PAYLOAD', 'Unknown hit type.');
+      if (Project.stepLocked(t.id, v, p.i)) throw new CmdError('LOCKED', 'That step is locked.');
+      const next = cur.slice();
+      next[p.i] = p.code || false;
+      Project.setPatternSteps(t.id, v, next);
+      if (p.code) hitPreview(t);
+    },
+
+    // ── piano roll ──
+    'notes.set': (p) => {
+      const t = needTrack(p, 'synth');
+      const v = needLetter(p);
+      if (!Array.isArray(p.notes) || p.notes.length > 1024) throw new CmdError('BAD_PAYLOAD', 'notes must be a list (at most 1024).');
+      const max = t.bars * Project.STEPS_PER_BAR;
+      const notes = p.notes.map(n => {
+        if (!n || !isInt(n.s) || !isInt(n.m) || !isInt(n.l) || n.s < 0 || n.s >= max || n.m < 0 || n.m > 127 || n.l < 1) {
+          throw new CmdError('BAD_PAYLOAD', 'A note needs whole-number s, m and l inside the pattern.');
+        }
+        const o = { s: n.s, m: n.m, l: n.l };
+        if (typeof n.vel === 'number' && isFinite(n.vel)) o.vel = n.vel;
+        return o;
+      });
+      Project.setNotes(t.id, v, notes);
+      if (isInt(p.audition)) notePreview(t, p.audition);
+    },
+
+    // ── arrangement ──
+    'arrange.setCells': (p) => {
+      if (!Array.isArray(p.edits) || !p.edits.length || p.edits.length > 512) throw new CmdError('BAD_PAYLOAD', 'edits must be a list of 1–512 bars.');
+      const limit = Math.min(400, Project.songBars() + 64);
+      const edits = p.edits.map(e => {
+        const t = needTrack(e || {});
+        if (!isInt(e.bar) || e.bar < 0 || e.bar >= limit) throw new CmdError('BAD_PAYLOAD', 'That bar is outside the song.');
+        const v = needCell(e.v);
+        if (t.kind === 'audio' && v > 0) throw new CmdError('BAD_PATTERN', 'A recording is on (0) or off (-1).');
+        return { track: t.id, bar: e.bar, v };
+      });
+      Project.setCells(edits);
+    },
+    'section.setTrack': (p) => {
+      const sec = needSection(p); const t = needTrack(p); const v = needCell(p.v);
+      if (t.kind === 'audio' && v > 0) throw new CmdError('BAD_PATTERN', 'A recording is on (0) or off (-1).');
+      Project.setSectionTrack(sec.id, t.id, v);
+    },
+    'section.add': (p) => {
+      const after = p.after == null ? Project.sections().length - 1 : needIndex({ index: p.after });
+      const s = Project.addSection(after);
+      return { section: s.id };
+    },
+    'section.duplicate': (p) => { const s = Project.duplicateSection(needIndex(p)); return { section: s && s.id }; },
+    'section.remove': (p) => {
+      const i = needIndex(p);
+      if (Project.sections().length <= 1) throw new CmdError('LAST_SECTION', 'A song needs at least one section.');
+      if (Sequencer.loopedSection() === Project.sections()[i].id) Sequencer.loopSection(null);
+      Project.removeSection(i);
+    },
+    'section.move': (p) => {
+      const i = needIndex(p);
+      if (p.dir !== -1 && p.dir !== 1) throw new CmdError('BAD_PAYLOAD', 'dir must be -1 or 1.');
+      Project.moveSection(i, p.dir);
+    },
+    'section.setBars': (p) => {
+      const sec = needSection(p);
+      if (!isInt(p.bars) || p.bars < 1 || p.bars > 64) throw new CmdError('BAD_PAYLOAD', 'A section is 1–64 bars.');
+      Project.setSectionBars(sec.id, p.bars);
+    },
+    'section.rename': (p) => { const sec = needSection(p); Project.renameSection(sec.id, needStr(p.name, 'name', 24)); },
+
     'project.undo': () => { History.undo(); },
-    'project.redo': () => { History.redo(); },
-    'project.save': () => { const b = $('saveBtn'); if (b.disabled) throw new CmdError('BUSY', 'A save is already running.'); b.click(); }
+    'project.redo': () => { History.redo(); }
   };
 
-  function run(msg) {
+  async function run(msg) {
     const reply = { type: 'command.result', to: msg.from, requestId: msg.requestId };
     try {
       const fn = COMMANDS[msg.command];
@@ -149,7 +398,7 @@ const TvLink = (() => {
       if (EDITS.has(msg.command) && msg.expectedRevision !== revision) {
         throw new CmdError('REVISION_CONFLICT', 'The song changed since this edit was prepared.');
       }
-      const payload = fn(msg.payload || {}) || {};
+      const payload = (await fn(msg.payload || {})) || {};
       if (fullTimer) sendFull();              // the TV gets the new state before the answer
       Object.assign(reply, { ok: true, revision, payload });
     } catch (e) {

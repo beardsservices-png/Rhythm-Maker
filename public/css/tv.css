@@ -11,7 +11,7 @@ body.tv { margin: 0; height: 100vh; display: flex; flex-direction: column; overf
 .tv button.primary { border-color: var(--amber); }
 /* Focus: unmistakable from the sofa, and never colour alone (thick ring + lift). */
 .tv .f:focus { outline: .3rem solid var(--paper); outline-offset: .18rem; position: relative; z-index: 3; box-shadow: 0 0 0 .55rem rgba(217,154,58,.45); }
-.tv .f:focus:not(.blk):not(.sec) { transform: scale(1.04); }
+.tv .f:focus:not(.cell):not(.sec):not(.step):not(.prgrid):not(.ok) { transform: scale(1.04); }
 @media (prefers-reduced-motion: reduce) { .tv .f:focus { transform: none !important; } }
 
 .tv-top { display: flex; align-items: center; gap: 1.2rem; padding-bottom: .8rem; border-bottom: 2px solid var(--paper); flex-wrap: wrap; }
@@ -55,15 +55,13 @@ body.noedit .tv-main { opacity: .45; }
 .arr { display: inline-block; min-width: 100%; }
 .arow, .ahead { display: flex; align-items: stretch; margin-bottom: .35rem; }
 .aname { position: sticky; left: 0; z-index: 4; background: var(--bg); width: 19rem; flex: none; display: flex; gap: .3rem; align-items: center; padding-right: .5rem; }
-.tname { flex: 1; text-align: left; border-left: .35rem solid var(--kc) !important; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.alane { position: relative; height: 2.8rem; flex: none; background: rgba(233,225,204,.03); }
+.tname { flex: 1; min-width: 0; display: flex; flex-direction: column; line-height: 1.1; text-align: left; border-left: .35rem solid var(--kc) !important; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.alane { position: relative; height: 3.4rem; flex: none; background: rgba(233,225,204,.03); }
 .ahead .alane { height: 4.2rem; background: none; }
 .secs { position: absolute; top: 0; left: 0; right: 0; height: 2.3rem; }
 .sec { position: absolute; top: 0; height: 2.2rem; padding: .1rem .5rem !important; font-size: .9rem !important; text-align: left; overflow: hidden; white-space: nowrap; }
 .nums { position: absolute; bottom: 0; left: 0; right: 0; height: 1.6rem; }
 .nums span { position: absolute; font-size: .75rem; color: var(--dim); padding-left: .2rem; border-left: 1px solid var(--line); }
-.blk { position: absolute; top: .15rem; bottom: .15rem; padding: 0 .4rem !important; font-weight: bold; text-align: left; color: var(--bg2) !important; border: none !important; overflow: hidden; }
-.blk.v0 { background: var(--v0) !important; } .blk.v1 { background: var(--v1) !important; } .blk.v2 { background: var(--v2) !important; } .blk.v3 { background: var(--v3) !important; }
 
 /* Patterns */
 .plist { display: flex; flex-direction: column; gap: .6rem; }
@@ -103,3 +101,75 @@ body.noedit .tv-main { opacity: .45; }
 .fader .val { position: absolute; left: 0; right: 0; top: .4rem; font-size: .95rem; text-align: center; z-index: 1; }
 .mms { display: flex; gap: .3rem; flex-wrap: wrap; justify-content: center; }
 .mfoot { margin-top: 1rem; display: flex; gap: 1.5rem; align-items: center; }
+
+.tname small { font-size: .7rem; color: var(--dim); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.arr { position: relative; }
+.ticks { position: absolute; left: 0; top: 0; pointer-events: none; }
+.cell { position: absolute; top: 0; bottom: 0; padding: 0 .3rem !important; background: transparent !important; border: none !important;
+  border-radius: 0 !important; text-align: left; font-weight: bold; color: var(--bg2) !important; font-size: .95rem !important; }
+.cell:not(.on) { color: var(--dim) !important; }
+.cell:focus { outline-offset: -.1rem !important; box-shadow: 0 0 0 .3rem rgba(217,154,58,.55) !important; }
+.playhead { position: absolute; top: 0; bottom: 0; width: 3px; background: var(--paper); opacity: .8; pointer-events: none; z-index: 5; }
+.afoot { display: flex; gap: .8rem; align-items: center; margin-top: 1rem; }
+.ahead .aname { gap: .4rem; }
+
+/* Songs */
+.songs h3 { margin: 1.4rem 0 .6rem; font-family: Georgia, serif; font-weight: normal; font-size: 1.3rem; }
+.shead { display: flex; gap: .8rem; align-items: center; flex-wrap: wrap; }
+.shead > div { flex: 1; min-width: 18rem; } .shead h2 { margin: .1rem 0 0; font-family: Georgia, serif; font-size: 1.8rem; }
+.cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(17rem, 1fr)); gap: .8rem; }
+.card { display: flex; flex-direction: column; gap: .3rem; text-align: left; padding: 1rem 1.1rem !important; }
+.card b { font-size: 1.25rem; font-family: Georgia, serif; font-weight: normal; } .card span { color: var(--dim); font-size: .85rem; }
+.saved { display: flex; flex-wrap: wrap; gap: .6rem; }
+.song { font-size: 1.05rem !important; }
+
+/* Patterns name column holds a button now */
+.pname { border-left: none; padding-left: 0; gap: .2rem; }
+
+/* Drum machine */
+.dhead { display: flex; gap: .8rem; margin-bottom: .8rem; }
+.dls, .dms { display: flex; gap: .25rem; flex: none; }
+.dl { width: 2.6rem; padding: .35rem 0 !important; font-weight: bold; }
+.dl.on { color: var(--bg2) !important; }
+.dl.on.v0 { background: var(--v0) !important; border-color: var(--v0) !important; } .dl.on.v1 { background: var(--v1) !important; border-color: var(--v1) !important; }
+.dl.on.v2 { background: var(--v2) !important; border-color: var(--v2) !important; } .dl.on.v3 { background: var(--v3) !important; border-color: var(--v3) !important; }
+.dname { width: 15rem; }
+.step.roll { font-size: .8rem !important; font-weight: bold; color: var(--bg2) !important; }
+.step:focus { box-shadow: 0 0 0 .4rem rgba(217,154,58,.6) !important; }
+
+/* Piano roll */
+.prhead { margin-bottom: .5rem; } .prts { display: flex; gap: .5rem; flex-wrap: wrap; }
+.prt { border-left: .35rem solid var(--kc) !important; }
+.prbar { display: flex; gap: .5rem; align-items: center; flex-wrap: wrap; margin-bottom: .6rem; }
+.prgrid { position: relative; height: calc(100vh - 21rem); min-height: 16rem; border: 2px solid var(--dim); background: var(--bg2); }
+.prgrid:focus { outline: .25rem solid var(--paper) !important; box-shadow: none !important; }
+.prgrid canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+.prinfo { margin-top: .5rem; font-size: 1rem; color: var(--paper); min-height: 1.4rem; }
+
+/* Mixer extras */
+.mstrip .tname { width: 100%; border-left: none !important; border-top: .3rem solid var(--kc) !important; font-size: .85rem; padding: .3rem .4rem !important; text-align: center; align-items: center; }
+.pan { width: 4.2rem; padding: .3rem 0 !important; font-size: .9rem !important; }
+.pan.blank { height: 2.1rem; }
+.master .mname { border-top-color: var(--paper); }
+
+/* Pop-ups: menus, pickers, keyboard */
+.tv-overlay { position: fixed; inset: 0; background: rgba(10,10,8,.72); z-index: 20; display: flex; align-items: center; justify-content: center; }
+.ov { background: var(--bg); border: 2px solid var(--amber); padding: 1.4rem 1.8rem; max-width: 62vw; max-height: 82vh; display: flex; flex-direction: column; }
+.ov.wide { max-width: 90vw; width: 90vw; }
+.ov h2 { margin: 0 0 .6rem; font-family: Georgia, serif; font-weight: normal; font-size: 1.5rem; }
+.ov p { margin: 0 0 .8rem; color: var(--paper); }
+.ov h3 { margin: .9rem 0 .4rem; font-size: .95rem; color: var(--amber); font-weight: normal; letter-spacing: 1px; text-transform: uppercase; }
+.ovbody { overflow: auto; padding: .4rem; scrollbar-width: none; } .ovbody::-webkit-scrollbar { display: none; }
+.ovgrid { display: flex; flex-wrap: wrap; gap: .5rem; }
+.ovi { display: flex; flex-direction: column; align-items: flex-start; min-width: 9rem; text-align: left; }
+.ovi small { font-size: .7rem; color: var(--dim); }
+.ovi.on small { color: var(--bg2); }
+.ovi.danger { border-color: var(--red); }
+body.ovopen .tv-main, body.ovopen .tv-top, body.ovopen .tv-nav { filter: blur(1px); }
+.osk { align-items: center; }
+.okshow { font-size: 1.6rem; min-width: 30rem; padding: .6rem 1rem; border: 2px solid var(--dim); margin-bottom: .8rem; min-height: 2.2rem; }
+.caret { color: var(--amber); }
+.okrow { display: flex; gap: .4rem; margin-bottom: .4rem; justify-content: center; }
+.ok { width: 3.6rem; height: 3.2rem; font-size: 1.3rem !important; padding: 0 !important; }
+.ok.wide { width: 7.5rem; font-size: 1rem !important; } .ok.wide2 { width: 14rem; font-size: 1rem !important; }
+.ok:focus { background: var(--amber) !important; color: var(--bg2) !important; }
