@@ -46,11 +46,14 @@ function startServer(port, env) {
     const openFile = async (name) => {
       await page.evaluate(() => { document.getElementById('startScreen').hidden || null; });
       if (await page.locator('#startScreen').isHidden()) await page.evaluate(() => StartScreen.show(true));
+      const libCount = async () => (await (await page.request.get('http://127.0.0.1:5301/api/projects')).json()).names.length;
+      const before = await libCount();
       page.once('dialog', d => d.accept());
       await page.setInputFiles('#ssFile', path.join(FIX, name));
       await page.waitForFunction(() => document.getElementById('startScreen').hidden || !document.getElementById('ssFileMsg').hidden
         && document.getElementById('ssFileMsg').classList.contains('err'), null, { timeout: 8000 });
-      await page.waitForTimeout(600);   // the save to the library
+      // wait for the save to the library to land (a fixed 600 ms was too short on a busy machine)
+      for (let t = 0; t < 40 && await libCount() <= before; t++) await page.waitForTimeout(200);
     };
     const snapshot = () => page.evaluate(() => ({
       bpm: Project.bpm(),
