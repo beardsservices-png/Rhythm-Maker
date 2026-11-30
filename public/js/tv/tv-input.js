@@ -4,6 +4,10 @@
 // keys — so a key that repeats an action the pad just fired is dropped, and one
 // press is always one action. The PS button is left to Android.
 //
+// Inside the StudioView TV app (tv-app/, window.StudioViewApp) the app reads the remote
+// and the controller itself and hands each press over through TvInput.press(), so the
+// Gamepad API is not polled there (a press must never arrive twice).
+//
 // Actions: up down left right select back square triangle l1 r1 l2 r2 options share playpause
 
 const TvInput = (() => {
@@ -11,6 +15,7 @@ const TvInput = (() => {
   const on = (fn) => { listeners.add(fn); return () => listeners.delete(fn); };
   const lastPad = {};                         // action -> time the gamepad fired it
   const DUP_MS = 150;
+  const inApp = !!window.StudioViewApp;
 
   function fire(action, source, repeat) {
     if (source === 'key' && performance.now() - (lastPad[action] || -1e9) < DUP_MS) return;
@@ -68,7 +73,10 @@ const TvInput = (() => {
     Object.keys(held).forEach(a => { if (!down.has(a)) delete held[a]; });
     requestAnimationFrame(poll);
   }
-  requestAnimationFrame(poll);
+  if (!inApp) requestAnimationFrame(poll);
 
-  return { on, padCount: () => padCount };
+  // The TV app's way in: one call per press, already de-duplicated and repeat-throttled.
+  const press = (action, repeat) => fire(String(action), 'app', repeat);
+
+  return { on, press, inApp, padCount: () => padCount };
 })();

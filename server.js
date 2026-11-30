@@ -16,7 +16,8 @@ if (!fs.existsSync(DATA_DIR)) fs.mkdirSync(DATA_DIR, { recursive: true });
 const MIME = {
   '.html': 'text/html', '.css': 'text/css', '.js': 'application/javascript',
   '.json': 'application/json', '.png': 'image/png', '.svg': 'image/svg+xml',
-  '.wav': 'audio/wav', '.mp3': 'audio/mpeg', '.webmanifest': 'application/manifest+json'
+  '.wav': 'audio/wav', '.mp3': 'audio/mpeg', '.webmanifest': 'application/manifest+json',
+  '.apk': 'application/vnd.android.package-archive', '.ps1': 'text/plain; charset=utf-8'
 };
 
 // ── The password ────────────────────────────────────────────────────────
@@ -30,7 +31,9 @@ const APP_PASSWORD = process.env.APP_PASSWORD || '';
 const AUTH_COOKIE = 'rs_auth';
 const AUTH_MAX_AGE = 60 * 60 * 24 * 365;   // a year: it's his phone and his laptop
 // Reachable without the password: the login page and what it needs to draw,
-// the install bits (a phone fetches them on its own), and the health check.
+// the install bits (a phone fetches them on its own), the health check, and /apps/
+// (the StudioView TV app and its installer: a window onto this site, nothing private;
+// the laptop's installer fetches them with no browser cookie).
 const OPEN_PATHS = new Set(['/login.html', '/api/login', '/api/logout', '/css/base.css', '/manifest.webmanifest',
   '/sw.js', '/js/pwa.js', '/favicon.ico']);
 
@@ -442,7 +445,8 @@ const server = http.createServer((req, res) => {
     res.end(JSON.stringify({ required: !!APP_PASSWORD, signedIn: isAuthed(req) }));
     return;
   }
-  if (!OPEN_PATHS.has(urlObj.pathname) && !urlObj.pathname.startsWith('/icons/') && !isAuthed(req)) {
+  if (!OPEN_PATHS.has(urlObj.pathname) && !urlObj.pathname.startsWith('/icons/')
+      && !urlObj.pathname.startsWith('/apps/') && !isAuthed(req)) {
     loginRequired(req, res, urlObj);
     return;
   }
@@ -488,6 +492,7 @@ const server = http.createServer((req, res) => {
     const headers = { 'Content-Type': MIME[ext] || 'application/octet-stream' };
     // Instrument recordings never change under the same name — let browsers keep them.
     if (reqPath.startsWith('/samples/')) headers['Cache-Control'] = 'public, max-age=2592000';
+    if (reqPath.startsWith('/apps/')) headers['Cache-Control'] = 'no-cache';
     res.writeHead(200, headers);
     res.end(data);
   });

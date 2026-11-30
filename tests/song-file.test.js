@@ -118,6 +118,9 @@ function startServer(port, env) {
     ok('Saved songs refuse without the password', (await r.get(L + '/api/projects')).status() === 401);
     ok('Ask Claude refuses without the password', (await r.post(L + '/api/studio-assist', { data: {} })).status() === 401);
     ok('Samples refuse without the password', (await r.get(L + '/js/engine/song-file.js', { maxRedirects: 0 })).status() === 401);
+    const apk = await r.get(L + '/apps/StudioView.apk', { maxRedirects: 0 });
+    ok('The TV app downloads without the password', apk.status() === 200 && apk.headers()['content-type'] === 'application/vnd.android.package-archive');
+    ok('The TV app installer downloads without the password', (await r.get(L + '/apps/install-tv-app.ps1', { maxRedirects: 0 })).status() === 200);
     const home = await r.get(L + '/studio.html', { maxRedirects: 0 });
     ok('A page sends you to sign in', home.status() === 302 && /\/login\.html\?next=%2Fstudio\.html/.test(home.headers().location), home.headers().location);
     const bad = await r.post(L + '/api/login', { data: { password: 'nope' } });

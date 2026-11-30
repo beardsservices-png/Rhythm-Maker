@@ -126,6 +126,13 @@ and **BHS Studio** (`public/studio.html`). See `README.md` for the file map.
   grid, repeats not expanded, chord symbols ignored. A PDF is refused with an explanation (OMR is the
   `song-to-studio` skill's job in ai-context). **Copyrighted songs go through this, never into
   `templates.js`** (this repo is public). Tests: `tests/song-file.test.js` (also covers the password).
+- **StudioView** (Nov 2026 — Brian: run the whole Studio from the couch with just the DualShock, sound
+  from the laptop): `public/tv.html` + `js/tv/*` is the TV screen, `js/studio-tv-link.js` makes a Studio
+  tab the host (TV button), `tv-relay.js` relays commands. Docs in `docs/studioview/` (setup, protocol,
+  status). The TV gets it through the **Android TV app** in `tv-app/` (WebView on the live `tv.html`; built
+  with `tv-app/build.sh`, no Gradle), served with its laptop installer from `public/apps/` (open without the
+  password). Keep the page and the app in step: the app hands presses over with `TvInput.press()`.
+  Tests: `tests/tv.test.js`, `tv-app/check/run.sh`.
 - **Retired:** Freeplay, Round Robin, and the old Studio page (scenes, per-slot
   looper, sample timeline). `audio-engine.js` is gone. Old saved projects still
   load — `Project.restore()` converts them.

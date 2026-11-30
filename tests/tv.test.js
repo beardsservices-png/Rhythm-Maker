@@ -354,6 +354,35 @@ const wait = (ms) => new Promise(r => setTimeout(r, ms));
     ok('unknown template refused', !r.ok && r.error.code === 'BAD_TEMPLATE');
     ok('no dialogs popped up on the PC at all', dialogs.length === 0, dialogs.join(' | '));
 
+    // ── inside the StudioView TV app: presses arrive through TvInput.press, the Gamepad API is left alone ──
+    const app = await ctx.newPage();
+    await app.setViewportSize({ width: 1920, height: 1080 });
+    app.on('pageerror', e => errors.push('app: ' + e.message));
+    await app.addInitScript(() => {
+      window.StudioViewApp = { version: () => 'test' };
+      // A controller holding Options: if the page polled it as well, the song would start.
+      const pad = { id: 'fake', connected: true, mapping: 'standard', axes: [0, 0, 0, 0],
+        buttons: Array.from({ length: 17 }, (_, i) => ({ pressed: i === 9, value: i === 9 ? 1 : 0 })) };
+      navigator.getGamepads = () => [pad];
+    });
+    await app.goto(B + '/tv.html');
+    await app.waitForFunction(() => document.getElementById('conn').textContent === 'Connected');
+    await wait(400);
+    ok('app: the page knows it is inside the app and does not poll the controller',
+      (await app.evaluate(() => TvInput.inApp)) && !(await st.evaluate(() => Transport.isPlaying)));
+    const wsBefore = await app.evaluate(() => document.querySelector('.nav.on').dataset.ws);
+    await app.evaluate(() => TvInput.press('share', false));
+    const wsAfter = await app.evaluate(() => document.querySelector('.nav.on').dataset.ws);
+    ok('app: Share from the app moves to the next screen', wsBefore !== wsAfter, wsBefore + ' -> ' + wsAfter);
+    await app.evaluate(() => TvInput.press('options', false));
+    await st.waitForFunction(() => Transport.isPlaying);
+    await app.evaluate(() => TvInput.press('options', false));
+    await st.waitForFunction(() => !Transport.isPlaying);
+    ok('app: Options from the app plays and stops the song on the PC', true);
+    await app.evaluate(() => TvInput.press('pad-connected', false));
+    ok('app: the app can say a controller connected', /Controller connected/.test(await app.textContent('#toast')));
+    await app.close();
+
     // ── a second Studio tab takes over; the first is told ──
     const st2 = await ctx.newPage();
     st2.on('pageerror', e => errors.push('studio2: ' + e.message));

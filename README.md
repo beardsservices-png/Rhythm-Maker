@@ -32,6 +32,10 @@ Two things, from one static Node server:
   screenshots and numbered callouts: `manual.html` (pictures regenerate with
   `tools/make-manual.js`).
 
+- **StudioView** (`tv.html` + the `tv-app/` Android TV app) — the Studio on the TV,
+  driven by the remote or a DualShock 4, with the sound still coming from the PC.
+  Setup: `docs/studioview/BHS_STUDIOVIEW_SETUP.md`.
+
 (Freeplay and Round Robin, the original 32-step pattern games, were retired when
 Practice Mode landed. Their one reusable idea — practising something in growing
 chunks — lives on as Practice Mode's "in growing chunks" option.)
