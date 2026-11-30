@@ -25,8 +25,15 @@
 //     against the audio clock. Two clocks, cleanly separated.
 
 const Transport = (() => {
-  const LOOKAHEAD = 0.1;      // seconds of audio scheduled in advance
+  let LOOKAHEAD = 0.1;        // seconds of audio scheduled in advance (setLookahead: more on a slow machine)
   const TICK_MS = 25;         // how often we top that up
+  // How well the clock keeps up: a step scheduled after its own time was late
+  // (the page was too busy to top the queue up in time) — that is a hiccup you hear.
+  const health = { steps: 0, late: 0, lateMaxMs: 0 };
+  // The visual clock runs on requestAnimationFrame, which never fires in a page that
+  // isn't drawn (the Studio running hidden on the TV). A plain timer stands in then.
+  let lastRaf = 0;
+  let visualFallback = null;
 
   // Referenced by name, not off `window`: a top-level `const` creates a script
   // -scope binding and never becomes a property of the global object, so
@@ -109,6 +116,9 @@ const Transport = (() => {
     if (!ac) return;
 
     while (nextStepTime < ac.currentTime + LOOKAHEAD) {
+      health.steps++;
+      const lateBy = ac.currentTime - nextStepTime;
+      if (lateBy > 0.005) { health.late++; health.lateMaxMs = Math.max(health.lateMaxMs, Math.round(lateBy * 1000)); }
       const pos = positionOf(currentStep);
       const loopStep = loopEnabled
         ? loopStart + ((currentStep - loopStart) % loopLength + loopLength) % loopLength
@@ -134,7 +144,7 @@ const Transport = (() => {
   // The visual clock. Drains the queue only once the audio clock has actually
   // reached each event, so the playhead lands with the sound rather than ahead
   // of it by a lookahead window.
-  function visualTick() {
+  function drainVisual() {
     const ac = getContext();
     if (ac && visualQueue.length) {
       const now = ac.currentTime;
@@ -142,8 +152,16 @@ const Transport = (() => {
       while (visualQueue.length && visualQueue[0].time <= now) last = visualQueue.shift();
       if (last) visualSubs.forEach(fn => { try { fn(last); } catch (e) { console.error(e); } });
     }
+  }
+  function visualTick() {
+    lastRaf = performance.now();
+    drainVisual();
     rafId = requestAnimationFrame(visualTick);
   }
+  function startVisualFallback() {
+    if (!visualFallback) visualFallback = setInterval(() => { if (performance.now() - lastRaf > 150) drainVisual(); }, 50);
+  }
+  function stopVisualFallback() { clearInterval(visualFallback); visualFallback = null; }
 
   function emitState() {
     const s = getState();
@@ -162,6 +180,7 @@ const Transport = (() => {
     visualQueue = [];
     timerId = setInterval(scheduleAhead, TICK_MS);
     if (!rafId) rafId = requestAnimationFrame(visualTick);
+    startVisualFallback();
     scheduleAhead();
     emitState();
   }
@@ -172,6 +191,7 @@ const Transport = (() => {
     playing = false;
     startStep = currentStep;
     clearInterval(timerId); timerId = null;
+    stopVisualFallback();
     visualQueue = [];
     emitState();
   }
@@ -180,6 +200,7 @@ const Transport = (() => {
   function stop() {
     playing = false;
     clearInterval(timerId); timerId = null;
+    stopVisualFallback();
     visualQueue = [];
     startStep = loopEnabled ? loopStart : 0;
     currentStep = startStep;
@@ -226,10 +247,14 @@ const Transport = (() => {
   function onStateChange(fn) { stateSubs.add(fn); return () => stateSubs.delete(fn); }
 
   function setContextProvider(fn) { getContext = fn; }
+  /** Seconds scheduled ahead. More rides over a busy page (the TV) at the cost of edits landing a little later. */
+  function setLookahead(sec) { LOOKAHEAD = Math.max(0.05, Math.min(1, +sec || 0.1)); }
 
   return {
     play, pause, stop, toggle, seekTo,
-    setBpm, setTimeSignature, setLoop, setContextProvider,
+    setBpm, setTimeSignature, setLoop, setContextProvider, setLookahead,
+    lookahead: () => LOOKAHEAD,
+    health: () => Object.assign({}, health),
     onStep, onVisualStep, onStateChange,
     getState, timeAtNextBar, timeAtNextBeat,
     get isPlaying() { return playing; }

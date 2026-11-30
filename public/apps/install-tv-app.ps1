@@ -10,6 +10,10 @@
 # To skip the network search, set the TV's address first:  $env:TV_IP = '192.168.x.x'
 #
 # Leaves nothing on the laptop except ADB itself (the APK is downloaded to TEMP and deleted).
+#
+# Safety (Brian's Android TV ADB guide): every command that changes the TV, and installing
+# ADB itself, is printed first and runs only after a "y". Only the StudioView app
+# (com.bhs.studioview) is ever installed, replaced or started; nothing else on the TV is touched.
 
 & {
 $ErrorActionPreference = 'Continue'
@@ -19,6 +23,14 @@ $pkg = 'com.bhs.studioview'
 
 function Say([string]$t) { Write-Host "  $t" }
 function Fail([string]$t) { Write-Host "  $t" -ForegroundColor Red }
+# Shows exactly what is about to run and asks first. Returns $true only on y / yes.
+function Ask([string]$what, [string]$command) {
+  Write-Host ''
+  Write-Host "  Next: $what" -ForegroundColor Yellow
+  Write-Host "    $command" -ForegroundColor Cyan
+  $a = Read-Host '  Run it? (y/n)'
+  return ($a -match '^\s*(y|yes)\s*$')
+}
 
 function Find-Adb {
   $c = Get-Command adb -ErrorAction SilentlyContinue
@@ -61,7 +73,7 @@ Write-Host 'BHS StudioView -> the TV' -ForegroundColor Yellow
 
 $adb = Find-Adb
 if (-not $adb) {
-  Say 'Installing ADB (Google platform tools) with winget ...'
+  if (-not (Ask 'install ADB (Google''s Android platform tools) on this laptop' 'winget install --id Google.PlatformTools -e')) { Fail 'Stopped: ADB is needed to reach the TV.'; return }
   winget install --id Google.PlatformTools -e --accept-source-agreements --accept-package-agreements --disable-interactivity | Out-Null
   $env:Path = [Environment]::GetEnvironmentVariable('Path', 'Machine') + ';' + [Environment]::GetEnvironmentVariable('Path', 'User')
   $adb = Find-Adb
@@ -73,6 +85,7 @@ $tv = Find-Tv $adb
 if (-not $tv) { Fail 'No TV found. Is it on, on this network, with USB debugging on? (Or set $env:TV_IP and run this again.)'; return }
 Say "TV: $tv"
 
+if (-not (Ask "connect to the TV over Wi-Fi (debugging link, changes nothing on it)" "adb connect $tv")) { Fail 'Stopped.'; return }
 $null = & $adb connect $tv 2>&1
 $state = ''
 for ($i = 0; $i -lt 45; $i++) {
@@ -89,20 +102,25 @@ Say 'Downloading the app ...'
 try { Invoke-WebRequest "$site/apps/StudioView.apk" -OutFile $apk -UseBasicParsing }
 catch { Fail "Download failed: $($_.Exception.Message)"; return }
 
-Say 'Installing it on the TV ...'
+if (-not (Ask 'install (or update) the StudioView app on the TV' "adb -s $tv install -r StudioView.apk")) { Remove-Item $apk -Force -ErrorAction SilentlyContinue; Fail 'Stopped.'; return }
 $out = & $adb -s $tv install -r $apk 2>&1 | Out-String
 if ($out -match 'UPDATE_INCOMPATIBLE|signatures do not match|INCONSISTENT_CERTIFICATES') {
-  Say 'Replacing the older copy (the TV will ask for the Studio password once more) ...'
-  $null = & $adb -s $tv uninstall $pkg 2>&1
-  $out = & $adb -s $tv install $apk 2>&1 | Out-String
+  Say 'The StudioView app on the TV was built with a different key, so it has to be removed before the new one goes on.'
+  Say 'Only StudioView is removed. The TV asks for the Studio password once more after.'
+  if (Ask 'remove the old StudioView app from the TV' "adb -s $tv uninstall $pkg") {
+    $null = & $adb -s $tv uninstall $pkg 2>&1
+    $out = & $adb -s $tv install $apk 2>&1 | Out-String
+  }
 }
 Remove-Item $apk -Force -ErrorAction SilentlyContinue
 if ($out -notmatch 'Success') { Fail "The install did not work:`n$out"; return }
 
-$null = & $adb -s $tv shell am start -n "$pkg/.MainActivity" 2>&1
+if (Ask 'open StudioView on the TV now' "adb -s $tv shell am start -n $pkg/.MainActivity") {
+  $null = & $adb -s $tv shell am start -n "$pkg/.MainActivity" 2>&1
+}
 Write-Host ''
-Write-Host '  Done. StudioView is open on the TV and sits in its app row.' -ForegroundColor Green
+Write-Host '  Done. StudioView is on the TV, in its app row.' -ForegroundColor Green
 Say 'First time only: sign in on the TV with the Studio password.'
-Say 'On the PC: open the Studio, open a song, press TV. Sound comes from the PC.'
+Say 'The Studio runs on the TV and the sound comes out of the TV (Songs screen: switch to the PC if you want).'
 Say 'On the TV: hold Back (or Circle) for the app menu: reload, address, close.'
 }

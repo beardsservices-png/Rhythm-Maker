@@ -1,7 +1,24 @@
 # BHS StudioView — implementation notes and status
 
 Spec: Brian's "BHS StudioView — Android TV Companion" handoff (kept outside the
-repo). Decision 29 Nov 2026: **sound stays on the PC**; the TV is a remote screen.
+repo), with his *Android TV Development, Inspection & ADB Handoff Guide* as the safety
+rules. Decision 29 Nov 2026: sound stays on the PC; the TV is a remote screen.
+**Changed 30 Nov 2026 at Brian's request** ("it'd be nice if I could hear it from the TV
+without having to set up Bluetooth from the laptop to speakers that already connect to the
+TV"): the TV app now runs its own Studio, hidden, so the sound comes from the TV. The PC
+way is still there (Songs → The PC). This departs from handoff §4.1 on purpose.
+
+## Where this differs from the handoff (on purpose, or not yet done)
+
+| Handoff | What's built | Why |
+|---|---|---|
+| §4.1 audio stays on the computer | default in the TV app: the Studio runs on the TV | Brian asked for sound from the TV; PC mode kept |
+| §8.2/8.7 TV ↔ computer over the LAN, WebSocket | PC mode goes through the Railway site (SSE + POST); TV mode needs no network link at all | no firewall rule, no fixed IP; Railway was already the app's home |
+| §1.6 separate `Rhythm-TV/` workspace | `tv-app/` in this repo, APK in `public/apps/` | Brian keeps no local copies; one place for page and app |
+| §2.1 package like `com.beardshomeservices…` | `com.bhs.studioview` | project-owned; changing it means reinstalling |
+| §1.7 / §10.7 push only with approval | pushed to `main` | Brian's standing permission (ai-context `profile.md`) |
+| §1.1 each device-changing ADB command approved | the installer now prints each and asks y/n | fixed 30 Nov (first version ran them unasked) |
+| §11.7 tested on the TV with the DualShock | not yet | no cloud session can reach the TV |
 
 ## What the code actually is (Phase 0 findings)
 
@@ -19,10 +36,12 @@ repo). Decision 29 Nov 2026: **sound stays on the PC**; the TV is a remote scree
 |---|---|
 | `tv-relay.js` | server relay: SSE + POST, validation, command allow-list, one host |
 | `server.js` | +2 lines: mounts the relay after the password check |
-| `public/js/studio-tv-link.js` | host side in the Studio: snapshot, revision, command handlers |
+| `public/js/studio-tv-link.js` | host side in the Studio: snapshot, revision, command handlers; in a `?tvhost=1` frame it starts by itself and talks to its parent page directly, 0.3 s lookahead, `health()` |
+| `public/js/engine/transport.js`, `sequencer.js` | `requestAnimationFrame` loops get a timer stand-in (a frame that's never drawn gets no animation frames, and the visual/hit queues would only grow); `setLookahead`, `health()` counts late steps |
+| `tv-relay.js` | also `POST /api/tv/report`: the TV's sound-health numbers into the server log |
 | `public/studio.html` | TV button + script tag |
 | `public/tv.html`, `css/tv.css` | the TV page |
-| `public/js/tv/tv-client.js` | connection, one-at-a-time commands, reconnect |
+| `public/js/tv/tv-client.js` | connection, one-at-a-time commands, reconnect; `setWhere('tv'\|'pc')`: a hidden `studio.html?tvhost=1` frame (sound on the TV) or the relay (the PC) |
 | `public/js/tv/tv-input.js` | remote / keyboard / Gamepad API → actions, de-duplicated; `TvInput.press` for the app |
 | `public/js/tv/tv-app.js` | Songs, Arrange, Patterns, Drum machine, Piano roll, Mixer, transport strip, spatial focus, on-screen keyboard |
 | `tests/tv.test.js` | 83 end-to-end checks (relay, host, every TV screen, keyboard nav, the app's way in) |
@@ -79,3 +98,17 @@ repo). Decision 29 Nov 2026: **sound stays on the PC**; the TV is a remote scree
   width, piano-roll gutter) follow the rem; canvases draw at real pixels. Also fixed: the pop-up
   backdrop ignored `hidden` and dimmed the whole screen all the time, and the "Connected" box
   shared the on-screen keyboard's `.ok` style and was squeezed. `tv.test.js` checks the TV size.
+- **30 Nov 2026 (night)** — From Brian's first evening with it: (1) **sound from the TV** — the
+  TV app runs its own Studio in a hidden frame (default in the app; Songs → *The Studio runs
+  on* switches); a badge says where the sound is and warns when the TV falls behind; the TV
+  posts its numbers to `/api/tv/report` so a session can read them in the Railway log.
+  (2) **Windows** like the Studio's: show/hide screens, ready-made and saved layouts, move &
+  resize with L1/R1 L2/R2 □, remembered on the TV. (3) **Patterns**: ✕ on a letter in Play song
+  switches to Loop parts (letters only play there — they looked dead before), each letter shows
+  what's in it, the bar count no longer overlaps the next row. (4) The installer asks before every
+  command that changes the TV. (5) **The app never found the page's controls**: MainActivity checks
+  `window.TvInput`, which a top-level `const` never sets — so in the app only the D-pad and OK reached
+  the page (□ △ L1 R1 L2 R2 Share Options did nothing, ○ acted as the browser's Back). `tv-input.js`
+  now sets `window.TvInput`; no reinstall. (6) Options / ▶ send `transport.toggle`: the host decides play
+  or stop, so two quick presses can't both mean "play". `tv.test.js` 109/109 twice, `studio.test.js`
+  186/186, the other suites green.

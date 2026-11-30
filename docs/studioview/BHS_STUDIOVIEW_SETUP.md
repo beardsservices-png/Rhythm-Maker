@@ -2,15 +2,19 @@
 
 ## Every time
 
-1. On the PC, open BHS Studio (the Railway site, or `node server.js` locally) and
-   open or start a song.
-2. Press **TV** in the top bar. It turns amber; "TV on · 1" means a TV is watching.
-   Sound plays from the PC (Bluetooth it to the big speaker if you like). Leave that
-   tab open (other tabs/windows are fine).
-3. On the TV, open the **StudioView** app from the app row (or, without the app, the
-   site's home page in the browser -> **On the TV**). Sign in with the app password once.
+**With the StudioView app (sound from the TV):** open **StudioView** from the TV's app row.
+The TV starts its own copy of the Studio, so the song and the sound are on the TV and come
+out of the TV's speakers (or whatever is connected to the TV). No laptop, no Bluetooth set-up.
+It opens on Songs: pick a template or a saved song, then Options plays.
 
-Only one Studio tab can be the host — pressing TV in another tab takes over.
+**With the laptop instead (sound from the laptop):** on the TV, Songs → *The Studio runs on*
+→ **The PC**. On the laptop open BHS Studio, open a song, press **TV** in the top bar (it
+turns amber; "TV on · 1" means a TV is watching). Leave that tab open. Only one Studio tab
+can be the host — pressing TV in another tab takes over.
+
+The badge at the top right says where the sound is: **Sound: this TV** or **Sound: PC**.
+**Sound: this TV ⚠ struggling** means the TV was late with some notes in the last few
+seconds: its processor isn't keeping up with that song. Then use the PC for the sound.
 
 ## Using the Railway site (recommended)
 
@@ -50,9 +54,33 @@ password (nothing private in them).
 Studio address (e.g. a test copy at `http://<PC IP>:8080/tv.html`), Close. The sign-in
 page works with the remote and the TV's on-screen keyboard.
 
+The installer prints every command that changes the TV (connect, install, remove an old
+StudioView with a different key, open) and runs it only after a **y** — Brian's Android TV
+ADB guide. It only ever touches `com.bhs.studioview`.
+
 Installed on the Hisense 30 Nov 2026 and connected. A change to the TV screen needs no
 reinstall: on the TV, hold Back for the menu -> Reload (or close and reopen the app).
-Still to confirm with the DualShock: ✕ ○ □ △, L1 R1 L2 R2, Share, Options, D-pad, stick.
+Still to confirm with the DualShock: ✕ ○ □ △, L1 R1 L2 R2, Share, Options, D-pad, stick;
+and whether the TV keeps up with the sound (the badge, and `[tv-report]` lines in the
+Railway log).
+
+## Windows (▦ Windows, on the tab row)
+
+Like the Studio's Windows menu: several screens at once, laid out with the controller,
+remembered on the TV.
+
+- **Show on the TV:** tick Songs, Arrange, Patterns, Drum machine, Piano roll, Mixer on/off.
+- **Ready-made layouts:** One at a time (the tabs switch screens, as before), Make a beat,
+  Lay out the song, Write notes, Mix it, Everything.
+- **Your layouts:** Save this layout… (named on the on-screen keyboard), pick one to load,
+  delete one.
+- **Move & resize windows:** every window becomes a frame. Arrows pick one, **L1/R1** move it
+  earlier / later, **L2/R2** make it narrower / wider (4–12 twelfths), **□** hides it,
+  **△** opens the menu, **✕ or ○** finish.
+
+A window is as tall as what's in it; the screen scrolls as you move down. With several
+windows showing, a tab jumps to its window (or adds it), **Share** jumps to the next window,
+**○** goes up to the tabs, and **L1/R1** step through the tracks of the window you're in.
 
 ## Without the app: the TV's browser
 
@@ -76,15 +104,16 @@ a browser, **HiBrowser** (`com.hisense.hibrowser`).
 | D-pad / left stick / arrows | move focus |
 | ✕ / OK / Enter | do it: select, toggle a step or bar, pick |
 | ○ / Back / Esc | back to the tabs, close a menu (hold: the app's menu, in the app) |
+| ✕ on a pattern letter | play it and edit it — in Play song this switches to **Loop parts** (letters only play there; the TV says so) |
 | △ / Y | menu for the focused thing (bar, section, track, note…) |
 | □ / X | mute the focused track |
 | L1 R1 / `[` `]` | previous / next track |
 | L2 R2 / `-` `=` | change the focused value (fader, BPM, letter, hit type); on the on-screen keyboard, delete / space |
 | Options / Play-pause / P | play / stop |
-| Share / Tab | next screen |
+| Share / Tab | next screen (next window, with several showing) |
 
-Screens: Songs (templates, saved songs, save under a typed name), Arrange, Patterns,
-Drum machine, Piano roll, Mixer. The PS button is left to Android. The help strip at
+Screens: Songs (templates, saved songs, save under a typed name, where the Studio runs),
+Arrange, Patterns (each letter shows what's in it, drawn small), Drum machine, Piano roll, Mixer. The PS button is left to Android. The help strip at
 the bottom always shows what the focused control does.
 
 In the browser the controller is read through the Gamepad API (standard mapping); in

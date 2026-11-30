@@ -20,6 +20,17 @@ server is zero-framework by design), passes Railway's proxy, auto-reconnects.
 | `GET /api/tv/bootstrap` | `{protocolVersion, app, commands[], hostConnected, state, revision}` — last snapshot, if a host is on |
 | `GET /api/tv/stream?role=host\|tv&client=<id>` | event stream (`data:` lines of JSON; `: ping` every 20 s) |
 | `POST /api/tv/send?role=host\|tv&client=<id>` | one JSON message |
+| `POST /api/tv/report` | how the sound keeps up when the Studio runs on the TV (numbers only: late steps, glitches, long tasks, latency, screen size, user agent) — logged as `[tv-report] {...}`, 204 |
+
+### Sound on this TV (no relay)
+
+When the Studio runs on the TV itself (the TV app's default since 30 Nov 2026), `tv.html`
+loads `studio.html?tvhost=1` in a hidden frame of the same page. The same messages, as the
+same JSON text, are handed over in the page instead of going through the server:
+TV → host `frame.contentWindow.TvLink.fromTv(json)`, host → TV `window.parent.TvClient.fromHost(json)`
+(both on the next turn, never re-entrant). The host starts by itself (`?tvhost=1` + a parent
+with `TvClient`), schedules 0.3 s ahead instead of 0.1 s, and the relay is not used at all,
+so a PC with its TV button on is left alone. `TvClient.setWhere('tv'|'pc')` switches.
 
 `client` = 6–64 of `A–Z a–z 0–9 _ -`, chosen by the page. TV bodies ≤ 8 KB, host bodies ≤ 4 MB.
 
@@ -61,6 +72,7 @@ time and never queue while disconnected.
 |---|---|---|
 | `state.get` | — | returns `{state}` |
 | `transport.play` / `transport.stop` | — | `Transport.play/stop` |
+| `transport.toggle` | — | stop if playing, else play — decided on the host (what Options and ▶ on the TV send, so two quick presses can't both mean "play") |
 | `transport.setBpm` | `bpm` 40–220 | `Project.setBpm` |
 | `transport.setClick` | `on` bool | clicks `#clickBtn` |
 | `transport.setMode` | `mode` `pattern`\|`song` | `Project.setMode` |

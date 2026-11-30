@@ -11,6 +11,13 @@ const TvLink = (() => {
   const V = 1;
   const $ = (id) => document.getElementById(id);
   const clientId = 'host-' + Math.random().toString(36).slice(2, 12);
+  // "Sound on this TV": the TV page (tv.html) runs this Studio hidden in a frame
+  // (studio.html?tvhost=1), so the song and the sound live on the TV itself. Then
+  // messages go straight to the TV page in the same window — no relay, no PC.
+  const LOCAL = (() => {
+    try { return window.parent !== window && /[?&]tvhost=1(&|$)/.test(location.search) && !!window.parent.TvClient; }
+    catch (_) { return false; }
+  })();
   let es = null;
   let on = false;
   let revision = 0;
@@ -69,6 +76,12 @@ const TvLink = (() => {
   // ── sending ──
   function post(msg) {
     if (!on) return Promise.resolve();
+    if (LOCAL) {
+      // Same JSON the relay would carry, handed over on the next turn (never re-entrant).
+      const body = JSON.stringify(Object.assign({ v: V }, msg));
+      setTimeout(() => { try { window.parent.TvClient.fromHost(body); } catch (e) { console.error(e); } }, 0);
+      return Promise.resolve();
+    }
     return fetch(`/api/tv/send?role=host&client=${clientId}`, {
       method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(Object.assign({ v: V }, msg))
     }).then(r => { if (r.status === 409) stop('Another Studio tab took over the TV.'); }).catch(() => {});
@@ -213,6 +226,13 @@ const TvLink = (() => {
     // ── transport ──
     'transport.play': () => { if (!App.ensureAudio()) throw new CmdError('NO_AUDIO', 'This browser has no Web Audio.'); if (!Transport.isPlaying) Transport.play(); },
     'transport.stop': () => { if (Transport.isPlaying) Transport.stop(); },
+    // Play / stop decided here, from what is really happening — the TV's picture can be a
+    // moment behind, and two quick presses must still mean "play, then stop".
+    'transport.toggle': () => {
+      if (Transport.isPlaying) { Transport.stop(); return { playing: false }; }
+      if (!App.ensureAudio()) throw new CmdError('NO_AUDIO', 'This browser has no Web Audio.');
+      Transport.play(); return { playing: true };
+    },
     'transport.setBpm': (p) => { Project.setBpm(needNum(p.bpm, 40, 220, 'bpm')); return { bpm: Project.bpm() }; },
     'transport.setClick': (p) => { if (Sequencer.metronome() !== needBool(p.on, 'on')) $('clickBtn').click(); },
     'transport.setMode': (p) => {
@@ -420,6 +440,12 @@ const TvLink = (() => {
     if (on) return;
     App.ensureAudio();                        // this click is the gesture that lets the TV start playback later
     on = true;
+    if (LOCAL) {
+      // A TV is slower than a PC: schedule further ahead so a busy moment doesn't drop a note.
+      Transport.setLookahead(0.3);
+      tvCount = 1; sendFull(); paint();
+      return;
+    }
     es = new EventSource(`/api/tv/stream?role=host&client=${clientId}`);
     es.onmessage = (ev) => {
       let m; try { m = JSON.parse(ev.data); } catch (_) { return; }
@@ -458,5 +484,35 @@ const TvLink = (() => {
   const btn = $('tvBtn');
   if (btn) btn.addEventListener('click', () => (on ? stop() : start()));
 
-  return { start, stop, isOn: () => on, revision: () => revision, snapshot };
+  /** The TV page hands a command over here when this Studio runs on the TV itself. */
+  function fromTv(json) {
+    if (!LOCAL || !on) return;
+    let m; try { m = JSON.parse(json); } catch (_) { return; }
+    if (m && m.type === 'command') run(m);
+  }
+  /** How well the sound keeps up (for the TV's "Sound" badge and the health report). */
+  function health() {
+    const out = Object.assign({ lookaheadMs: Math.round(Transport.lookahead() * 1000) }, Transport.health());
+    try {
+      const ac = typeof Synth808 !== 'undefined' && Synth808.ensureContext ? Synth808.ensureContext() : null;
+      if (ac) {
+        out.sampleRate = ac.sampleRate; out.state = ac.state;
+        out.baseLatencyMs = Math.round((ac.baseLatency || 0) * 1000); out.outputLatencyMs = Math.round((ac.outputLatency || 0) * 1000);
+        const ps = ac.playoutStats;
+        if (ps && typeof ps.fallbackFramesEvents === 'number') {
+          out.glitches = ps.fallbackFramesEvents; out.glitchMs = Math.round(ps.fallbackFramesDuration || 0);
+        }
+      }
+    } catch (_) { /* nothing to report */ }
+    return out;
+  }
+  if (LOCAL) {
+    const go = () => start();
+    if (document.readyState === 'complete') setTimeout(go, 0); else window.addEventListener('load', go);
+  }
+
+  return { start, stop, isOn: () => on, revision: () => revision, snapshot, fromTv, health, local: LOCAL };
 })();
+// A top-level const is not a property of window: the TV page reaches this one through its
+// frame (frame.contentWindow.TvLink) when the Studio runs on the TV itself.
+window.TvLink = TvLink;

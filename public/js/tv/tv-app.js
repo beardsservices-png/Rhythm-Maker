@@ -26,6 +26,35 @@
   const HIT_NAME = { 0: 'Off', 1: 'Soft', 2: 'Hit', 3: 'Accent', 22: 'Roll ×2', 32: 'Roll ×3', 42: 'Roll ×4',
                      21: 'Soft roll ×2', 31: 'Soft roll ×3', 41: 'Soft roll ×4', 23: 'Accent roll ×2', 33: 'Accent roll ×3', 43: 'Accent roll ×4' };
   const esc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+
+  // ── windows: which screens show, in what order, how wide — like the Studio's Windows menu ──
+  const WINS = { songs: 'Songs', arrange: 'Arrange', patterns: 'Patterns', drums: 'Drum machine', piano: 'Piano roll', mixer: 'Mixer' };
+  const WIN_W = { songs: 12, arrange: 12, patterns: 6, drums: 12, piano: 12, mixer: 6 };   // twelfths of the screen
+  const PRESETS = [
+    { id: 'one', label: 'One at a time', sub: 'the tabs switch screens' },
+    { id: 'beat', label: 'Make a beat', sub: 'drum machine · patterns · mixer', wins: [['drums', 12], ['patterns', 6], ['mixer', 6]] },
+    { id: 'song', label: 'Lay out the song', sub: 'arrange · patterns · mixer', wins: [['arrange', 12], ['patterns', 6], ['mixer', 6]] },
+    { id: 'notes', label: 'Write notes', sub: 'piano roll · patterns · mixer', wins: [['piano', 12], ['patterns', 6], ['mixer', 6]] },
+    { id: 'mix', label: 'Mix it', sub: 'mixer · arrange', wins: [['mixer', 12], ['arrange', 12]] },
+    { id: 'all', label: 'Everything', sub: 'all six — scroll down', wins: [['arrange', 12], ['patterns', 6], ['mixer', 6], ['drums', 12], ['piano', 12], ['songs', 12]] }
+  ];
+  // Remembered on this TV only (browser storage): it's how this screen is laid out, not part of a song.
+  const store = {
+    get(k, d) { try { const v = localStorage.getItem(k); return v ? JSON.parse(v) : d; } catch (_) { return d; } },
+    set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (_) { /* not remembered, still works */ } }
+  };
+  function cleanLayout(l) {
+    if (!l || l.one || !Array.isArray(l.wins)) return { one: true, wins: [] };
+    const seen = {};
+    const wins = [];
+    l.wins.forEach(w => { if (w && WINS[w.id] && !seen[w.id]) { seen[w.id] = true; wins.push({ id: w.id, w: Math.max(4, Math.min(12, Math.round(+w.w) || WIN_W[w.id])) }); } });
+    return wins.length ? { one: false, wins: wins } : { one: true, wins: [] };
+  }
+  let layout = cleanLayout(store.get('bhs.tv.layout', null));
+  let savedLayouts = (store.get('bhs.tv.layouts', []) || []).filter(x => x && typeof x.name === 'string').slice(0, 12);
+  let arranging = false;
+  const HERE = () => (TvClient.where() === 'tv' ? 'this TV' : 'the PC');
+  let soundTrouble = false;
   const noteName = (m) => NOTE[m % 12] + (Math.floor(m / 12) - 1);
 
   let ws = 'arrange';
@@ -94,14 +123,21 @@
   const CONN = {
     offline: ['Reconnecting… editing is paused.', 'c-bad'],
     'host-offline': ['Waiting for the PC: open BHS Studio and press TV.', 'c-warn'],
+    starting: ['Starting the Studio on this TV…', 'c-warn'],
     waiting: ['Connected — loading the song…', 'c-warn'],
     connected: ['Connected', 'c-ok']
   };
   function paintConn() {
     const st = TvClient.status();
     const c = $('conn'); c.textContent = CONN[st][0]; c.className = 'tv-conn ' + CONN[st][1];
-    document.body.classList.toggle('noedit', st !== 'connected');
-    $('pcHint').hidden = st !== 'host-offline';   // opened on the PC by mistake? one click to the Studio
+    document.body.classList.toggle('noedit', st !== 'connected' && !!S());
+    $('pcHint').hidden = !(st === 'host-offline' && TvClient.where() === 'pc');   // opened on the PC by mistake? one click to the Studio
+    const w = $('where');
+    if (w) {
+      const tv = TvClient.where() === 'tv';
+      w.textContent = tv ? (soundTrouble ? 'Sound: this TV ⚠ struggling' : 'Sound: this TV') : 'Sound: PC';
+      w.className = 'tv-where' + (tv && soundTrouble ? ' bad' : '');
+    }
   }
 
   // ── helpers over the snapshot ──
@@ -130,8 +166,8 @@
     return `<button class="f ms m${c.muted ? ' on' : ''}" data-key="${where}:m:${t.id}" data-act="mute" data-help="ms" data-track="${t.id}" aria-pressed="${!!c.muted}">M${c.muted ? ' muted' : ''}</button>` +
            `<button class="f ms s${c.soloed ? ' on' : ''}" data-key="${where}:s:${t.id}" data-act="solo" data-help="ms" data-track="${t.id}" aria-pressed="${!!c.soloed}">S${c.soloed ? ' solo' : ''}</button>${heard}`;
   }
-  function nameButton(t, where, cls) {
-    return `<button class="f tname k-${t.kind}${cls ? ' ' + cls : ''}" data-key="${where}:t:${t.id}" data-act="trackmenu" data-track="${t.id}" data-help="track">${esc(t.name)}<small>${esc(t.sound)}</small></button>`;
+  function nameButton(t, where, cls, extra) {
+    return `<button class="f tname k-${t.kind}${cls ? ' ' + cls : ''}" data-key="${where}:t:${t.id}" data-act="trackmenu" data-track="${t.id}" data-help="track">${esc(t.name)}<small>${esc(t.sound)}${extra ? ' · ' + esc(extra) : ''}</small></button>`;
   }
   const COLORS = {};
   function color(name) {
@@ -185,8 +221,8 @@
     const saved = !songList || songList.loading ? '<p class="note">Loading saved songs…</p>'
       : !songList.names.length ? '<p class="note">Nothing saved yet — make something and press Save.</p>'
       : songList.names.map((n, i) => `<button class="f song${n === s.project.name ? ' on' : ''}" data-key="so:s:${esc(n)}" data-act="open" data-i="${i}" data-help="song">${esc(n)}</button>`).join('');
-    return `<div class="songs">
-      <div class="shead"><div><span class="note">Open on the PC now</span><h2>${esc(s.project.name)}</h2></div>
+    return `<div class="songs">${whereRow()}
+      <div class="shead"><div><span class="note">Open on ${HERE()} now</span><h2>${esc(s.project.name)}</h2></div>
         <button class="f primary" data-key="so:save" data-act="save">Save</button>
         <button class="f" data-key="so:saveas" data-act="saveas">Save as a new name…</button>
         <button class="f" data-key="so:cont" data-act="continue" data-help="cont">Pick up the last session</button>
@@ -194,6 +230,12 @@
       <h3>Start from a template</h3><div class="cards">${cards}</div>
       <h3>Saved songs</h3><div class="saved">${saved}</div></div>`;
   };
+  function whereRow() {
+    const tv = TvClient.where() === 'tv';
+    return `<div class="where"><span class="note">The Studio runs, and the sound plays, on</span>` +
+      `<button class="f${tv ? ' on' : ''}" data-key="wh:tv" data-act="where" data-where="tv" data-help="where" aria-pressed="${tv}">This TV</button>` +
+      `<button class="f${tv ? '' : ' on'}" data-key="wh:pc" data-act="where" data-where="pc" data-help="where" aria-pressed="${!tv}">The PC</button></div>`;
+  }
   async function loadSongs() {
     songList = { names: [], current: '', loading: true };
     const r = await cmd('project.list');
@@ -202,10 +244,11 @@
   }
 
   // ── Arrange: every bar of every track, with its hits / notes drawn in ──
-  VIEWS.arrange = function () {
+  VIEWS.arrange = function (o) {
     const s = S(); const bars = Math.max(1, s.songBars);
     const u = remPx();
-    const px = Math.round(Math.max(1.7 * u, Math.min(7.5 * u, (window.innerWidth * 0.7) / bars)) * zoom);
+    const room = ((o && o.w) || window.innerWidth) - 20 * u;          // the bars share what the name column leaves
+    const px = Math.round(Math.max(1.7 * u, Math.min(7.5 * u, room / bars)) * zoom);
     let secRow = '', x = 0;
     s.sections.forEach((sec, i) => {
       const looped = s.transport.loopSection === sec.id;
@@ -276,14 +319,50 @@
   }
 
   // ── Patterns: A–D per track ──
-  VIEWS.patterns = function () {
+  VIEWS.patterns = function (o) {
     const s = S();
-    return '<div class="plist">' + s.tracks.filter(t => t.kind !== 'audio').map(t => {
+    const loop = s.transport.mode === 'pattern';
+    const narrow = o && o.w && o.w < 60 * remPx();
+    const hint = narrow
+      ? `<p class="phint">✕ plays + edits a letter${loop ? '' : ' (switches to Loop parts)'} · △ more</p>`
+      : loop
+      ? '<p class="phint">✕ on a letter: play it and edit it · coloured = playing · underlined = editing · △ edit only, clear, copy</p>'
+      : '<p class="phint">✕ on a letter plays it and edits it — that switches the top bar to <b>Loop parts</b>. Now <b>Play song</b> is on: the timeline decides what plays. △ edit only, clear, copy</p>';
+    return hint + '<div class="plist">' + s.tracks.filter(t => t.kind !== 'audio').map(t => {
       const letters = LET.map((L, v) =>
-        `<button class="f let v${v}${t.live === v ? ' live' : ''}${t.edit === v ? ' edit' : ''}${t.pending === v ? ' pend' : ''}" data-key="pa:${t.id}:${v}" data-act="letter" data-track="${t.id}" data-v="${v}" data-help="letter" aria-pressed="${t.live === v}">${L}${t.filled[v] ? '' : '<small>empty</small>'}${t.pending === v ? '<small>next bar</small>' : ''}</button>`).join('');
-      return `<div class="prow${t.id === selTrack ? ' sel' : ''}"><div class="pname">${nameButton(t, 'pa')}<span class="note">${t.bars} bar${t.bars === 1 ? '' : 's'}</span></div><div class="plet">${letters}</div><div class="pms">${msButtons(t, 'pa')}</div></div>`;
-    }).join('') + '</div><p class="note">Big letter = what plays (in Loop parts). Underline = the one being edited. In Play song the timeline decides what plays. △ on a letter: edit, clear, copy, length.</p>';
+        `<button class="f let v${v}${t.live === v ? ' live' : ''}${t.edit === v ? ' edit' : ''}${t.pending === v ? ' pend' : ''}${t.filled[v] ? '' : ' empty'}" data-key="pa:${t.id}:${v}" data-act="letter" data-track="${t.id}" data-v="${v}" data-help="letter" aria-pressed="${t.live === v}" aria-label="${esc(t.name)} pattern ${L}${t.filled[v] ? '' : ', empty'}${t.live === v ? ', plays in Loop parts' : ''}${t.edit === v ? ', editing' : ''}">` +
+        `<span class="ll">${L}${t.live === v && loop ? ' ▶' : ''}</span>` +
+        (t.filled[v] ? `<canvas class="lprev" data-track="${t.id}" data-v="${v}"></canvas>` : '<small>empty</small>') +
+        (t.pending === v ? '<small>next bar</small>' : '') + '</button>').join('');
+      return `<div class="prow${t.id === selTrack ? ' sel' : ''}"><div class="pname">${nameButton(t, 'pa', '', t.bars + (t.bars === 1 ? ' bar' : ' bars'))}</div><div class="plet">${letters}</div><div class="pms">${msButtons(t, 'pa')}</div></div>`;
+    }).join('') + '</div>';
   };
+  /** What's in each pattern, drawn small inside its letter: hits for drums, note lines for instruments. */
+  function drawLetterPreviews() {
+    const s = S(); if (!s) return;
+    const spb = s.stepsPerBar;
+    document.querySelectorAll('canvas.lprev').forEach(cv => {
+      const t = track(cv.dataset.track); if (!t || !t.patterns) return;
+      const v = +cv.dataset.v; const p = t.patterns[v] || [];
+      const W = cv.clientWidth, H = cv.clientHeight; if (!W || !H) return;
+      const dpr = DPR(); cv.width = Math.round(W * dpr); cv.height = Math.round(H * dpr);
+      const g = cv.getContext('2d'); g.setTransform(dpr, 0, 0, dpr, 0, 0); g.clearRect(0, 0, W, H);
+      g.fillStyle = cv.parentNode.classList.contains('live') ? 'rgba(20,21,18,0.85)' : letterColor(v);
+      const steps = Math.max(1, t.bars * spb);
+      if (t.kind === 'drum') {
+        const cw = W / steps;
+        for (let k = 0; k < steps; k++) {
+          const code = p[k]; if (!code) continue;
+          const lv = code % 10 || 2; const h = H * (lv === 1 ? 0.4 : lv === 3 ? 1 : 0.7);
+          g.fillRect(k * cw, H - h, Math.max(1.5, cw - 1), h);
+        }
+      } else {
+        let lo = 127, hi = 0; p.forEach(n => { lo = Math.min(lo, n.m); hi = Math.max(hi, n.m); });
+        const span = Math.max(6, hi - lo + 1);
+        p.forEach(n => g.fillRect(n.s / steps * W, (1 - (n.m - lo + 0.5) / span) * (H - 3), Math.max(2, n.l / steps * W - 1), 3));
+      }
+    });
+  }
 
   // ── Drum machine ──
   function stepGlyph(code) {
@@ -574,7 +653,7 @@
     const others = [0, 1, 2, 3].filter(x => x !== v);
     openMenu(`${t.name} — pattern ${LET[v]}`, [
       { items: [
-        { label: 'Play it', sub: 'and edit it', run: () => cmd('pattern.select', { track: t.id, v: v }) },
+        { label: 'Play it', sub: 'and edit it', run: () => pickLetter(t.id, v) },
         { label: 'Edit it', sub: 'keep what plays', run: () => cmd('pattern.edit', { track: t.id, v: v }).then(r => { if (r.ok) openEditor(t.id); }) },
         { label: 'Clear it…', danger: true, run: () => confirmBox(`Clear ${t.name} ${LET[v]}?`, 'Every hit or note in it goes. Locked ones stay. Undo brings them back.', 'Clear it', () => edit('pattern.clear', { track: t.id, v: v })) }
       ] },
@@ -704,8 +783,8 @@
   function openEditor(trackId) {
     const t = track(trackId); if (!t) return;
     selTrack = t.id;
-    if (t.kind === 'synth') { prUse(t.id); ws = 'piano'; }
-    else if (t.kind === 'drum') ws = 'drums';
+    if (t.kind === 'synth') { prUse(t.id); showWin('piano'); }
+    else if (t.kind === 'drum') showWin('drums');
     else return;
     render();
     focus(document.querySelector(t.kind === 'synth' ? '.prgrid' : `[data-key^="dr:${CSS.escape(t.id)}:"]`) || document.querySelector('#main .f'));
@@ -713,28 +792,34 @@
 
   // ── songs: open, templates, save ──
   function openSong(name) {
-    confirmBox(`Open "${name}"?`, 'It replaces the song open on the PC. Save that first if you want to keep it.', 'Open it', async () => {
-      toast('Opening on the PC…');
+    confirmBox(`Open "${name}"?`, `It replaces the song open on ${HERE()}. Save that first if you want to keep it.`, 'Open it', async () => {
+      toast(`Opening on ${HERE()}…`);
       const r = await cmd('project.open', { name: name }, { timeout: 45000 });
-      if (r.ok) { toast(`Opened "${name}".`); ws = 'arrange'; render(); focus(document.querySelector('#main .f')); }
+      if (r.ok) { toast(`Opened "${name}".`); toArrange(); }
     });
   }
   function openTemplate(id) {
     const t = (catalog && catalog.templates.find(x => x.id === id)) || { label: id };
-    confirmBox(`Start from ${t.label}?`, 'It replaces the song open on the PC. Save that first if you want to keep it.', 'Start it', async () => {
+    confirmBox(`Start from ${t.label}?`, `It replaces the song open on ${HERE()}. Save that first if you want to keep it.`, 'Start it', async () => {
       const r = await cmd('project.template', { id: id }, { timeout: 20000 });
-      if (r.ok) { toast(`${t.label} loaded — press Options to play.`); ws = 'arrange'; render(); focus(document.querySelector('#main .f')); }
+      if (r.ok) { toast(`${t.label} loaded — press Options to play.`); toArrange(); }
     });
+  }
+  /** After a song opens: Arrange (the tab, or its window if it's showing). */
+  function toArrange() {
+    if (layout.one) ws = 'arrange';
+    render();
+    focus(document.querySelector('.win[data-win="arrange"] .wbody .f') || document.querySelector('#main .f'));
   }
   async function saveAs(name) {
     const r = await cmd('project.list');
     const names = r.ok ? r.payload.names : [];
     const go = async (replace) => {
-      toast('Saving on the PC…');
+      toast('Saving…');
       const s = await cmd('project.save', { name: name, replace: replace }, { timeout: 45000 });
       if (s.ok) { toast(`Saved "${s.payload.name}".`); songList = null; if (ws === 'songs') render(); }
     };
-    if (names.indexOf(name) >= 0 && name !== S().project.name) confirmBox(`"${name}" is already saved. Replace it?`, 'Its old version is kept on the PC (Open → ⟲).', 'Replace it', () => go(true));
+    if (names.indexOf(name) >= 0 && name !== S().project.name) confirmBox(`"${name}" is already saved. Replace it?`, 'Its old version is kept in your library (the PC Studio: Open → ⟲).', 'Replace it', () => go(true));
     else go(name === S().project.name);
   }
   function save() {
@@ -744,25 +829,72 @@
   }
 
   // ════════════════ drawing the page ════════════════
+  /** The windows on screen now: the layout, plus Songs while the Studio waits on its start screen. */
+  function winsNow(s) {
+    const list = layout.one ? [{ id: ws, w: 12 }] : layout.wins.slice();
+    if (s && s.startOpen && !list.some(w => w.id === 'songs')) list.unshift({ id: 'songs', w: 12 });
+    return list;
+  }
+  function mainWidth() {
+    const m = $('main'); const cs = getComputedStyle(m);
+    return m.clientWidth - (parseFloat(cs.paddingLeft) || 0) - (parseFloat(cs.paddingRight) || 0);
+  }
+  function markCurrent() {
+    document.querySelectorAll('.win').forEach(w => w.classList.toggle('cur', w.dataset.win === ws));
+    document.querySelectorAll('.nav').forEach(b => b.classList.toggle('cur', !layout.one && b.dataset.ws === ws));
+  }
   function render() {
     paintConn();
     const s = S();
-    if (s && !sawState) { sawState = true; needCatalog().then(() => { if (ws === 'songs' || ws === 'drums') render(); }); }
-    if (s && s.startOpen && !wasStartOpen && !overlay) { ws = 'songs'; songList = null; }   // the PC is on its start screen: pick a song from here
+    if (s && !sawState) { sawState = true; needCatalog().then(() => { if (document.querySelector('.songs, .dhead')) render(); }); }
+    let toSongs = false;
+    if (s && s.startOpen && !wasStartOpen && !overlay) { if (layout.one) ws = 'songs'; songList = null; toSongs = true; }   // the Studio is on its start screen: pick a song from here
     wasStartOpen = !!(s && s.startOpen);
-    document.querySelectorAll('.nav').forEach(b => { b.classList.toggle('on', b.dataset.ws === ws); b.setAttribute('aria-current', b.dataset.ws === ws ? 'page' : 'false'); });
+    const list = winsNow(s);
+    if (!layout.one && !list.some(w => w.id === ws)) ws = list[0].id;     // "current" is always a window on screen
+    document.querySelectorAll('.nav').forEach(b => {
+      const shown = list.some(w => w.id === b.dataset.ws);
+      b.classList.toggle('on', shown);
+      b.classList.toggle('cur', !layout.one && b.dataset.ws === ws);
+      b.setAttribute('aria-current', b.dataset.ws === ws ? 'page' : 'false');
+    });
     $('projName').textContent = s ? s.project.name : '—';
     const key = focusKey();
     paintTransport();
-    if (!s) { $('main').innerHTML = `<p class="empty">${esc(CONN[TvClient.status()][0])}</p>`; if (!overlay) refocus(key); return; }
-    if (!track(selTrack)) selTrack = s.selectedTrack || (s.tracks[0] && s.tracks[0].id);
     const main = $('main');
-    const keepX = main.scrollLeft, keepY = main.scrollTop;
-    main.innerHTML = VIEWS[ws]();
-    main.scrollLeft = keepX; main.scrollTop = keepY;
-    if (ws === 'arrange') drawTicks();
-    if (ws === 'piano') drawPiano();
+    if (!s) {
+      const st = TvClient.status();
+      const offer = TvClient.where() === 'pc' && st === 'host-offline';
+      main.classList.remove('wmode');
+      main.innerHTML = `<p class="empty">${esc(CONN[st][0])}</p>` + (offer
+        ? '<div class="afoot centre"><button class="f primary" data-key="wh:tv" data-act="where" data-where="tv" data-help="where">Run it on this TV instead — sound from the TV</button></div>' : '');
+      if (!overlay) refocus(key);
+      return;
+    }
+    if (!track(selTrack)) selTrack = s.selectedTrack || (s.tracks[0] && s.tracks[0].id);
+    const keep = { x: main.scrollLeft, y: main.scrollTop, wins: {} };
+    main.querySelectorAll('.win').forEach(w => { const b = w.querySelector('.wbody'); if (b) keep.wins[w.dataset.win] = [b.scrollLeft, b.scrollTop]; });
+    const W = mainWidth();
+    main.classList.toggle('wmode', !layout.one);
+    if (layout.one) main.innerHTML = VIEWS[ws]({ w: W });
+    else {
+      const u = remPx();
+      main.innerHTML = '<div class="wins">' + list.map(w => {
+        const inner = W * w.w / 12 - u - 1.6 * u;                    // its share, less the gap and its own padding
+        const head = arranging
+          ? `<button class="f wframe" data-key="wf:${w.id}" data-act="winframe" data-win="${w.id}" data-help="winframe">${esc(WINS[w.id])} <small>${w.w} of 12 wide</small></button>`
+          : `<div class="wtitle">${esc(WINS[w.id])}</div>`;
+        return `<section class="win${w.id === ws ? ' cur' : ''}${arranging ? ' arranging' : ''}" data-win="${w.id}" style="grid-column: span ${w.w}">` +
+               `${head}<div class="wbody"${arranging ? ' inert' : ''}>${VIEWS[w.id]({ w: inner })}</div></section>`;
+      }).join('') + '</div>';
+    }
+    main.scrollLeft = keep.x; main.scrollTop = keep.y;
+    main.querySelectorAll('.win').forEach(w => { const k = keep.wins[w.dataset.win]; const b = w.querySelector('.wbody'); if (k && b) { b.scrollLeft = k[0]; b.scrollTop = k[1]; } });
+    if (document.querySelector('canvas.ticks')) drawTicks();
+    if ($('prc')) drawPiano();
+    drawLetterPreviews();
     if (overlay) { if (overlay.refresh && overlay.kind === 'menu') { overlay.groups = overlay.refresh(); paintOverlay(focusKey()); } return; }
+    if (toSongs && !layout.one) { focus(document.querySelector('.win[data-win="songs"] .wbody .f')); return; }
     refocus(key);
     help();
   }
@@ -771,7 +903,7 @@
   function focusKey() { const a = document.activeElement; return a && a.dataset ? a.dataset.key : null; }
   function visibleF() {
     const scope = overlay ? $('overlay') : document;
-    return Array.prototype.filter.call(scope.querySelectorAll('.f'), e => !e.disabled && e.offsetParent !== null);
+    return Array.prototype.filter.call(scope.querySelectorAll('.f'), e => !e.disabled && e.offsetParent !== null && !e.closest('[inert]'));
   }
   function focus(el) {
     if (!el) return;
@@ -826,19 +958,140 @@
     prtrack: '✕ Edit this instrument · L1/R1 Previous / next instrument',
     prgrid: 'Arrows Move · ✕ Add / remove note · L2/R2 Note shorter / longer · △ Menu · ○ Leave grid · L1/R1 Instrument',
     ms: '✕ Switch on / off · □ Mute · L1/R1 Track',
-    song: '✕ Open it on the PC (asks first)',
-    cont: '✕ Reopen what the PC had before (its autosave)',
+    song: '✕ Open it (asks first)',
+    cont: '✕ Reopen what was open before (its autosave)',
+    where: '✕ Run the Studio here — the sound plays where the Studio runs',
+    windows: '✕ Windows: what the TV shows, ready-made and saved layouts, move & resize',
+    winframe: 'Arranging windows: L1/R1 Move earlier / later · L2/R2 Narrower / wider · □ Hide it · △ Windows menu · ✕ or ○ Done',
     mode: 'Loop parts: each track loops its letter · Play song: the timeline plays',
     ov: '✕ Choose · ○ Close',
     def: '✕ Select · Share Next screen · Options Play / Stop'
   };
   function help() {
     const a = document.activeElement;
+    if (arranging && !overlay) { $('help').textContent = HELP.winframe; return; }
     $('help').textContent = HELP[(a && a.dataset && a.dataset.help) || 'def'] + (overlay ? '' : '   ·   ○ Back to the screen tabs');
   }
 
   // ── actions ──
-  function setWs(name) { ws = name; render(); focus(document.querySelector('#main .f')); }
+  function setWs(name) {
+    if (layout.one) { ws = name; render(); focus(document.querySelector('#main .f')); return; }
+    if (!layout.wins.some(w => w.id === name)) {
+      const at = layout.wins.findIndex(w => w.id === ws);
+      layout.wins.splice(at < 0 ? layout.wins.length : at + 1, 0, { id: name, w: WIN_W[name] });
+      saveLayout();
+      toast(`${WINS[name]} added — ▦ Windows changes the layout.`);
+    }
+    ws = name; render(); focusWin(name);
+  }
+  function focusWin(id) { focus(document.querySelector(`.win[data-win="${id}"] .wbody .f`) || document.querySelector(`.win[data-win="${id}"] .f`) || document.querySelector('#main .f')); }
+  /** Make sure a window is on screen (an editor opening from a menu, say). */
+  function showWin(id) {
+    if (!layout.one && !layout.wins.some(w => w.id === id)) { layout.wins.push({ id: id, w: WIN_W[id] }); saveLayout(); }
+    ws = id;
+  }
+  function saveLayout() { store.set('bhs.tv.layout', layout.one ? { one: true, ws: ws } : { one: false, wins: layout.wins }); }
+  function applyLayout(l, label) {
+    arranging = false;
+    if (!l || l.one) { layout = { one: true, wins: [] }; if (l && WINS[l.ws]) ws = l.ws; else if (!WINS[ws]) ws = 'arrange'; }
+    else { layout = cleanLayout(l); if (!layout.one && !layout.wins.some(w => w.id === ws)) ws = layout.wins[0].id; }
+    saveLayout(); render();
+    focusWin(ws);
+    if (label) toast(label);
+  }
+  function applyPreset(id) {
+    const p = PRESETS.find(x => x.id === id); if (!p) return;
+    applyLayout(p.wins ? { wins: p.wins.map(x => ({ id: x[0], w: x[1] })) } : { one: true, ws: ws }, `Layout: ${p.label}.`);
+  }
+  function toggleWin(id) {
+    if (layout.one) {
+      if (id === ws) return toast('One window always stays — pick another layout or add a window.');
+      layout = { one: false, wins: [{ id: ws, w: 12 }, { id: id, w: WIN_W[id] }] };
+    } else if (layout.wins.some(w => w.id === id)) {
+      if (layout.wins.length === 1) return toast('One window always stays.');
+      layout.wins = layout.wins.filter(w => w.id !== id);
+      if (ws === id) ws = layout.wins[0].id;
+    } else layout.wins.push({ id: id, w: WIN_W[id] });
+    saveLayout(); render();
+  }
+  function windowsMenu() {
+    const build = () => {
+      const shown = (id) => (layout.one ? ws === id : layout.wins.some(w => w.id === id));
+      const mine = savedLayouts.map((L, i) => ({ label: L.name, key: 's' + i, sub: L.one ? 'one at a time' : L.wins.map(w => WINS[w.id]).join(' · '), run: () => applyLayout(L, `Layout: ${L.name}.`) }));
+      mine.push({ label: 'Save this layout…', key: 'save', run: () => openKeyboard('Name this layout', '', saveLayoutAs) });
+      if (savedLayouts.length) mine.push({ label: 'Delete a saved layout…', key: 'del', run: deleteLayoutMenu });
+      return [
+        { label: 'Show on the TV', items: Object.keys(WINS).map(id => ({ label: WINS[id], key: 'w' + id, sub: shown(id) ? 'showing' : 'hidden', on: shown(id), keep: true, run: () => toggleWin(id) })) },
+        { label: 'Ready-made layouts', items: PRESETS.map(p => ({ label: p.label, key: 'p' + p.id, sub: p.sub, run: () => applyPreset(p.id) })) },
+        { label: 'Your layouts', items: mine },
+        { label: 'Arrange', items: [{ label: 'Move & resize windows', key: 'arr', sub: 'L1/R1 move · L2/R2 width · □ hide', run: startArranging }] }
+      ];
+    };
+    openMenu('Windows — what the TV shows', build(), { wide: true });
+    overlay.refresh = build;
+  }
+  function saveLayoutAs(name) {
+    const entry = layout.one ? { name: name, one: true, ws: ws, wins: [] } : { name: name, one: false, wins: layout.wins.map(w => ({ id: w.id, w: w.w })) };
+    savedLayouts = [entry].concat(savedLayouts.filter(x => x.name !== name)).slice(0, 12);
+    store.set('bhs.tv.layouts', savedLayouts);
+    toast(`Saved the layout "${name}" on this TV.`);
+  }
+  function deleteLayoutMenu() {
+    openMenu('Delete a saved layout', [{ items: savedLayouts.map((L, i) => ({ label: L.name, key: 'd' + i, danger: true, run: () => {
+      savedLayouts = savedLayouts.filter(x => x !== L); store.set('bhs.tv.layouts', savedLayouts); toast(`Deleted "${L.name}".`);
+    } })) }]);
+  }
+  // Move & resize: every window turns into a frame you move between with the arrows.
+  function startArranging() {
+    if (layout.one) layout = { one: false, wins: [{ id: ws, w: 12 }] };
+    arranging = true; render();
+    focus(document.querySelector(`[data-key="wf:${ws}"]`) || document.querySelector('.wframe'));
+    toast('L1/R1 move a window · L2/R2 width · □ hide · ✕ or ○ done');
+  }
+  function finishArranging() {
+    arranging = false; saveLayout(); render(); focusWin(ws);
+    toast('Layout kept on this TV.');
+  }
+  function frameId() { const a = document.activeElement; return a && a.dataset && a.dataset.act === 'winframe' ? a.dataset.win : null; }
+  function moveWin(dir) {
+    const id = frameId(); const i = layout.wins.findIndex(w => w.id === id); if (i < 0) return;
+    const j = i + dir; if (j < 0 || j >= layout.wins.length) return;
+    const w = layout.wins.splice(i, 1)[0]; layout.wins.splice(j, 0, w);
+    saveLayout(); render();
+  }
+  function sizeWin(sign) {
+    const id = frameId(); const w = layout.wins.find(x => x.id === id); if (!w) return;
+    const n = Math.max(4, Math.min(12, w.w + sign)); if (n === w.w) return;
+    w.w = n; saveLayout(); render();
+  }
+  function hideWin() {
+    const id = frameId(); if (!id) return;
+    if (layout.wins.length === 1) return toast('One window always stays.');
+    const i = layout.wins.findIndex(w => w.id === id);
+    layout.wins.splice(i, 1);
+    if (ws === id) ws = layout.wins[Math.min(i, layout.wins.length - 1)].id;
+    saveLayout(); render();
+    focus(document.querySelector(`[data-key="wf:${ws}"]`) || document.querySelector('.wframe'));
+    toast(`${WINS[id]} hidden — ▦ Windows brings it back.`);
+  }
+  // Where the Studio runs (and so where the sound comes out).
+  function switchWhere(w) {
+    if (w === TvClient.where()) return toast(w === 'tv' ? 'The Studio already runs on this TV.' : 'Already using the Studio on the PC.');
+    const go = () => { store.set('bhs.tv.where', w); songList = null; if (layout.one) ws = 'songs'; TvClient.setWhere(w); render(); };
+    if (w === 'pc') {
+      return confirmBox('Use the Studio on the PC instead?', 'The Studio on this TV closes, and so does its song — save it first to keep it. The sound then comes from the PC: open BHS Studio there and press TV.', 'Switch to the PC', go);
+    }
+    confirmBox('Run the Studio on this TV?', 'This TV starts its own Studio, so the sound comes out of the TV (and the speakers on it). The PC can stay off. Your saved songs are here too.', 'Run it here', go);
+  }
+  /** ✕ on a letter plays it and edits it. Letters only play in Loop parts, so switch to that first. */
+  async function pickLetter(trackId, v) {
+    const s = S();
+    if (s && s.transport.mode === 'song') {
+      const r = await cmd('transport.setMode', { mode: 'pattern' });
+      if (r && r.ok) toast('Loop parts is on now, so you hear the letters you pick. Play song (top bar) goes back to the timeline.');
+    }
+    return cmd('pattern.select', { track: trackId, v: v });
+  }
   async function activate(el) {
     if (!el) return;
     const d = el.dataset;
@@ -846,9 +1099,12 @@
     if (d.track) selTrack = d.track;
     const s = S();
     switch (d.act) {
+      case 'windows': return windowsMenu();
+      case 'where': return switchWhere(d.where);
+      case 'winframe': return finishArranging();
       case 'ov': return runItem(+d.i);
       case 'osk': return oskKey(d.ch);
-      case 'play': return cmd(s && s.transport.playing ? 'transport.stop' : 'transport.play');
+      case 'play': return cmd('transport.toggle');
       case 'mode': return cmd('transport.setMode', { mode: d.mode });
       case 'click': return cmd('transport.setClick', { on: !s.transport.metronome });
       case 'unloop': return cmd('transport.loopSection', { section: null });
@@ -856,8 +1112,8 @@
       case 'redo': return cmd('project.redo');
       case 'save': return save();
       case 'saveas': return openKeyboard('Save as a new name', s.project.named ? s.project.name + ' 2' : '', saveAs);
-      case 'continue': return confirmBox('Pick up the last session?', 'The PC goes back to what it had open before (its autosave). The song open now is replaced.', 'Pick it up', async () => {
-        const r = await cmd('project.continue', {}, { timeout: 30000 }); if (r.ok) { toast('Picked up the last session.'); setWs('arrange'); }
+      case 'continue': return confirmBox('Pick up the last session?', `The Studio on ${HERE()} goes back to what it had open before (its autosave). The song open now is replaced.`, 'Pick it up', async () => {
+        const r = await cmd('project.continue', {}, { timeout: 30000 }); if (r.ok) { toast('Picked up the last session.'); toArrange(); }
       });
       case 'refresh': songList = null; return render();
       case 'tpl': return openTemplate(d.id);
@@ -869,7 +1125,7 @@
       case 'mute': return cmd('mixer.setMute', { track: d.track, on: !(chan(d.track) || {}).muted });
       case 'solo': return cmd('mixer.setSolo', { track: d.track, on: !(chan(d.track) || {}).soloed });
       case 'clearsolo': return cmd('mixer.clearSolo');
-      case 'letter': return cmd('pattern.select', { track: d.track, v: +d.v });
+      case 'letter': return pickLetter(d.track, +d.v);
       case 'trackmenu': { const t = track(d.track); if (t) trackMenu(t); return; }
       case 'secmenu': return sectionMenu(d.sec);
       case 'cell': {
@@ -966,7 +1222,8 @@
       return toast(track(pr.track).name);
     }
     const a = document.activeElement;
-    const rows = Array.prototype.map.call(document.querySelectorAll('#main [data-track]'), e => e.dataset.track).filter((x, i, l) => l.indexOf(x) === i);
+    const scope = (a && a.closest && a.closest('.win')) || $('main');       // the window you're in
+    const rows = Array.prototype.map.call(scope.querySelectorAll('[data-track]'), e => e.dataset.track).filter((x, i, l) => l.indexOf(x) === i);
     if (!rows.length) return;
     const cur = a && a.dataset && a.dataset.track ? a.dataset.track : selTrack;
     const i = Math.max(0, Math.min(rows.length - 1, rows.indexOf(cur) + dir));
@@ -977,7 +1234,7 @@
       const parts = a.dataset.key.split(':'); const at = parts.indexOf(cur);
       if (at >= 0) { parts[at] = selTrack; target = document.querySelector(`[data-key="${CSS.escape(parts.join(':'))}"]`); }
     }
-    focus(target || document.querySelector(`#main [data-track="${CSS.escape(selTrack)}"]`));
+    focus(target || scope.querySelector(`[data-track="${CSS.escape(selTrack)}"]`));
   }
 
   TvInput.on((action) => {
@@ -992,7 +1249,21 @@
         case 'back': return closeOverlay();
         case 'l2': if (overlay.kind === 'osk') return oskKey('bs'); return;
         case 'r2': if (overlay.kind === 'osk') return oskKey(' '); return;
-        case 'options': case 'playpause': return cmd(S() && S().transport.playing ? 'transport.stop' : 'transport.play');
+        case 'options': case 'playpause': return cmd('transport.toggle');
+      }
+      return;
+    }
+    if (arranging) {
+      switch (action) {
+        case 'up': case 'down': case 'left': case 'right': return move(action);
+        case 'l1': return moveWin(-1);
+        case 'r1': return moveWin(1);
+        case 'l2': return sizeWin(-1);
+        case 'r2': return sizeWin(1);
+        case 'square': return hideWin();
+        case 'triangle': return windowsMenu();
+        case 'select': case 'back': return finishArranging();
+        case 'options': case 'playpause': return cmd('transport.toggle');
       }
       return;
     }
@@ -1002,9 +1273,13 @@
     switch (action) {
       case 'up': case 'down': case 'left': case 'right': return move(action);
       case 'select': return activate(isF ? a : null);
-      case 'back': return focus(document.querySelector('.nav.on'));
-      case 'options': case 'playpause': return cmd(S() && S().transport.playing ? 'transport.stop' : 'transport.play');
-      case 'share': return setWs(SCREENS[(SCREENS.indexOf(ws) + 1) % SCREENS.length]);
+      case 'back': return focus(document.querySelector('.nav.cur') || document.querySelector('.nav.on'));
+      case 'options': case 'playpause': return cmd('transport.toggle');
+      case 'share': {
+        if (layout.one) return setWs(SCREENS[(SCREENS.indexOf(ws) + 1) % SCREENS.length]);
+        const list = winsNow(S()); const i = list.findIndex(w => w.id === ws);
+        ws = list[(i + 1) % list.length].id; markCurrent(); return focusWin(ws);
+      }
       case 'square': if (isF && a.dataset.track) return cmd('mixer.setMute', { track: a.dataset.track, on: !(chan(a.dataset.track) || {}).muted }); return;
       case 'triangle': return context(isF ? a : null);
       case 'l1': return stepTrack(-1);
@@ -1030,12 +1305,54 @@
     activate(el);
   });
   document.addEventListener('contextmenu', (e) => { const el = e.target.closest('.f'); if (el && !overlay) { e.preventDefault(); el.focus({ preventScroll: true }); context(el); } });
-  document.addEventListener('focusin', help);
+  document.addEventListener('focusin', (e) => {
+    help();
+    if (!layout.one) {                       // the window you're in is "the current screen" for L1/R1, Share, ○
+      const w = e.target && e.target.closest && e.target.closest('.win');
+      if (w && w.dataset.win !== ws) { ws = w.dataset.win; markCurrent(); }
+    }
+  });
   document.addEventListener('focusout', (e) => { if (e.target && e.target.classList && e.target.classList.contains('prgrid')) setTimeout(drawPiano, 0); });
 
   TvClient.on((kind) => { if (kind === 'transport') paintTransport(); else render(); });
   window.addEventListener('resize', render);
-  TvClient.connect();
+
+  // ── where the Studio runs: this TV (inside the TV app, unless changed) or the PC ──
+  const savedWhere = store.get('bhs.tv.where', null);
+  if (layout.one) { const w = store.get('bhs.tv.layout', null); if (w && WINS[w.ws]) ws = w.ws; }
+  TvClient.setWhere(savedWhere === 'tv' || savedWhere === 'pc' ? savedWhere : (TvInput.inApp ? 'tv' : 'pc'));
+
+  // ── is the TV fast enough? A late step is a hiccup you hear. The badge says so, and a few
+  // numbers go to the server log (/api/tv/report) so it can be checked without anyone at the TV. ──
+  const longTasks = { n: 0, max: 0 };
+  try { new PerformanceObserver((l) => l.getEntries().forEach(e => { longTasks.n++; longTasks.max = Math.max(longTasks.max, e.duration); })).observe({ type: 'longtask', buffered: false }); } catch (_) { /* not supported */ }
+  let lastHealth = null, troubleUntil = 0, wasPlaying = false, playedSince = 0, lastReport = 0, readySent = false;
+  function report(reason, h) {
+    const s = S();
+    const body = Object.assign({}, h || {}, {
+      where: TvClient.where(), reason: reason, inApp: !!TvInput.inApp, playing: !!(s && s.transport.playing),
+      tracks: s ? s.tracks.length : 0, bpm: s ? s.transport.bpm : 0, longTasks: longTasks.n, longestTaskMs: Math.round(longTasks.max),
+      seconds: playedSince ? Math.round((Date.now() - playedSince) / 1000) : 0,
+      viewW: window.innerWidth, viewH: window.innerHeight, dpr: window.devicePixelRatio || 1,
+      layout: layout.one ? 'one:' + ws : layout.wins.map(w => w.id + w.w).join(','), ua: navigator.userAgent
+    });
+    longTasks.n = 0; longTasks.max = 0;
+    fetch('/api/tv/report', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) }).catch(() => {});
+  }
+  setInterval(() => {
+    if (TvClient.where() !== 'tv' || TvClient.status() !== 'connected') return;
+    const h = TvClient.health(); if (!h) return;
+    if (!readySent) { readySent = true; report('ready', h); }
+    if (lastHealth && ((h.late || 0) > (lastHealth.late || 0) || (h.glitches || 0) > (lastHealth.glitches || 0))) troubleUntil = Date.now() + 15000;
+    lastHealth = h;
+    const trouble = Date.now() < troubleUntil;
+    if (trouble !== soundTrouble) { soundTrouble = trouble; paintConn(); }
+    const s = S(); const playing = !!(s && s.transport.playing); const now = Date.now();
+    if (playing && !wasPlaying) { playedSince = now; lastReport = now; }
+    if (!playing && wasPlaying) report('stopped', h);
+    else if (playing && now - lastReport > 30000) { lastReport = now; report('playing', h); }
+    wasPlaying = playing;
+  }, 2500);
   render();
   focus(document.querySelector('.nav.on') || document.querySelector('.nav'));
 })();

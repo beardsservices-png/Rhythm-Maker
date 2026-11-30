@@ -14,6 +14,16 @@ const ok = (n, c, extra = '') => {
   else { fail++; console.log('  FAIL  ' + n + '  ' + extra); }
 };
 const wait = (ms) => new Promise(r => setTimeout(r, ms));
+// Straight to the connection, like the screens' own queue: a command sent while the page's
+// last one (say, loading the song list) is still out is told BUSY — wait for a turn instead.
+const sendWhenFree = (page, c, p, o) => page.evaluate(async ([c, p, o]) => {
+  for (let i = 0; i < 60; i++) {
+    const r = await TvClient.send(c, p, o);
+    if (r.ok || !r.error || r.error.code !== 'BUSY') return r;
+    await new Promise(x => setTimeout(x, 150));
+  }
+  return { ok: false, error: { code: 'STILL_BUSY' } };
+}, [c, p || {}, o || {}]);
 
 (async () => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'rs-'));
@@ -354,12 +364,31 @@ const wait = (ms) => new Promise(r => setTimeout(r, ms));
     ok('unknown template refused', !r.ok && r.error.code === 'BAD_TEMPLATE');
     ok('no dialogs popped up on the PC at all', dialogs.length === 0, dialogs.join(' | '));
 
+    // ── Patterns: ✕ on a letter while Play song is on switches to Loop parts, so you hear it ──
+    await send('transport.setMode', { mode: 'song' });
+    await tv.evaluate(() => document.querySelector('.nav[data-ws="patterns"]').focus());
+    await tv.keyboard.press('Enter');
+    await tv.waitForSelector('.plist .let');
+    ok('Patterns: every pattern with something in it shows it, drawn small', await tv.evaluate(() => document.querySelectorAll('canvas.lprev').length > 0 && [...document.querySelectorAll('canvas.lprev')].every(c => c.width > 0)));
+    const pTrack = await tv.evaluate(() => document.querySelector('.plist .let').dataset.track);
+    await tv.evaluate((id) => document.querySelector(`.let[data-track="${id}"][data-v="1"]`).focus(), pTrack);
+    await tv.keyboard.press('Enter');
+    await st.waitForFunction((id) => Project.mode() === 'pattern' && Project.track(id).live === 1, pTrack, { timeout: 8000 });
+    ok('Patterns: a letter picked in Play song switches to Loop parts and plays that letter', true);
+    await tv.waitForFunction(() => /Loop parts is on now/.test(document.getElementById('toast').textContent));
+    ok('Patterns: the TV says why the mode changed', true);
+    await tv.evaluate((id) => document.querySelector(`.let[data-track="${id}"][data-v="0"]`).focus(), pTrack);
+    await tv.keyboard.press('Enter');
+    await st.waitForFunction((id) => Project.track(id).live === 0, pTrack);
+    await send('transport.setMode', { mode: 'song' });
+
     // ── inside the StudioView TV app: presses arrive through TvInput.press, the Gamepad API is left alone ──
     const app = await ctx.newPage();
     await app.setViewportSize({ width: 1920, height: 1080 });
     app.on('pageerror', e => errors.push('app: ' + e.message));
     await app.addInitScript(() => {
       window.StudioViewApp = { version: () => 'test' };
+      localStorage.setItem('bhs.tv.where', '"pc"');                 // this check is about the PC's Studio
       // A controller holding Options: if the page polled it as well, the song would start.
       const pad = { id: 'fake', connected: true, mapping: 'standard', axes: [0, 0, 0, 0],
         buttons: Array.from({ length: 17 }, (_, i) => ({ pressed: i === 9, value: i === 9 ? 1 : 0 })) };
@@ -368,10 +397,13 @@ const wait = (ms) => new Promise(r => setTimeout(r, ms));
     await app.goto(B + '/tv.html');
     await app.waitForFunction(() => document.getElementById('conn').textContent === 'Connected');
     await wait(400);
+    // The app's own checks, word for word as MainActivity sends them (evaluateJavascript runs in the page).
+    ok('app: the app finds the page\'s controls the way MainActivity asks for them',
+      (await app.evaluate(() => (0, eval)('!!(window.TvInput&&TvInput.press)'))) === true);
     ok('app: the page knows it is inside the app and does not poll the controller',
       (await app.evaluate(() => TvInput.inApp)) && !(await st.evaluate(() => Transport.isPlaying)));
     const wsBefore = await app.evaluate(() => document.querySelector('.nav.on').dataset.ws);
-    await app.evaluate(() => TvInput.press('share', false));
+    await app.evaluate(() => (0, eval)("window.TvInput&&TvInput.press&&TvInput.press('share',false)"));
     const wsAfter = await app.evaluate(() => document.querySelector('.nav.on').dataset.ws);
     ok('app: Share from the app moves to the next screen', wsBefore !== wsAfter, wsBefore + ' -> ' + wsAfter);
     await app.evaluate(() => TvInput.press('options', false));
@@ -382,6 +414,104 @@ const wait = (ms) => new Promise(r => setTimeout(r, ms));
     await app.evaluate(() => TvInput.press('pad-connected', false));
     ok('app: the app can say a controller connected', /Controller connected/.test(await app.textContent('#toast')));
     await app.close();
+
+    // ── sound on this TV: inside the app the TV runs its own Studio, hidden, with no PC and no relay ──
+    const ownCtx = await browser.newContext({ viewport: { width: 960, height: 540 }, deviceScaleFactor: 2 });
+    const own = await ownCtx.newPage();
+    const ownErr = [];
+    own.on('pageerror', e => errors.push('own: ' + e.message));
+    own.on('console', m => { if (m.type() === 'error' && !/favicon|404/.test(m.text())) ownErr.push(m.text()); });
+    await own.addInitScript(() => { window.StudioViewApp = { version: () => 'test' }; });
+    await own.goto(B + '/tv.html');
+    await own.waitForFunction(() => TvClient.where() === 'tv' && TvClient.status() === 'connected', null, { timeout: 40000 });
+    ok('own: inside the app the Studio starts on the TV itself', true);
+    ok('own: it opens on Songs (the Studio is on its start screen)', await own.evaluate(() => !!document.querySelector('.songs')));
+    ok('own: the badge says the sound comes from this TV', /Sound: this TV/.test(await own.textContent('#where')));
+    ok('own: the PC Studio is left alone', await st.evaluate(() => TvLink.isOn()));
+    r = await sendWhenFree(own, 'project.template', { id: 'trap' }, { timeout: 20000 });
+    ok('own: a template loads in the TV\'s own Studio', r.ok);
+    const hostFrame = own.frames().find(f => /studio\.html\?tvhost=1/.test(f.url()));
+    ok('own: that Studio runs in a hidden frame', !!hostFrame && await own.evaluate(() => getComputedStyle(document.getElementById('tvHost')).display === 'none'));
+    await own.evaluate(() => TvInput.press('options', false));
+    await hostFrame.waitForFunction(() => Transport.isPlaying);
+    const pos0 = await own.evaluate(() => TvClient.state().transport.position);
+    await own.waitForFunction((p) => TvClient.state().transport.position !== p, pos0, { timeout: 8000 });
+    ok('own: Options plays it on the TV and the position moves, though that Studio is never drawn', true);
+    ok('own: it schedules further ahead on the TV (rides over a busy moment)', (await hostFrame.evaluate(() => Transport.lookahead())) >= 0.3);
+    const hl = await own.evaluate(() => TvClient.health());
+    ok('own: it measures how the sound keeps up', hl && typeof hl.late === 'number' && hl.steps > 0, JSON.stringify(hl));
+    await own.evaluate(() => TvInput.press('options', false));
+    await hostFrame.waitForFunction(() => !Transport.isPlaying);
+    r = await own.request.post(B + '/api/tv/report', { data: { where: 'tv', reason: 'test', late: 0, steps: 10, ua: 'test' } });
+    ok('own: the sound report is accepted', r.status() === 204);
+    await own.evaluate(() => document.querySelector('.nav[data-ws="songs"]').focus());
+    await own.keyboard.press('Enter');
+    await own.waitForSelector('[data-key="wh:pc"]');
+    await own.focus('[data-key="wh:pc"]');
+    await own.keyboard.press('Enter');
+    await own.waitForSelector('#overlay .ovi');
+    await own.keyboard.press('Enter');                                   // "Switch to the PC"
+    await own.waitForFunction(() => TvClient.where() === 'pc' && TvClient.status() === 'connected' && !document.getElementById('tvHost'));
+    ok('own: switching to the PC closes the TV\'s Studio and joins the PC', /Sound: PC/.test(await own.textContent('#where')));
+    ok('own: no errors from the TV\'s own Studio', ownErr.length === 0, ownErr.slice(0, 3).join(' | '));
+    await ownCtx.close();
+
+    // ── windows: several screens at once, arranged with the controller, remembered on this TV ──
+    const layCtx = await browser.newContext({ viewport: { width: 960, height: 540 }, deviceScaleFactor: 2 });
+    const lay = await layCtx.newPage();
+    lay.on('pageerror', e => errors.push('lay: ' + e.message));
+    await lay.goto(B + '/tv.html');
+    await lay.waitForFunction(() => document.getElementById('conn').textContent === 'Connected' && document.querySelector('.cell'));
+    const press = (a) => lay.evaluate((x) => TvInput.press(x, false), a);
+    const pickItem = (re) => lay.evaluate((src) => { const b = [...document.querySelectorAll('#overlay .ovi')].find(x => new RegExp(src).test(x.textContent)); b.focus(); TvInput.press('select', false); }, re);
+    await lay.evaluate(() => document.querySelector('.navw').focus());
+    await press('select');
+    await lay.waitForSelector('#overlay .ovi');
+    await pickItem('Make a beat');
+    await lay.waitForFunction(() => document.querySelectorAll('.win').length === 3);
+    const winOrder = () => lay.evaluate(() => [...document.querySelectorAll('.win')].map(w => w.dataset.win + ':' + w.style.gridColumn.replace(/\D+/g, '')).join(','));
+    ok('windows: "Make a beat" shows the drum machine, patterns and mixer together', (await winOrder()) === 'drums:12,patterns:6,mixer:6', await winOrder());
+    ok('windows: they fit the TV width', await lay.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
+    await lay.evaluate(() => document.querySelector('.navw').focus());
+    await press('select');
+    await lay.waitForSelector('#overlay .ovi');
+    await pickItem('Move & resize');
+    await lay.waitForSelector('.wframe');
+    await lay.evaluate(() => document.querySelector('[data-key="wf:patterns"]').focus());
+    await press('l1');                                                   // patterns first
+    await lay.waitForFunction(() => document.querySelector('.win').dataset.win === 'patterns');
+    await lay.evaluate(() => document.querySelector('[data-key="wf:patterns"]').focus());
+    await press('r2'); await press('r2');                               // 6 → 8 wide
+    await lay.evaluate(() => document.querySelector('[data-key="wf:mixer"]').focus());
+    await press('square');                                               // hide the mixer
+    await press('back');                                                 // done
+    await lay.waitForFunction(() => !document.querySelector('.wframe'));
+    ok('windows: L1/R1 moves a window, L2/R2 sizes it, □ hides it, ○ finishes', (await winOrder()) === 'patterns:8,drums:12', await winOrder());
+    await lay.reload();
+    await lay.waitForFunction(() => document.getElementById('conn').textContent === 'Connected' && document.querySelector('.win'));
+    ok('windows: the layout is remembered on the TV', (await winOrder()) === 'patterns:8,drums:12', await winOrder());
+    await lay.evaluate(() => document.querySelector('.win[data-win="patterns"] .wbody .f').focus());
+    await press('share');
+    ok('windows: Share jumps to the next window', await lay.evaluate(() => document.activeElement.closest('.win').dataset.win === 'drums'));
+    await lay.evaluate(() => document.querySelector('.navw').focus());
+    await press('select');
+    await lay.waitForSelector('#overlay .ovi');
+    await pickItem('Save this layout');
+    await lay.waitForSelector('.osk');
+    for (const k of ['ok:clear', 'ok:3:M', 'ok:1:Y', 'ok:done']) await lay.evaluate((key) => { document.querySelector(`[data-key="${key}"]`).focus(); TvInput.press('select', false); }, k);
+    await lay.evaluate(() => document.querySelector('.navw').focus());
+    await press('select');
+    await lay.waitForSelector('#overlay .ovi');
+    await pickItem('One at a time');
+    await lay.waitForFunction(() => !document.querySelector('.win') && document.querySelector('#main .f'));
+    ok('windows: "One at a time" goes back to tabs', true);
+    await lay.evaluate(() => document.querySelector('.navw').focus());
+    await press('select');
+    await lay.waitForSelector('#overlay .ovi');
+    await pickItem('^my');
+    await lay.waitForFunction(() => document.querySelectorAll('.win').length === 2);
+    ok('windows: a saved layout comes back by name', (await winOrder()) === 'patterns:8,drums:12', await winOrder());
+    await layCtx.close();
 
     // ── the TV's real screen: Android TV calls 1080p 960x540 at 2x. It must look like 1920x1080, not 40% bigger ──
     const small = await (await browser.newContext({ viewport: { width: 960, height: 540 }, deviceScaleFactor: 2 })).newPage();
@@ -434,7 +564,7 @@ const wait = (ms) => new Promise(r => setTimeout(r, ms));
     await st3.evaluate(() => TvLink.start());
     await tv.waitForSelector('.songs .card', { timeout: 10000 });
     ok('TV opens on Songs while the PC shows its start screen', true);
-    res = await tv.evaluate(() => TvClient.send('project.template', { id: 'house' }, { timeout: 20000 }));
+    res = await sendWhenFree(tv, 'project.template', { id: 'house' }, { timeout: 20000 });
     await st3.waitForFunction(() => !StartScreen.isOpen());
     ok('picking a template on the TV closes the PC start screen', res.ok);
     await st3.evaluate(() => TvLink.stop());

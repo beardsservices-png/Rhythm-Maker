@@ -19,7 +19,7 @@ const TV_COMMANDS = new Set([
   'state.get', 'catalog.get',
   'project.list', 'project.open', 'project.template', 'project.continue', 'project.save',
   'project.setKit', 'project.setSwing', 'project.undo', 'project.redo',
-  'transport.play', 'transport.stop', 'transport.setBpm', 'transport.setClick',
+  'transport.play', 'transport.stop', 'transport.toggle', 'transport.setBpm', 'transport.setClick',
   'transport.setMode', 'transport.loopSection',
   'mixer.setVolume', 'mixer.setPan', 'mixer.setMaster', 'mixer.setMute', 'mixer.setSolo', 'mixer.clearSolo',
   'track.add', 'track.remove', 'track.move', 'track.setInstrument', 'track.setDrumSound', 'track.setBars', 'track.preview',
@@ -136,6 +136,27 @@ async function handleSend(req, res, role, id) {
 }
 
 /** Handles /api/tv/*. Returns true if it answered. Must run after the password check. */
+// How the sound keeps up when the Studio runs on the TV itself: the TV posts a few
+// numbers while it plays and they land in the server log ("[tv-report] ..."), so a
+// session can read whether that TV is fast enough without anyone at the TV.
+const REPORT_NUM = ['steps', 'late', 'lateMaxMs', 'lookaheadMs', 'sampleRate', 'baseLatencyMs', 'outputLatencyMs',
+  'glitches', 'glitchMs', 'longTasks', 'longestTaskMs', 'tracks', 'bpm', 'seconds', 'viewW', 'viewH', 'dpr'];
+const REPORT_STR = ['where', 'state', 'reason', 'ua', 'layout'];
+function handleReport(req, res) {
+  let raw = '';
+  req.on('data', (c) => { raw += c; if (raw.length > 4096) req.destroy(); });
+  req.on('end', () => {
+    let body; try { body = JSON.parse(raw || '{}'); } catch (_) { return json(res, 400, { ok: false }); }
+    const out = {};
+    REPORT_NUM.forEach(k => { if (typeof body[k] === 'number' && isFinite(body[k])) out[k] = Math.round(body[k] * 100) / 100; });
+    REPORT_STR.forEach(k => { if (typeof body[k] === 'string') out[k] = body[k].slice(0, 200); });
+    if (typeof body.playing === 'boolean') out.playing = body.playing;
+    if (typeof body.inApp === 'boolean') out.inApp = body.inApp;
+    console.log('[tv-report] ' + JSON.stringify(out));
+    res.writeHead(204); res.end();
+  });
+}
+
 function handleTv(req, res, urlObj) {
   const p = urlObj.pathname;
   if (!p.startsWith('/api/tv/')) return false;
@@ -152,6 +173,7 @@ function handleTv(req, res, urlObj) {
                      revision: lastState ? lastState.revision : null });
     return true;
   }
+  if (req.method === 'POST' && p === '/api/tv/report') { handleReport(req, res); return true; }
   if (role !== 'host' && role !== 'tv') { json(res, 400, fail(null, 'BAD_ROLE', 'role must be host or tv.')); return true; }
   if (!CLIENT_ID.test(id)) { json(res, 400, fail(null, 'BAD_CLIENT', 'client must be 6–64 letters, digits, - or _.')); return true; }
   if (req.method === 'GET' && p === '/api/tv/stream') { openStream(req, res, role, id); return true; }

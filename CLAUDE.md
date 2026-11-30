@@ -132,6 +132,12 @@ and **BHS Studio** (`public/studio.html`). See `README.md` for the file map.
   status). The TV gets it through the **Android TV app** in `tv-app/` (WebView on the live `tv.html`; built
   with `tv-app/build.sh`, no Gradle), served with its laptop installer from `public/apps/` (open without the
   password). Keep the page and the app in step: the app hands presses over with `TvInput.press()`.
+  **Sound from the TV** (30 Nov, Brian's ask): inside the app the TV runs its own Studio in a hidden frame
+  (`studio.html?tvhost=1`, messages handed over in the page, no relay); Songs → "The PC" goes back to the
+  laptop. A frame that's never drawn gets no `requestAnimationFrame`, so the transport/sequencer loops have
+  a timer stand-in — keep it if you touch them. The TV reports late notes to `/api/tv/report` (Railway log
+  `[tv-report]`). **▦ Windows**: show/hide screens, presets, saved layouts, move & resize by controller,
+  stored in the TV's localStorage. Check every TV screen at 960×540 @2x (what the Hisense reports).
   Tests: `tests/tv.test.js`, `tv-app/check/run.sh`.
 - **Retired:** Freeplay, Round Robin, and the old Studio page (scenes, per-slot
   looper, sample timeline). `audio-engine.js` is gone. Old saved projects still

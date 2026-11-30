@@ -240,7 +240,8 @@ const Sequencer = (() => {
   // ── "what's making sound": hits surface on screen when they're heard ──
   const hitQueue = [];
   const hitFns = new Set();
-  function drainHits() {
+  let hitRaf = 0;
+  function drainDueHits() {
     if (ctx && hitQueue.length) {
       const now = ctx.currentTime;
       const due = new Set();
@@ -249,9 +250,16 @@ const Sequencer = (() => {
       }
       if (due.size) hitFns.forEach(fn => { try { fn(due); } catch (e) { console.error(e); } });
     }
+  }
+  function drainHits() {
+    hitRaf = performance.now();
+    drainDueHits();
     requestAnimationFrame(drainHits);
   }
   requestAnimationFrame(drainHits);
+  // A page that isn't drawn (the Studio running hidden on the TV) gets no animation
+  // frames: drain on a timer then, or the queue only ever grows.
+  setInterval(() => { if (hitQueue.length && performance.now() - hitRaf > 150) drainDueHits(); }, 60);
 
   // ── metronome ──
   // Straight to the speakers, not through the mixer: a click should never end

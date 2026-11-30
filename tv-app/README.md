@@ -1,8 +1,9 @@
 # StudioView — the Android TV app
 
 A full-screen window onto `tv.html` on the live Rhythm Shop site, for Brian's Hisense
-Android TV (Android 10). The Studio and its sound stay on the PC; this is the TV's
-screen and the controller. Everything StudioView does lives in the site
+Android TV (Android 10): the TV's screen and the controller. By default the TV page runs
+its own Studio, hidden, so the sound comes from the TV; its Songs screen switches to the
+Studio on the PC instead (sound from the PC). Everything StudioView does lives in the site
 (`public/js/tv/`), so the app rarely needs rebuilding.
 
 What the app itself does (`src/com/bhs/studioview/`):

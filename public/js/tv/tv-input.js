@@ -80,3 +80,7 @@ const TvInput = (() => {
 
   return { on, press, inApp, padCount: () => padCount };
 })();
+// A top-level const is not a property of window. The StudioView TV app looks for
+// window.TvInput before it hands the controller's presses over (and only then sends
+// □ △ L1 R1 L2 R2 Share Options and ○ here) — without this line it never found it.
+window.TvInput = TvInput;

@@ -15,7 +15,7 @@ body.tv { margin: 0; height: 100vh; display: flex; flex-direction: column; overf
 .tv button.primary { border-color: var(--amber); }
 /* Focus: unmistakable from the sofa, and never colour alone (thick ring + lift). */
 .tv .f:focus { outline: .3rem solid var(--paper); outline-offset: .18rem; position: relative; z-index: 3; box-shadow: 0 0 0 .55rem rgba(217,154,58,.45); }
-.tv .f:focus:not(.cell):not(.sec):not(.step):not(.prgrid):not(.ok) { transform: scale(1.04); }
+.tv .f:focus:not(.cell):not(.sec):not(.step):not(.prgrid):not(.ok):not(.wframe) { transform: scale(1.04); }
 @media (prefers-reduced-motion: reduce) { .tv .f:focus { transform: none !important; } }
 
 .tv-top { display: flex; align-items: center; gap: 1.2rem; padding-bottom: .8rem; border-bottom: 2px solid var(--paper); flex-wrap: wrap; }
@@ -179,3 +179,43 @@ body.ovopen .tv-main, body.ovopen .tv-top, body.ovopen .tv-nav { filter: blur(1p
 .ok { width: 3.6rem; height: 3.2rem; font-size: 1.3rem !important; padding: 0 !important; }
 .ok.wide { width: 7.5rem; font-size: 1rem !important; } .ok.wide2 { width: 14rem; font-size: 1rem !important; }
 .ok:focus { background: var(--amber) !important; color: var(--bg2) !important; }
+
+/* ── Sound: where the Studio runs ── */
+.tv-where { padding: .4rem .8rem; border: 2px solid var(--dim); border-radius: 4px; font-size: .95rem; flex: none; white-space: nowrap; color: var(--paper); }
+.tv-where:empty { display: none; }
+.tv-where.bad { border-color: var(--red); color: var(--red); }
+.where { display: flex; gap: .6rem; align-items: center; flex-wrap: wrap; margin-bottom: 1.2rem; }
+.where .note { font-size: 1rem; color: var(--paper); margin-right: .4rem; }
+.afoot.centre { justify-content: center; }
+
+/* ── Windows (▦ Windows: several screens at once, like the Studio's Windows menu) ── */
+.tv-nav .navw { margin-left: auto; font-size: 1.05rem; padding: .6rem 1.2rem; letter-spacing: 1px; }
+.tv-nav .nav.cur { text-decoration: underline; text-decoration-thickness: .2rem; text-underline-offset: .3rem; }
+.wins { display: grid; grid-template-columns: repeat(12, minmax(0, 1fr)); gap: 1rem; align-items: start; }
+.win { min-width: 0; border: 2px solid rgba(233,225,204,.16); border-radius: 6px; padding: .5rem .8rem .8rem; background: rgba(20,21,18,.35); }
+.win.cur { border-color: rgba(217,154,58,.75); }
+.wtitle { font-family: Georgia, serif; font-size: 1.05rem; color: var(--amber); margin-bottom: .45rem; }
+.wbody { overflow-x: auto; scrollbar-width: none; }
+.wbody::-webkit-scrollbar { display: none; }
+.wframe { display: flex; width: 100%; align-items: baseline; gap: .8rem; text-align: left; font-size: 1.15rem !important; margin-bottom: .5rem; border-color: var(--amber) !important; }
+.wframe small { font-size: .85rem; color: var(--dim); }
+.wframe:focus small { color: var(--paper); }
+.win.arranging .wbody { opacity: .35; max-height: 12rem; overflow: hidden; }
+.wmode .prgrid { height: min(calc(100vh - 21rem), 24rem); }
+.wmode .mixer { flex-wrap: wrap; align-items: stretch; }
+.wmode .fader { height: 10rem; }
+.wmode .pname { width: 12rem; }
+.wmode .plet { grid-template-columns: repeat(4, minmax(3.6rem, 1fr)); gap: .45rem; }
+.pms { flex: none; }
+.wmode .dname { width: 12rem; }
+
+/* ── Patterns: a tile per letter with what's in it drawn small ── */
+.phint { font-size: 1rem; color: var(--paper); opacity: .85; margin: 0 0 .9rem; }
+.pname { flex: none; }
+.prow { gap: 1rem; }
+.plet { flex: 1; display: grid; grid-template-columns: repeat(4, minmax(5rem, 1fr)); gap: .6rem; min-width: 0; }
+.let { width: auto; height: 4.8rem; padding: .35rem .55rem !important; align-items: stretch; justify-content: space-between; font-size: 1.35rem !important; }
+.ll { text-align: left; line-height: 1; }
+.lprev { display: block; width: 100%; flex: 1; min-height: 1.5rem; margin-top: .3rem; }
+.let small { align-self: flex-start; }
+.let.empty { opacity: .8; }
