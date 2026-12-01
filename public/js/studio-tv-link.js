@@ -24,6 +24,7 @@ const TvLink = (() => {
   let tvCount = 0;
   let fullTimer = null;
   let lastPos = '';
+  let lastVis = null;                       // the last step you heard: where the song really is
 
   // ── what the TV sees: a plain copy, never engine objects or audio ──
   function soundLabel(t) {
@@ -55,9 +56,50 @@ const TvLink = (() => {
   }
   function transportDto() {
     const s = Transport.getState();
+    const v = s.playing && lastVis ? lastVis : null;
+    // bar / beat / stepInBar: where the song is now. In Play song the bar wraps at the end of the song;
+    // in Loop parts it keeps counting (each track loops its own pattern), the TV shows it within the loop.
     return { playing: s.playing, bpm: Project.bpm(), mode: Project.mode(), metronome: Sequencer.metronome(),
-             loopSection: Sequencer.loopedSection(), position: $('pos') ? $('pos').textContent : '' };
+             loopSection: Sequencer.loopedSection(), position: $('pos') ? $('pos').textContent : '',
+             bar: v ? v.bar : 0, beat: v ? v.beat : 0, stepInBar: v ? v.stepInBar : 0, step: v ? v.step : 0,
+             songBars: Project.songBars(), recording: SongRec.isOn(), recBars: SongRec.bars() };
   }
+
+  // ── record the song from what you play (Brian, 1 Dec 2026). Loop parts plays and every bar that goes by is
+  // written into the timeline: each track's letter, or nothing while it's muted — "whenever an instrument is
+  // muted the timeline should delete the section until it is unmuted or recording ends". ──
+  const SongRec = (() => {
+    let on = false, off = null, bars = 0;
+    function writeBar(bar) {
+      const snap = Mixer.snapshot();
+      const heard = (id) => { const c = snap.find(x => x.id === id); return !c || c.audible !== false; };
+      const edits = Project.tracks().map(t => ({ track: t.id, bar: bar,
+        v: t.kind === 'audio' || !heard(t.id) ? -1 : (t.pending != null ? t.pending : t.live) }));
+      // Written just after the scheduler, never inside it: redrawing mid-schedule could make a note late.
+      setTimeout(() => { Project.setCells(edits); bars = Math.max(bars, bar + 1); }, 0);
+    }
+    function start() {
+      if (on) return;
+      if (Transport.isPlaying) Transport.stop();
+      while (Project.sections().length > 1) Project.removeSection(Project.sections().length - 1);
+      const sec = Project.sections()[0];
+      Project.renameSection(sec.id, 'Take');
+      Project.setSectionBars(sec.id, 1);
+      Project.setCells(Project.tracks().map(t => ({ track: t.id, bar: 0, v: -1 })));
+      Project.setMode('pattern');
+      on = true; bars = 0;
+      off = Transport.onStep((ev) => { if (on && ev.stepInBar === 0) writeBar(ev.bar); });
+      Transport.play();
+    }
+    function stop() {
+      if (!on) return;
+      on = false;
+      if (off) { off(); off = null; }
+      if (Transport.isPlaying) Transport.stop();
+    }
+    Transport.onStateChange((st) => { if (on && !st.playing) stop(); });
+    return { start, stop, isOn: () => on, bars: () => bars };
+  })();
   function snapshot() {
     return {
       project: { name: ($('projName') && $('projName').value) || 'Untitled track', named: !!($('projName') && $('projName').value.trim()) },
@@ -239,6 +281,14 @@ const TvLink = (() => {
       if (p.mode !== 'pattern' && p.mode !== 'song') throw new CmdError('BAD_PAYLOAD', 'mode must be pattern or song.');
       Project.setMode(p.mode);
     },
+    'song.record': (p) => {
+      if (needBool(p.on, 'on')) {
+        if (!App.ensureAudio()) throw new CmdError('NO_AUDIO', 'This browser has no Web Audio.');
+        SongRec.start();
+      } else SongRec.stop();
+      sendScope('transport', transportDto());
+      return { recording: SongRec.isOn(), bars: SongRec.bars() };
+    },
     'transport.loopSection': (p) => {
       if (p.section != null && !Project.section(String(p.section))) throw new CmdError('BAD_SECTION', 'That section does not exist.');
       Sequencer.loopSection(p.section == null ? null : String(p.section));
@@ -315,6 +365,43 @@ const TvLink = (() => {
     },
     'pattern.edit': (p) => { const t = needPatterned(p); Project.setEdit(t.id, needLetter(p)); App.select(t.id); },
     'pattern.clear': (p) => { const t = needPatterned(p); Project.clearPattern(t.id, needLetter(p)); },
+    // A copied pattern (from any track of the same kind) into one letter. Sets the pattern length to the copy's.
+    'pattern.paste': (p) => {
+      const t = needPatterned(p);
+      const v = needLetter(p);
+      if ([1, 2, 4].indexOf(p.bars) < 0) throw new CmdError('BAD_PAYLOAD', 'A pattern is 1, 2 or 4 bars.');
+      const len = p.bars * Project.STEPS_PER_BAR;
+      if (t.kind === 'drum') {
+        if (!Array.isArray(p.steps) || p.steps.length !== len) throw new CmdError('BAD_PAYLOAD', 'steps must fill the pattern.');
+        p.steps.forEach(c => { if (!STEP_CODES.has(c || 0)) throw new CmdError('BAD_PAYLOAD', 'Unknown hit type.'); });
+        if (t.bars !== p.bars) Project.setTrackBars(t.id, p.bars);
+        Project.setPatternSteps(t.id, v, p.steps.map(c => c || false));
+      } else {
+        if (!Array.isArray(p.notes) || p.notes.length > 1024) throw new CmdError('BAD_PAYLOAD', 'notes must be a list (at most 1024).');
+        const notes = p.notes.map(n => {
+          if (!n || !isInt(n.s) || !isInt(n.m) || !isInt(n.l) || n.s < 0 || n.s >= len || n.m < 0 || n.m > 127 || n.l < 1) throw new CmdError('BAD_PAYLOAD', 'A note needs whole-number s, m and l inside the pattern.');
+          const o = { s: n.s, m: n.m, l: n.l };
+          if (typeof n.vel === 'number' && isFinite(n.vel)) o.vel = n.vel;
+          return o;
+        });
+        if (t.bars !== p.bars) Project.setTrackBars(t.id, p.bars);
+        Project.setNotes(t.id, v, notes);
+      }
+    },
+    // Hold RT on the TV: record the mic into this track's letter while held (hum → notes, taps → hits).
+    'voice.start': async (p) => {
+      const t = needPatterned(p);
+      if (typeof VoiceIn === 'undefined' || !VoiceIn.begin) throw new CmdError('NO_MIC', 'This Studio cannot record yet — reload it.');
+      const r = await VoiceIn.begin(t.id);
+      if (!r.ok) throw new CmdError('NO_MIC', r.error);
+      return { track: t.id, letter: t.edit };
+    },
+    'voice.stop': async () => {
+      if (typeof VoiceIn === 'undefined' || !VoiceIn.end) throw new CmdError('NO_MIC', 'Not recording.');
+      const r = await VoiceIn.end();
+      if (!r.ok) throw new CmdError('NOTHING', r.error);
+      return r;
+    },
     'pattern.copy': (p) => {
       const t = needPatterned(p);
       const from = needLetter({ v: p.from }), to = needLetter({ v: p.to });
@@ -472,7 +559,9 @@ const TvLink = (() => {
   Mixer.onChange(() => sendScope('mixer', mixerDto()));
   Transport.onStateChange(() => sendScope('transport', transportDto()));
   Sequencer.onLoopSection(() => sendScope('transport', transportDto()));
-  Transport.onVisualStep(() => {
+  Transport.onStateChange((st) => { if (!st.playing) lastVis = null; });
+  Transport.onVisualStep((ev) => {
+    lastVis = ev;
     const pos = $('pos') ? $('pos').textContent : '';
     if (pos !== lastPos) { lastPos = pos; sendScope('transport', transportDto()); }
   });

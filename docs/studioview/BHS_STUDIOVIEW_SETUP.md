@@ -60,7 +60,7 @@ ADB guide. It only ever touches `com.bhs.studioview`.
 
 Installed on the Hisense 30 Nov 2026 and connected. A change to the TV screen needs no
 reinstall: on the TV, hold Back for the menu -> Reload (or close and reopen the app).
-Still to confirm with the DualShock: ✕ ○ □ △, L1 R1 L2 R2, Share, Options, D-pad, stick;
+Still to confirm with the DualShock: ✕ ○ □ △, L1 R1 LT RT, L3 R3, both sticks, Share, Options, D-pad;
 and whether the TV keeps up with the sound (the badge, and `[tv-report]` lines in the
 Railway log).
 
@@ -80,7 +80,7 @@ remembered on the TV.
 
 A window is as tall as what's in it; the screen scrolls as you move down. With several
 windows showing, a tab jumps to its window (or adds it), **Share** jumps to the next window,
-**○** goes up to the tabs, and **L1/R1** step through the tracks of the window you're in.
+**○** goes up to the tabs.
 
 ## Without the app: the TV's browser
 
@@ -99,18 +99,43 @@ a browser, **HiBrowser** (`com.hisense.hibrowser`).
 
 ## Controller (DualShock 4 / TV remote / keyboard)
 
+Brian's layout, 1 Dec 2026. The bottom strip always says what each button does on the thing
+you're on; △ → Windows → **Controller guide** lists them all and shows the last button pressed
+(handy for checking the DualShock's mapping on the TV).
+
 | Input | Action |
 |---|---|
-| D-pad / left stick / arrows | move focus |
-| ✕ / OK / Enter | do it: select, toggle a step or bar, pick |
-| ○ / Back / Esc | back to the tabs, close a menu (hold: the app's menu, in the app) |
-| ✕ on a pattern letter | play it and edit it — in Play song this switches to **Loop parts** (letters only play there; the TV says so) |
-| △ / Y | menu for the focused thing (bar, section, track, note…) |
-| □ / X | mute the focused track |
-| L1 R1 / `[` `]` | previous / next track |
-| L2 R2 / `-` `=` | change the focused value (fader, BPM, letter, hit type); on the on-screen keyboard, delete / space |
+| D-pad / left stick / arrows | one item at a time. Up/down find the nearest thing in that direction even when nothing is straight below (and cross from window to window) |
+| right stick / Shift+arrows, PgUp PgDn Home End | fast: several items at once, faster the further it's pushed (like Minecraft's item menu). In the piano roll, 4 steps / 5 notes at a time |
+| ✕ / OK / Enter | do it: select, toggle a step or bar, pick. On a value (BPM, swing, fader, pan): grab it, ↕/↔ change it, ✕ keeps it, ○ puts it back |
+| ○ / Back / Esc | back to the tabs, close a menu, cancel a drag (hold: the app's menu, in the app) |
+| △ / Y | menu for the focused thing (bar, block, section, track, note…) |
+| □ / X | insert: on the timeline a 4-bar block of A/B/C/D (length 1–16 in the menu); in the drum machine, fill; in the piano roll, duplicate the note |
+| L1 / `[` | copy what's under the cursor (a block, a pattern, a note, a channel's mix) |
+| R1 / `]` | paste it here |
+| LT tap / `-` | jump left: previous section (timeline), letter (patterns), beat (drums), note (piano roll), channel (mixer) |
+| RT tap / `=` | jump right: the same, the other way |
+| LT held | grab and drag what's under the cursor: a block (↔ move, ↕ letter, L1/R1 length), a note (↔ time, ↕ pitch, L1/R1 length), the whole pattern when not on a note (↕ transpose, ↔ shift), a hit (↕ soft/hit/accent/rolls, ↔ nudge), a letter (↔ copy it to another letter, ↕ transpose). Let go to drop |
+| RT held | record into the pattern you're on: hum → notes, taps → drum hits, until you let go; then it keeps looping (needs a microphone: the PC's, or the app's once updated) |
+| L3 / `,` | mute the picked track |
+| R3 / `.` | solo the picked track |
 | Options / Play-pause / P | play / stop |
 | Share / Tab | next screen (next window, with several showing) |
+
+The top bar shows where you are, not a running count: *Loop · bar/bars · beat* in Loop parts,
+*Section · bar/bars · beat* in Play song. A line runs along the timeline in Play song, the step
+being played glows amber in the drum machine, and a line crosses the piano roll.
+
+**● Rec song** (top bar, or △): records the arrangement from what you play. It clears the
+timeline and plays; every bar, each track's current letter is written into the timeline, and a
+track that is muted (or silent) during a bar gets nothing there. Stop (or ■ Stop recording)
+ends it.
+
+On-screen keyboard: ✕ types, L2 deletes, R2 adds a space. Arranging windows keeps its own
+buttons (L1/R1 move, L2/R2 width, □ hide).
+
+Holds (LT/RT), the right stick and L3/R3 need the updated TV app (v2); with the first
+version, LT/RT tap and everything else works.
 
 Screens: Songs (templates, saved songs, save under a typed name, where the Studio runs),
 Arrange, Patterns (each letter shows what's in it, drawn small), Drum machine, Piano roll, Mixer. The PS button is left to Android. The help strip at

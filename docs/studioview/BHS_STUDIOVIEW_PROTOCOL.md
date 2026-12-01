@@ -73,6 +73,10 @@ time and never queue while disconnected.
 | `state.get` | — | returns `{state}` |
 | `transport.play` / `transport.stop` | — | `Transport.play/stop` |
 | `transport.toggle` | — | stop if playing, else play — decided on the host (what Options and ▶ on the TV send, so two quick presses can't both mean "play") |
+| `song.record` | `on` bool | starts / stops recording the arrangement: fresh timeline, each bar takes every track's current letter, muted or silent tracks get OFF (`SongRec` in studio-tv-link.js) |
+| `pattern.paste` | `track`, `v` 0–3, `bars` 1/2/4/8/16, `steps` (drum codes) or `notes` — **edit** | `Project.setTrackBars` if needed, then `setPatternSteps` / `setNotes` (locks respected) |
+| `voice.start` | `track` (drum or synth) | `VoiceIn.begin`: mic take for the pattern being edited; `NO_MIC` if there is none |
+| `voice.stop` | — | `VoiceIn.end`: taps → hits, hum → notes into that pattern; returns `{count, kind, letter, bars}` |
 | `transport.setBpm` | `bpm` 40–220 | `Project.setBpm` |
 | `transport.setClick` | `on` bool | clicks `#clickBtn` |
 | `transport.setMode` | `mode` `pattern`\|`song` | `Project.setMode` |
@@ -96,7 +100,7 @@ in `TV_COMMANDS` (tv-relay.js) + a handler in `COMMANDS` (studio-tv-link.js) + a
 ## Snapshot (`state.full.payload`)
 
 `project{name}`, `stepsPerBar`, `patternNames`, `key`, `swing`, `kit`,
-`tracks[{id, kind, name, bars, live, edit, pending, sound, instrument?, lockLane,
+`transport{playing, bpm, mode, bar, beat, stepInBar, step, songBars, recording, recBars, …}`, `tracks[{id, kind, name, bars, live, edit, pending, sound, instrument?, lockLane,
 patterns, filled[4]}]` — drum patterns as step levels 0–3, synth patterns as notes
 `{s, m, l, vel}`, audio tracks have none (no audio is ever sent) —
 `sections[{id, name, bars, cells, solo}]`, `songBars`, `mixer{master, channels[]}`,

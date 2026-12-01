@@ -219,3 +219,18 @@ body.ovopen .tv-main, body.ovopen .tv-top, body.ovopen .tv-nav { filter: blur(1p
 .lprev { display: block; width: 100%; flex: 1; min-height: 1.5rem; margin-top: .3rem; }
 .let small { align-self: flex-start; }
 .let.empty { opacity: .8; }
+
+/* ── the controller, 1 Dec 2026: play lines, dragging, recording ── */
+.step.now { box-shadow: 0 0 0 .22rem var(--amber), 0 0 1rem rgba(217,154,58,.7) !important; transform: translateY(-.15rem); }
+.prplay { position: absolute; top: 0; bottom: 0; width: 2px; background: var(--paper); opacity: .85; pointer-events: none; }
+.ghost { position: absolute; top: 0; bottom: 0; z-index: 6; pointer-events: none; border: .2rem solid var(--paper); border-radius: 3px;
+  background: rgba(217,154,58,.55); color: var(--bg2); font-weight: bold; font-size: .95rem; padding: 0 .3rem; display: flex; align-items: center; }
+.ghost.v1 { background: rgba(74,155,142,.6); } .ghost.v2 { background: rgba(74,127,163,.6); } .ghost.v3 { background: rgba(138,111,168,.6); }
+.cell.lifted { opacity: .3; }
+.droptarget { outline: .3rem dashed var(--paper) !important; outline-offset: .1rem; }
+body.grabbing .tv-help { color: var(--amber); opacity: 1; }
+.tv-transport .trec { font-weight: bold; }
+.tv-transport .trec.on { background: var(--red) !important; border-color: var(--red) !important; color: var(--paper) !important; }
+body.recording .tv-top { box-shadow: inset 0 -.3rem 0 var(--red); }
+.tpos { min-width: 12rem; }
+.guidelast { margin: .8rem 0 0; font-size: 1.2rem; color: var(--amber); }

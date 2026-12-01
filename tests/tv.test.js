@@ -173,6 +173,9 @@ const sendWhenFree = (page, c, p, o) => page.evaluate(async ([c, p, o]) => {
     const send = async (c, p, o) => { await tv.waitForFunction(() => !TvClient.busy()); await wait(80); return tv.evaluate(([c, p, o]) => TvClient.send(c, p, o), [c, p || {}, o || {}]); };
     const sendEdit = (c, p) => send(c, p, { edit: true });
     const pcState = () => st.evaluate(() => TvLink.snapshot());
+    // LT on a keyboard is '-': held past 320 ms it grabs, let go drops.
+    const holdLT = async (fn) => { await tv.keyboard.down('-'); await wait(420); if (fn) await fn(); await wait(80); await tv.keyboard.up('-'); await wait(250); };
+    const focusedKey = () => tv.evaluate(() => document.activeElement && document.activeElement.dataset.key);
 
     let cat = await send('catalog.get');
     ok('catalog lists instruments, kits, drums, library and templates',
@@ -206,10 +209,9 @@ const sendWhenFree = (page, c, p, o) => page.evaluate(async ([c, p, o]) => {
     }
     await tv.waitForFunction((k) => document.activeElement && document.activeElement.dataset.key === k && +document.activeElement.dataset.v >= 0, cellKey);
     const letterBefore = await st.evaluate((id) => Project.cellAt(id, 0), drum.id);
-    await tv.keyboard.press('=');                                        // R2: next letter
+    await holdLT(async () => { await tv.keyboard.press('ArrowUp'); });   // hold LT + ↑: next letter, let go = drop
     await st.waitForFunction(([id, was]) => Project.cellAt(id, 0) !== was, [drum.id, letterBefore]);
-    const order = [-1, 0, 1, 2, 3];
-    ok('R2 on a bar changes its letter', await st.evaluate((id) => Project.cellAt(id, 0), drum.id) === order[(order.indexOf(letterBefore) + 1) % 5]);
+    ok('hold LT + ↑ on a block changes its letter', await st.evaluate((id) => Project.cellAt(id, 0), drum.id) === (letterBefore + 1) % 4);
     await tv.waitForFunction((k) => document.activeElement && document.activeElement.dataset.key === k, cellKey);
     await tv.keyboard.press('y');                                        // △: bar menu
     await tv.waitForSelector('#overlay .ovi');
@@ -244,15 +246,13 @@ const sendWhenFree = (page, c, p, o) => page.evaluate(async ([c, p, o]) => {
     await tv.waitForSelector('.step');
     const sk = await tv.evaluate(() => { const b = Array.from(document.querySelectorAll('.step')).find(e => e.dataset.code === '0'); return b.dataset; });
     await tv.focus(`[data-key="${sk.key}"]`);
-    await tv.keyboard.press('=');                                        // R2: off → soft
-    await st.waitForFunction(({ track, v, i }) => Project.codeOf(Project.pattern(track, +v)[+i]) === 1, sk);
-    await tv.waitForFunction((k) => document.activeElement && document.activeElement.dataset.key === k && document.activeElement.dataset.code === '1', sk.key);
-    await tv.keyboard.press('=');
-    await st.waitForFunction(({ track, v, i }) => Project.codeOf(Project.pattern(track, +v)[+i]) === 2, sk);
-    await tv.waitForFunction((k) => document.activeElement.dataset.key === k && document.activeElement.dataset.code === '2', sk.key);
-    await tv.keyboard.press('=');
-    await st.waitForFunction(({ track, v, i }) => Project.codeOf(Project.pattern(track, +v)[+i]) === 3, sk);
-    ok('R2 steps a hit soft → hit → accent on the PC', true);
+    await holdLT(async () => {                                           // hold LT + ↑↑↑: off → soft → hit → accent
+      for (const want of [1, 2, 3]) {
+        await tv.keyboard.press('ArrowUp');
+        await st.waitForFunction(([s, w]) => Project.codeOf(Project.pattern(s.track, +s.v)[+s.i]) === w, [sk, want]);
+      }
+    });
+    ok('hold LT + ↑ steps a hit soft → hit → accent on the PC', true);
     await tv.waitForFunction((k) => document.activeElement.dataset.key === k && document.activeElement.dataset.code === '3', sk.key);
     await tv.keyboard.press('y');
     await tv.waitForSelector('#overlay .ovi');
@@ -280,9 +280,9 @@ const sendWhenFree = (page, c, p, o) => page.evaluate(async ([c, p, o]) => {
     let note = await st.evaluate(([id, v]) => Project.pattern(id, v)[0], [prTid, v0]);
     ok('✕ in the piano roll adds a note where the cursor is', note.s === 2 && note.l === 4, JSON.stringify(note));
     await tv.waitForFunction(() => document.activeElement && document.activeElement.classList.contains('prgrid'));
-    await tv.keyboard.press('=');
+    await holdLT(async () => { await tv.keyboard.press(']'); });          // hold LT + R1: longer, let go = drop
     await st.waitForFunction(([id, v]) => Project.pattern(id, v)[0] && Project.pattern(id, v)[0].l === 5, [prTid, v0]);
-    ok('R2 makes that note longer', true);
+    ok('hold LT + R1 makes that note longer', true);
     await tv.waitForFunction(() => document.activeElement && document.activeElement.classList.contains('prgrid'));
     await tv.keyboard.press('Enter');
     await st.waitForFunction(([id, v]) => Project.pattern(id, v).length === 0, [prTid, v0]);
@@ -291,6 +291,94 @@ const sendWhenFree = (page, c, p, o) => page.evaluate(async ([c, p, o]) => {
     ok('a whole pattern of notes can be written', r.ok && (await st.evaluate(([id, v]) => Project.pattern(id, v).length, [prTid, v0])) === 3);
     r = await sendEdit('notes.set', { track: prTid, v: v0, notes: [{ s: -1, m: 60, l: 1 }] });
     ok('a note outside the pattern is refused', !r.ok);
+
+    // The controller, 1 Dec 2026: LT/RT jump, hold LT drags, L1/R1 copy/paste, □ inserts, L3/R3 mute/solo
+    await tv.evaluate(() => document.querySelector('[data-ws="arrange"]').focus());
+    await tv.keyboard.press('Enter');
+    await tv.waitForSelector('.cell');
+    snap = await pcState();
+    const jt = snap.tracks.find(t => t.kind === 'drum');
+    await tv.focus(`[data-key="ar:c:${jt.id}:0"]`);
+    await tv.keyboard.press('=');                                      // RT tap: next section
+    await tv.waitForFunction(() => document.activeElement && /^ar:c:/.test(document.activeElement.dataset.key));
+    const jumped = await focusedKey();
+    ok('RT tap jumps to the next section on the same row', jumped.startsWith(`ar:c:${jt.id}:`) && +jumped.split(':').pop() > 0, jumped);
+    await tv.keyboard.press('-');                                      // LT tap: back
+    await tv.waitForFunction((k) => document.activeElement.dataset.key === k, `ar:c:${jt.id}:0`);
+    ok('LT tap jumps back', true);
+    // ↓ from the last row of a window still lands somewhere below, ↓ with nothing straight under still moves
+    const downFrom = await tv.evaluate(() => {
+      const rows = Array.from(document.querySelectorAll('[data-key^="ar:c:"]')); const last = rows[rows.length - 1]; last.focus(); return last.dataset.key;
+    });
+    await tv.keyboard.press('ArrowDown');
+    ok('↓ with nothing straight below still moves on', (await focusedKey()) !== downFrom, `${downFrom} -> ${await focusedKey()}`);
+    // copy a block (L1), paste it on an empty bar further on (R1)
+    const runs0 = await st.evaluate((id) => Project.cellAt(id, 0), jt.id);
+    if (runs0 < 0) { await sendEdit('arrange.setCells', { edits: [{ track: jt.id, bar: 0, v: 0 }] }); }
+    await tv.focus(`[data-key="ar:c:${jt.id}:0"]`);
+    await tv.keyboard.press('[');
+    await tv.waitForFunction(() => /Copied/.test(document.getElementById('toast').textContent));
+    ok('L1 copies the block', true);
+    const songBars = await st.evaluate(() => Project.songBars());
+    await tv.keyboard.press('ArrowRight');
+    const pasteKey = await focusedKey(); const pasteBar = +pasteKey.split(':').pop();
+    await tv.keyboard.press(']');
+    await tv.waitForFunction(() => /Pasted/.test(document.getElementById('toast').textContent));
+    ok('R1 pastes it', (await st.evaluate(([id, b]) => Project.cellAt(id, b), [jt.id, pasteBar])) >= 0);
+    // □ insert: a 4-bar block of B at the cursor
+    await tv.keyboard.press('x');
+    await tv.waitForSelector('#overlay .ovi');
+    ok('□ opens Insert', /Insert/.test(await tv.textContent('#overlay h2')));
+    await tv.click('#overlay .ovi >> text=/^B/');
+    await st.waitForFunction(([id, b]) => Project.cellAt(id, b) === 1, [jt.id, pasteBar]);
+    ok('Insert puts B there', true);
+    await sendEdit('arrange.setCells', { edits: [0, 1, 2, 3].map(i => ({ track: jt.id, bar: pasteBar + i, v: -1 })) });
+    // L3 mutes, R3 solos what is picked
+    await tv.focus(`[data-key="ar:c:${jt.id}:0"]`);
+    await tv.keyboard.press(',');
+    const mutedOnPc = (id) => st.evaluate((id) => { const c = TvLink.snapshot().mixer.channels.find(c => c.id === id); return !!(c && c.muted); }, id);
+    await st.waitForFunction((id) => { const c = TvLink.snapshot().mixer.channels.find(c => c.id === id); return c && c.muted; }, jt.id, { timeout: 4000 }).catch(() => {});
+    ok('L3 mutes the picked track', await mutedOnPc(jt.id));
+    await tv.waitForFunction(() => !TvClient.busy()); await wait(200);
+    await tv.keyboard.press(',');
+    await st.waitForFunction((id) => { const c = TvLink.snapshot().mixer.channels.find(c => c.id === id); return c && !c.muted; }, jt.id, { timeout: 4000 }).catch(() => {});
+    // the counter shows where the song is, not a climbing number
+    await send('transport.setMode', { mode: 'pattern' });
+    await send('transport.toggle', {});
+    await wait(1500);
+    const pos = await tv.textContent('.tpos');
+    ok('the counter reads loop · bar / bars · beat', /^Loop · \d+\/\d+ · \d/.test(pos), pos);
+    await send('transport.toggle', {});
+    await send('transport.setMode', { mode: 'song' });
+    await send('transport.toggle', {});
+    await wait(1200);
+    const ph1 = await tv.evaluate(() => { const p = document.getElementById('playhead'); return p.hidden ? -1 : parseFloat(p.style.left); });
+    await wait(900);
+    const ph2 = await tv.evaluate(() => { const p = document.getElementById('playhead'); return p.hidden ? -1 : parseFloat(p.style.left); });
+    ok('Play song: a line runs along the timeline', ph1 >= 0 && ph2 > ph1, `${ph1} -> ${ph2}`);
+    ok('Play song: the counter says section · bar / bars · beat', /· \d+\/\d+ · \d/.test(await tv.textContent('.tpos')), await tv.textContent('.tpos'));
+    await send('transport.toggle', {});
+    await send('transport.setMode', { mode: 'pattern' });
+    // record the song: a track muted while recording gets no bars
+    await send('transport.setBpm', { bpm: 240 });
+    r = await send('song.record', { on: true });
+    ok('● Rec song starts', r.ok && (await st.evaluate(() => TvLink.snapshot().transport.recording)));
+    await wait(1100);
+    await st.evaluate((id) => Mixer.setMuted(id, true), jt.id);
+    await wait(2200);
+    await st.evaluate((id) => Mixer.setMuted(id, false), jt.id);
+    await wait(1100);
+    r = await send('song.record', { on: false });
+    const recCells = await st.evaluate((id) => { const out = []; for (let b = 0; b < Project.songBars(); b++) out.push(Project.cellAt(id, b)); return out; }, jt.id);
+    ok('bars recorded while it was muted are off, the rest play', recCells.includes(-1) && recCells.some(v => v >= 0), recCells.join(','));
+    r = await send('voice.start', { track: jt.id });
+    ok('hum / tap in without a mic says so instead of hanging', !r.ok, JSON.stringify(r.error || r));
+    await st.evaluate(() => { try { Undo && Undo.undo && 0; } catch (e) {} });
+    r = await sendEdit('pattern.paste', { track: jt.id, v: 0, bars: 1, steps: [3, 0, 0, 0, 2, 0, 0, 0, 3, 0, 0, 0, 2, 0, 0, 0] });
+    ok('pattern.paste writes a whole drum pattern', r.ok && (await st.evaluate((id) => Project.codeOf(Project.pattern(id, 0)[0]), jt.id)) === 3);
+    r = await sendEdit('pattern.paste', { track: jt.id, v: 7, bars: 1, steps: [] });
+    ok('pattern.paste refuses a letter outside A–D', !r.ok);
+    await send('transport.setBpm', { bpm: snap.transport.bpm || 90 });
 
     // Sounds and tracks
     const other = cat.instruments.find(x => x.id !== synth.instrument);

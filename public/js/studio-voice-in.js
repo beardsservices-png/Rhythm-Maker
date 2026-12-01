@@ -76,5 +76,57 @@ const VoiceIn = (() => {
     }
   }
 
-  return { fill, record, isBusy: () => busy };
+  // ── hold to record (the TV's RT): starts at once, stops when let go, rounded to whole bars ──
+  let hold = null;
+  /** Start listening to the mic for this track's letter. Resolves { ok } or { ok:false, error }. */
+  async function begin(trackId) {
+    if (busy || hold) return { ok: false, error: 'Already recording.' };
+    const t = Project.track(trackId);
+    if (!t || (t.kind !== 'synth' && t.kind !== 'drum')) return { ok: false, error: 'Pick a drum lane or an instrument to record into.' };
+    if (!App.ensureAudio()) return { ok: false, error: 'This browser has no Web Audio.' };
+    const prev = Recorder.getSource();
+    const set = await Recorder.setSource('mic');
+    if (!set.ok) return { ok: false, error: 'No microphone here: ' + set.error };
+    window.__bhsVoiceCapture = true;
+    const st = await Recorder.start(0);                 // no set length: it ends when let go
+    if (!st.ok) { window.__bhsVoiceCapture = false; await Recorder.setSource(prev); return { ok: false, error: st.error }; }
+    busy = true; document.body.classList.add('voicing');
+    hold = { trackId: trackId, letter: t.edit, prev: prev };
+    msg(`Recording into ${Project.NAMES[t.edit]} of ${t.name} — ${t.kind === 'drum' ? 'tap or beatbox' : 'hum or sing'}, let go to stop.`);
+    return { ok: true };
+  }
+  /** Stop, and put what was heard into the pattern (it keeps looping). */
+  async function end() {
+    if (!hold) return { ok: false, error: 'Not recording.' };
+    const h = hold; hold = null;
+    try {
+      const take = await Recorder.stop();
+      if (!take || !take.ok) return { ok: false, error: 'Nothing was recorded.' };
+      const t = Project.track(h.trackId);
+      if (!t) return { ok: false, error: 'That track is gone.' };
+      const ts = Transport.getState();
+      const want = [1, 2, 4].find(b => b >= Math.min(4, take.bars)) || 4;
+      if (want > t.bars) Project.setTrackBars(t.id, want);
+      const now = Project.track(h.trackId);
+      const steps = now.bars * ts.stepsPerBar, L = Project.NAMES[h.letter];
+      if (now.kind === 'drum') {
+        const arr = VoiceNotes.tapsToSteps(take.buffer, { stepSec: ts.secondsPerStep, steps: steps });
+        const n = arr.filter(Boolean).length;
+        if (!n) return { ok: false, error: 'No taps heard — tap a little harder or closer to the mic.' };
+        Project.setPatternSteps(now.id, h.letter, arr);
+        msg(`Put ${n} hit${n === 1 ? '' : 's'} into ${L} of ${now.name}.`);
+        return { ok: true, count: n, kind: 'drum', letter: h.letter, track: now.id, bars: take.bars };
+      }
+      const notes = VoiceNotes.humToNotes(take.buffer, { stepSec: ts.secondsPerStep, steps: steps, range: Instruments.range(now.instrument) });
+      if (!notes.length) return { ok: false, error: 'No tune heard — hum a little louder, one note at a time.' };
+      Project.setNotes(now.id, h.letter, notes);
+      msg(`Put ${notes.length} note${notes.length === 1 ? '' : 's'} into ${L} of ${now.name}.`);
+      return { ok: true, count: notes.length, kind: 'synth', letter: h.letter, track: now.id, bars: take.bars };
+    } finally {
+      window.__bhsVoiceCapture = false; busy = false; document.body.classList.remove('voicing');
+      await Recorder.setSource(h.prev);
+    }
+  }
+
+  return { fill, record, begin, end, isBusy: () => busy };
 })();

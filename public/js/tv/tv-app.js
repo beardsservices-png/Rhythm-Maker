@@ -6,7 +6,7 @@
 // out, so the TV never keeps its own copy of the song.
 //
 // Buttons everywhere: ✕ do it · ○ back · □ mute · △ menu for the thing in focus ·
-// L1/R1 previous/next track · L2/R2 change the value in focus · Options play/stop
+// LT/RT tap jump · hold LT drag · hold RT record · L1/R1 copy/paste · L3/R3 mute/solo · Options play/stop
 // · Share next screen.
 //
 // Focus: every control has class "f" and a stable data-key. Arrows move to the
@@ -185,10 +185,10 @@
     const s = S(); const el = $('transport');
     if (!s) { el.innerHTML = ''; transportSig = null; return; }
     const tr = s.transport;
-    const sig = JSON.stringify([tr.playing, tr.mode, tr.bpm, tr.metronome, tr.loopSection, s.sections.map(x => x.id + ':' + x.name).join('|')]);
+    const sig = JSON.stringify([tr.playing, tr.mode, tr.bpm, tr.metronome, tr.loopSection, !!tr.recording, s.sections.map(x => x.id + ':' + x.name).join('|')]);
     const pos = el.querySelector('.tpos');
     if (sig === transportSig && pos) {
-      const text = String(tr.position || '1.1');
+      const text = posLabel();
       if (pos.textContent !== text) pos.textContent = text;
       paintPlayhead();
       return;
@@ -197,9 +197,10 @@
     const loop = tr.loopSection ? (s.sections.find(x => x.id === tr.loopSection) || {}).name : null;
     const html =
       `<button class="f tplay${tr.playing ? ' on' : ''}" data-key="t:play" data-act="play">${tr.playing ? '■ Stop' : '▶ Play'}</button>` +
-      `<span class="tpos" aria-label="Position">${esc(tr.position || '1.1')}</span>` +
+      `<span class="tpos" aria-label="Position">${esc(posLabel())}</span>` +
       `<span class="tmode"><button class="f${tr.mode === 'pattern' ? ' on' : ''}" data-key="t:mp" data-act="mode" data-mode="pattern" data-help="mode">Loop parts</button>` +
       `<button class="f${tr.mode === 'song' ? ' on' : ''}" data-key="t:ms" data-act="mode" data-mode="song" data-help="mode">Play song</button></span>` +
+      `<button class="f trec${tr.recording ? ' on' : ''}" data-key="t:rec" data-act="recsong" data-help="recsong">${tr.recording ? '■ Stop recording' : '● Rec song'}</button>` +
       `<button class="f tbpm" data-key="t:bpm" data-act="bpm" data-help="bpm">BPM ${tr.bpm}</button>` +
       `<button class="f${tr.metronome ? ' on' : ''}" data-key="t:click" data-act="click" aria-pressed="${tr.metronome}">Click${tr.metronome ? ' on' : ''}</button>` +
       (loop ? `<button class="f on" data-key="t:loop" data-act="unloop">⟲ ${esc(loop)} ✕</button>` : '') +
@@ -211,16 +212,7 @@
     if (key && key.indexOf('t:') === 0 && !overlay) refocus(key);
     paintPlayhead();
   }
-  function paintPlayhead() {
-    const ph = $('playhead'); const s = S();
-    if (!ph || !s) return;
-    const tr = s.transport;
-    const bar = parseInt(String(tr.position || '1').split('.')[0], 10) - 1;
-    const show = tr.playing && tr.mode === 'song' && bar >= 0;
-    if (ph.hidden !== !show) ph.hidden = !show;                      // only touch the page when something changed
-    const left = (bar * +ph.dataset.px + +ph.dataset.x0) + 'px';
-    if (show && ph.style.left !== left) ph.style.left = left;
-  }
+  function paintPlayhead() { paintNow(true); }
 
   // ════════════════ screens ════════════════
   const VIEWS = {};
@@ -286,7 +278,7 @@
            `<div id="playhead" class="playhead" data-px="${px}" data-x0="0" hidden></div></div>` +
            `<div class="afoot"><button class="f primary" data-key="ar:addtrack" data-act="addtrack">+ Add instrument</button>` +
            `<button class="f" data-key="ar:addsec" data-act="addsec">+ Add section</button>` +
-           `<span class="note">✕ on a bar turns it on/off · L2/R2 change its letter · △ more</span></div>`;
+           `<span class="note">✕ on a bar turns it on/off · hold LT to drag it (↕ letter) · □ insert 4 bars · L1 copy · R1 paste · △ more</span></div>`;
   };
   function drawTicks() {
     const s = S(); if (!s) return;
@@ -397,8 +389,8 @@
       const lets = LET.map((L, i) => `<button class="f dl v${i}${i === v ? ' on' : ''}" data-key="dr:l:${t.id}:${i}" data-act="letter" data-track="${t.id}" data-v="${i}" data-help="letter">${L}</button>`).join('');
       const cells = steps.map((code, i) =>
         `<button class="f step lv${code ? (code % 10 || 2) : 0}${code >= 20 ? ' roll' : ''}${i % 4 === 0 ? ' beat' : ''}${i % spb === 0 && i ? ' bar' : ''}" data-key="dr:${t.id}:${i}" data-act="step" data-track="${t.id}" data-v="${v}" data-i="${i}" data-code="${code}" data-help="step" aria-pressed="${code > 0}" aria-label="${esc(t.name)} step ${i + 1}: ${HIT_NAME[code] || 'Hit'}">${stepGlyph(code)}</button>`).join('');
-      return `<div class="drow${t.id === selTrack ? ' sel' : ''}${t.lockLane ? ' locked' : ''}"><div class="dname">${nameButton(t, 'dr')}</div><div class="dls">${lets}</div><div class="dms">${msButtons(t, 'dr')}</div><div class="steps" style="--n:${Math.min(steps.length, 32)}">${cells}</div></div>`;
-    }).join('') + '</div><p class="note">✕ hit on/off · L2/R2 soft → hit → accent → rolls · △ hit types · letters pick which pattern you edit (and hear).</p>';
+      return `<div class="drow${t.id === selTrack ? ' sel' : ''}${t.lockLane ? ' locked' : ''}" data-track="${t.id}"><div class="dname">${nameButton(t, 'dr')}</div><div class="dls">${lets}</div><div class="dms">${msButtons(t, 'dr')}</div><div class="steps" style="--n:${Math.min(steps.length, 32)}">${cells}</div></div>`;
+    }).join('') + '</div><p class="note">✕ hit on/off · hold LT + ↕ soft → hit → accent → rolls · LT/RT jump a beat · △ hit types · letters pick which pattern you edit (and hear).</p>';
   };
 
   // ── Piano roll ──
@@ -431,7 +423,7 @@
         <button class="f" data-key="pr:bars" data-act="bars" data-track="${t.id}" data-help="bars">Length ${t.bars} bar${t.bars === 1 ? '' : 's'}</button>
         <button class="f" data-key="pr:len" data-act="prlen" data-help="prlen">New notes: ${lenName(pr.len)}</button>
         ${msButtons(t, 'pr')}</div>
-      <div class="f prgrid" tabindex="0" data-key="pr:grid" data-act="prgrid" data-track="${t.id}" data-help="prgrid" role="grid" aria-label="Piano roll"><canvas id="prc"></canvas></div>
+      <div class="f prgrid" tabindex="0" data-key="pr:grid" data-act="prgrid" data-track="${t.id}" data-help="prgrid" role="grid" aria-label="Piano roll"><canvas id="prc"></canvas><div id="prPlay" class="prplay" hidden></div></div>
       <div class="prinfo" id="prinfo"></div>`;
   };
   function lenName(l) { return ({ 1: '1/16', 2: '1/8', 3: '3/16', 4: '1/4 (a beat)', 6: '3/8', 8: '1/2 bar', 12: '3/4 bar', 16: '1 bar' })[l] || (l + ' steps'); }
@@ -467,17 +459,26 @@
       g.fillRect(gut + k * cw, 0, k % 16 === 0 ? 2 : 1, H);
     }
     const focused = document.activeElement === box;
-    if (focused) {
-      g.fillStyle = 'rgba(233,225,204,0.08)';
-      g.fillRect(gut, yOf(pr.m), W - gut, rh);
-      g.fillRect(gut + pr.s * cw, 0, cw, H);
-    }
-    (t.patterns[t.edit] || []).forEach(n => {
-      if (n.m < pr.lo || n.m >= pr.lo + rows) return;
-      g.fillStyle = letterColor(t.edit);
+    // The cursor is one cell, with its note name lit in the left column. It used to light a whole row and a
+    // whole column too, which ran to the edges of the grid where nothing was played (Brian, 1 Dec 2026).
+    if (focused) { g.fillStyle = 'rgba(217,154,58,0.35)'; g.fillRect(0, yOf(pr.m), gut - 2, rh); }
+    const gr = grab && (grab.kind === 'note' || grab.kind === 'notes') && grab.track === t.id && grab.v === t.edit ? grab : null;
+    const drawNote = (n) => {
       g.fillRect(gut + n.s * cw + 1, yOf(n.m) + 1, Math.max(3, n.l * cw - 2), rh - 3);
+    };
+    (t.patterns[t.edit] || []).forEach((n, k) => {
+      if (n.m < pr.lo || n.m >= pr.lo + rows) return;
+      g.globalAlpha = gr && (gr.kind === 'notes' || (n.s === gr.n0.s && n.m === gr.n0.m)) ? 0.3 : 1;   // being dragged: faint where it was
+      g.fillStyle = letterColor(t.edit); drawNote(n);
       g.fillStyle = 'rgba(20,21,18,0.6)';
       g.fillRect(gut + n.s * cw + 1, yOf(n.m) + 1, 3, rh - 3);
+    });
+    g.globalAlpha = 1;
+    if (gr) gr.ghost().forEach(n => {
+      if (n.m < pr.lo || n.m >= pr.lo + rows) return;
+      g.fillStyle = letterColor(t.edit); drawNote(n);
+      g.strokeStyle = '#ffffff'; g.lineWidth = 2;
+      g.strokeRect(gut + n.s * cw + 1, yOf(n.m) + 1, Math.max(3, n.l * cw - 2), rh - 3);
     });
     if (focused) {
       g.strokeStyle = '#ffffff'; g.lineWidth = 3;
@@ -486,7 +487,7 @@
     const i = noteAt(t, pr.s, pr.m);
     const bar = Math.floor(pr.s / 16) + 1, beat = Math.floor((pr.s % 16) / 4) + 1, six = pr.s % 4 + 1;
     $('prinfo').textContent = `${noteName(pr.m)} · bar ${bar} beat ${beat}.${six} · ` +
-      (i >= 0 ? `note here, ${lenName(t.patterns[t.edit][i].l)} long — ✕ removes it, L2/R2 shorter / longer` : `empty — ✕ adds a ${lenName(pr.len)} note`) +
+      (i >= 0 ? `note here, ${lenName(t.patterns[t.edit][i].l)} long — ✕ removes it, hold LT to move it (L1/R1 shorter / longer)` : `empty — ✕ adds a ${lenName(pr.len)} note`) +
       ` · pattern ${LET[t.edit]}${t.edit !== t.live && S().transport.mode === 'pattern' ? ` (playing ${LET[t.live]})` : ''}`;
   }
   function prMove(dir) {
@@ -561,7 +562,7 @@
     const mp = Math.round(s.mixer.master * 100);
     const master = `<div class="mstrip master"><div class="mname">Master</div><div class="pan blank"></div>` +
       `<button class="f fader" data-key="mx:master" data-act="master" data-help="fader" aria-label="Master volume ${mp}%"><span class="fill" style="height:${Math.min(100, s.mixer.master / 1.5 * 100)}%"></span><span class="val">${mp}%</span></button></div>`;
-    return `<div class="mixer">${strips}${master}</div><div class="mfoot"><button class="f" data-key="mx:clear" data-act="clearsolo">Clear solo</button><span class="note">L2/R2 move the fader or pan in focus.</span></div>`;
+    return `<div class="mixer">${strips}${master}</div><div class="mfoot"><button class="f" data-key="mx:clear" data-act="clearsolo">Clear solo</button><span class="note">✕ on a fader or pan, then ↕ / ↔ moves it, ✕ again to keep it · L3 mute · R3 solo · LT/RT next / previous channel.</span></div>`;
   };
 
   // ════════════════ pop-ups: menus, pickers, on-screen keyboard ════════════════
@@ -691,6 +692,12 @@
       ] }
     ];
     if (!audio && v >= 0) groups[2].items.push({ label: `Edit pattern ${LET[v]}`, run: () => cmd('pattern.edit', { track: t.id, v: v }).then(r => { if (r.ok) openEditor(t.id); }) });
+    groups.unshift({ label: 'Block', items: [
+      { label: v >= 0 ? 'Move this block…' : 'Draw a block from here…', sub: 'arrows, then ✕', run: () => grabStart(false) },
+      { label: 'Insert a block…', sub: '□', run: () => insertMenu(t, bar) },
+      { label: 'Copy', sub: 'L1', run: () => copy() },
+      { label: 'Paste here', sub: clip && clip.kind === 'block' ? 'R1 · ' + clip.label : 'R1 · copy a block first', run: () => paste() }
+    ] });
     groups[2].items.push({ label: S().transport.loopSection === sec.id ? 'Stop looping this section' : `Loop "${sec.name}"`, run: () => cmd('transport.loopSection', { section: S().transport.loopSection === sec.id ? null : sec.id }) });
     openMenu(`${t.name} · bar ${bar + 1}`, groups);
   }
@@ -729,7 +736,15 @@
     ]);
   }
   function pianoMenu(t) {
-    openMenu(`${t.name} — pattern ${LET[t.edit]}`, [
+    const ni = noteAt(t, pr.s, pr.m);
+    const noteGroup = ni < 0 ? [] : [{ label: 'This note', items: [
+      { label: 'Move it…', sub: 'arrows, then ✕', run: () => grabStart(false) },
+      { label: 'Longer', keep: true, run: () => prResize(1) },
+      { label: 'Shorter', keep: true, run: () => prResize(-1) },
+      { label: 'Duplicate it', sub: '□', run: () => duplicateNote() },
+      { label: 'Delete it', danger: true, run: () => prToggle() }
+    ] }];
+    openMenu(`${t.name} — pattern ${LET[t.edit]}`, noteGroup.concat([
       { label: 'New note length', items: LENS.map(l => ({ label: lenName(l), key: 'n' + l, on: l === pr.len, run: () => { pr.len = l; render(); } })) },
       { label: 'Move the whole pattern', items: [
         { label: 'Up a semitone', keep: true, run: () => transpose(track(t.id), 1) },
@@ -746,7 +761,7 @@
         { label: 'Change sound…', run: () => soundPicker(t.id) },
         { label: 'Clear it…', danger: true, run: () => confirmBox(`Clear ${t.name} ${LET[t.edit]}?`, 'Every note goes. Locked notes stay. Undo brings them back.', 'Clear it', () => edit('pattern.clear', { track: t.id, v: t.edit })) }
       ].concat([0, 1, 2, 3].filter(x => x !== t.edit).map(to => ({ label: `Copy to ${LET[to]}`, key: 'c' + to, run: () => edit('pattern.copy', { track: t.id, from: t.edit, to: to }) }))) }
-    ]);
+    ]));
   }
   async function soundPicker(trackId) {
     const cat = await needCatalog(); const t = track(trackId);
@@ -907,6 +922,8 @@
     if (document.querySelector('canvas.ticks')) drawTicks();
     if ($('prc')) drawPiano();
     drawLetterPreviews();
+    if (grab) paintGrab();
+    paintNow(true);
     if (overlay) { if (overlay.refresh && overlay.kind === 'menu') { overlay.groups = overlay.refresh(); paintOverlay(focusKey()); } return; }
     if (toSongs && !layout.one) { focus(document.querySelector('.win[data-win="songs"] .wbody .f')); return; }
     refocus(key);
@@ -933,58 +950,110 @@
       focus(document.querySelector('#main .f') || document.querySelector('.nav.on'));
     }
   }
+  // Up / down / left / right with Android TV's own rules (its FocusFinder): first anything in line with
+  // you ("in the beam"), else the nearest, where being off to the side counts less than being far away.
+  // Before, "down" found nothing when nothing sat exactly below, and didn't cross from window to window.
+  function isCandidate(s, d, dir) {
+    switch (dir) {
+      case 'left': return (s.right > d.right || s.left >= d.right) && s.left > d.left;
+      case 'right': return (s.left < d.left || s.right <= d.left) && s.right < d.right;
+      case 'up': return (s.bottom > d.bottom || s.top >= d.bottom) && s.top > d.top;
+      default: return (s.top < d.top || s.bottom <= d.top) && s.bottom < d.bottom;
+    }
+  }
+  const sideways = (dir) => dir === 'left' || dir === 'right';
+  function beamsOverlap(dir, a, b) { return sideways(dir) ? (b.bottom > a.top && b.top < a.bottom) : (b.right > a.left && b.left < a.right); }
+  function towards(dir, s, d) { return dir === 'left' ? s.left >= d.right : dir === 'right' ? s.right <= d.left : dir === 'up' ? s.top >= d.bottom : s.bottom <= d.top; }
+  function major(dir, s, d) { return Math.max(0, dir === 'left' ? s.left - d.right : dir === 'right' ? d.left - s.right : dir === 'up' ? s.top - d.bottom : d.top - s.bottom); }
+  function majorFar(dir, s, d) { return Math.max(1, dir === 'left' ? s.left - d.left : dir === 'right' ? d.right - s.right : dir === 'up' ? s.top - d.top : d.bottom - s.bottom); }
+  function minor(dir, s, d) {
+    return sideways(dir) ? Math.abs((s.top + s.height / 2) - (d.top + d.height / 2)) : Math.abs((s.left + s.width / 2) - (d.left + d.width / 2));
+  }
+  function beamBeats(dir, s, r1, r2) {
+    const in1 = beamsOverlap(dir, s, r1), in2 = beamsOverlap(dir, s, r2);
+    if (in2 || !in1) return false;
+    if (!towards(dir, s, r2)) return true;
+    if (sideways(dir)) return true;
+    return major(dir, s, r1) < majorFar(dir, s, r2);
+  }
+  function better(dir, s, r1, r2) {
+    if (!r2) return true;
+    if (beamBeats(dir, s, r1, r2)) return true;
+    if (beamBeats(dir, s, r2, r1)) return false;
+    const w = (r) => { const a = major(dir, s, r), b = minor(dir, s, r); return 13 * a * a + b * b; };
+    return w(r1) < w(r2);
+  }
+  /** The control you'd land on from `cur` going `dir`, or null at the edge. */
+  function nextFrom(cur, dir, pool) {
+    const r = cur.getBoundingClientRect();
+    let best = null, bestR = null;
+    pool.forEach(el => {
+      if (el === cur) return;
+      const c = el.getBoundingClientRect();
+      if (!c.width && !c.height) return;
+      if (!isCandidate(r, c, dir)) return;
+      if (better(dir, r, c, bestR)) { best = el; bestR = c; }
+    });
+    return best;
+  }
   function move(dir) {
     const cur = document.activeElement && document.activeElement.classList.contains('f') ? document.activeElement : null;
     const pool = visibleF();
     if (!cur || pool.indexOf(cur) < 0) { focus(overlay ? pool[0] : (document.querySelector('#main .f') || document.querySelector('.nav'))); return; }
-    const r = cur.getBoundingClientRect();
-    let best = null, bestScore = Infinity;
-    pool.forEach(el => {
-      if (el === cur) return;
-      const c = el.getBoundingClientRect();
-      let along, cross;
-      if (dir === 'right') { along = c.left - r.right + 1; cross = Math.max(0, Math.max(r.top, c.top) - Math.min(r.bottom, c.bottom)); if (c.left + c.width / 2 <= r.left + r.width / 2) return; }
-      if (dir === 'left') { along = r.left - c.right + 1; cross = Math.max(0, Math.max(r.top, c.top) - Math.min(r.bottom, c.bottom)); if (c.left + c.width / 2 >= r.left + r.width / 2) return; }
-      if (dir === 'down') { along = c.top - r.bottom + 1; cross = Math.max(0, Math.max(r.left, c.left) - Math.min(r.right, c.right)); if (c.top + c.height / 2 <= r.top + r.height / 2) return; }
-      if (dir === 'up') { along = r.top - c.bottom + 1; cross = Math.max(0, Math.max(r.left, c.left) - Math.min(r.right, c.right)); if (c.top + c.height / 2 >= r.top + r.height / 2) return; }
-      const centre = (dir === 'left' || dir === 'right') ? Math.abs((c.top + c.bottom) - (r.top + r.bottom)) / 2 : Math.abs((c.left + c.right) - (r.left + r.right)) / 2;
-      const score = Math.max(0, along) + cross * 6 + centre * 0.2;
-      if (score < bestScore) { bestScore = score; best = el; }
-    });
-    if (best) focus(best);
+    const next = nextFrom(cur, dir, pool);
+    if (next) focus(next);
+  }
+  /** Right stick: several items at once (four, or a whole beat / a whole octave-ish in the editors). */
+  function fastMove(dir, n) {
+    const a = document.activeElement;
+    if (a && a.dataset && a.dataset.act === 'prgrid' && !overlay) {
+      const t = prTrack(); if (!t) return;
+      const steps = t.bars * S().stepsPerBar;
+      if (dir === 'left') pr.s = Math.max(0, pr.s - 4); if (dir === 'right') pr.s = Math.min(steps - 1, pr.s + 4);
+      if (dir === 'up') pr.m = Math.min(108, pr.m + 5); if (dir === 'down') pr.m = Math.max(12, pr.m - 5);
+      return drawPiano();
+    }
+    const pool = visibleF();
+    let cur = a && a.classList && a.classList.contains('f') && pool.indexOf(a) >= 0 ? a : null;
+    if (!cur) return move(dir);
+    let last = cur;
+    for (let i = 0; i < (n || 4); i++) { const nx = nextFrom(last, dir, pool); if (!nx) break; last = nx; }
+    if (last !== cur) focus(last);
   }
 
   // ── contextual help strip ──
   const HELP = {
-    cell: '✕ Bar on / off · L2/R2 Letter · △ Bar & section menu · □ Mute · L1/R1 Track · Options Play',
-    cellaudio: '✕ Recording on / off here · △ More · □ Mute · L1/R1 Track',
-    step: '✕ Hit on / off · L2/R2 Soft · Hit · Accent · Rolls · △ Hit types · □ Mute · L1/R1 Lane',
-    letter: '✕ Play + edit this letter · △ Edit only, clear, copy · □ Mute · L1/R1 Track',
-    track: '✕ Track menu: sound, length, move, delete · △ same · □ Mute · L1/R1 Track',
-    sec: '✕ Section menu: loop, length, duplicate, add, move, delete · △ same',
-    fader: 'L2 / R2 Volume down / up · □ Mute · △ Track menu',
-    pan: 'L2 / R2 Pan left / right · ✕ Centre',
-    bpm: 'L2 / R2 Tempo down / up (hold to run) · Options Play / Stop',
-    swing: 'L2 / R2 Swing less / more',
+    cell: '✕ Bar on/off · □ Insert 4 bars · L1 Copy · R1 Paste · hold LT Drag (↔ move, ↕ letter) · LT/RT Section · △ More · L3 Mute · R3 Solo',
+    cellaudio: '✕ Recording on/off here · L1 Copy · R1 Paste · hold LT Drag · LT/RT Section · △ More · L3 Mute',
+    step: '✕ Hit on/off · □ Fill · hold LT ↕ soft/hit/accent/roll, ↔ nudge · LT/RT Beat · L1 Copy R1 Paste · hold RT Record · L3 Mute R3 Solo',
+    letter: '✕ Play + edit · □ Copy into a free letter · hold LT drag onto another letter · LT/RT Letter · L1 Copy R1 Paste · hold RT Record',
+    track: '✕ Track menu · hold LT ↕ move the track · L3 Mute · R3 Solo · L1 Copy · R1 Paste',
+    sec: '✕ Section menu · hold LT ↔ move it, L1/R1 shorter/longer · LT/RT Section',
+    fader: '✕ or hold LT, then ↕ Volume · LT/RT Next instrument · □ Reset · L3 Mute · R3 Solo',
+    pan: '✕ or hold LT, then ↔ Pan · LT/RT Next instrument · □ Centre',
+    bpm: '✕ or hold LT, then ↕ Tempo · Options Play / Stop',
+    swing: '✕ or hold LT, then ↕ Swing',
     kit: '✕ Pick the drum kit',
-    bars: '✕ / L2 / R2 Pattern length 1, 2 or 4 bars',
-    prlen: 'L2 / R2 or ✕ Length of new notes',
-    prtrack: '✕ Edit this instrument · L1/R1 Previous / next instrument',
-    prgrid: 'Arrows Move · ✕ Add / remove note · L2/R2 Note shorter / longer · △ Menu · ○ Leave grid · L1/R1 Instrument',
-    ms: '✕ Switch on / off · □ Mute · L1/R1 Track',
+    bars: '✕ Pattern length 1, 2 or 4 bars',
+    prlen: '✕ Length of new notes',
+    prtrack: '✕ Edit this instrument',
+    prgrid: '✕ Add/remove note · hold LT drag the note (or the whole pattern) · LT/RT Prev/next note · □ Duplicate note · L1 Copy R1 Paste · hold RT Record',
+    ms: '✕ Switch on / off · L3 Mute · R3 Solo',
     song: '✕ Open it (asks first)',
     cont: '✕ Reopen what was open before (its autosave)',
     where: '✕ Run the Studio here — the sound plays where the Studio runs',
-    windows: '✕ Windows: what the TV shows, ready-made and saved layouts, move & resize',
+    windows: '✕ Windows: what the TV shows, layouts, move & resize, controller guide',
+    recsong: '✕ Record the song from what you play: letters you pick and tracks you mute become the timeline',
     winframe: 'Arranging windows: L1/R1 Move earlier / later · L2/R2 Narrower / wider · □ Hide it · △ Windows menu · ✕ or ○ Done',
     mode: 'Loop parts: each track loops its letter · Play song: the timeline plays',
-    ov: '✕ Choose · ○ Close',
-    def: '✕ Select · Share Next screen · Options Play / Stop'
+    ov: '✕ Choose · ○ Close · right stick Scroll · LT/RT Previous / next group',
+    def: '✕ Select · right stick Fast · LT/RT Jump · Share Next screen · Options Play / Stop'
   };
   function help() {
     const a = document.activeElement;
+    if (grab && !overlay) { $('help').textContent = grabHelp(); return; }
     if (arranging && !overlay) { $('help').textContent = HELP.winframe; return; }
-    $('help').textContent = HELP[(a && a.dataset && a.dataset.help) || 'def'] + (overlay ? '' : '   ·   ○ Back to the screen tabs');
+    $('help').textContent = HELP[(a && a.dataset && a.dataset.help) || 'def'] + (overlay ? '' : (a && a.dataset && a.dataset.help === 'prgrid' ? '   ·   ○ Leave the grid' : '   ·   ○ Tabs'));
   }
 
   // ── actions ──
@@ -1038,7 +1107,8 @@
         { label: 'Show on the TV', items: Object.keys(WINS).map(id => ({ label: WINS[id], key: 'w' + id, sub: shown(id) ? 'showing' : 'hidden', on: shown(id), keep: true, run: () => toggleWin(id) })) },
         { label: 'Ready-made layouts', items: PRESETS.map(p => ({ label: p.label, key: 'p' + p.id, sub: p.sub, run: () => applyPreset(p.id) })) },
         { label: 'Your layouts', items: mine },
-        { label: 'Arrange', items: [{ label: 'Move & resize windows', key: 'arr', sub: 'L1/R1 move · L2/R2 width · □ hide', run: startArranging }] }
+        { label: 'Arrange', items: [{ label: 'Move & resize windows', key: 'arr', sub: 'L1/R1 move · L2/R2 width · □ hide', run: startArranging }] },
+        { label: 'Controller', items: [{ label: 'Controller guide', key: 'guide', sub: 'every button, and a check of what you press', run: () => setTimeout(controllerGuide, 0) }] }
       ];
     };
     openMenu('Windows — what the TV shows', build(), { wide: true });
@@ -1132,10 +1202,8 @@
       case 'refresh': songList = null; return render();
       case 'tpl': return openTemplate(d.id);
       case 'open': return songList && openSong(songList.names[+d.i]);
-      case 'bpm': return toast('Use L2 / R2 to change the tempo.');
-      case 'swing': return toast('Use L2 / R2 to change the swing.');
-      case 'vol': case 'master': return toast('Use L2 / R2 to move the fader.');
-      case 'pan': return cmd('mixer.setPan', { track: d.track, value: 0 });
+      case 'bpm': case 'swing': case 'vol': case 'master': case 'pan': return grabStart(false);   // ↕ / ↔ change it, ✕ or ○ done
+      case 'recsong': return recSong();
       case 'mute': return cmd('mixer.setMute', { track: d.track, on: !(chan(d.track) || {}).muted });
       case 'solo': return cmd('mixer.setSolo', { track: d.track, on: !(chan(d.track) || {}).soloed });
       case 'clearsolo': return cmd('mixer.clearSolo');
@@ -1187,82 +1255,600 @@
     if (t) return trackMenu(t);
     toast('Nothing more to do here — △ opens a menu on tracks, bars, sections, steps, letters and the piano roll.');
   }
-  function adjust(sign) {
-    const a = document.activeElement; const s = S(); if (!a || !a.dataset || !s) return;
-    const d = a.dataset;
-    switch (d.act) {
-      case 'bpm': return cmd('transport.setBpm', { bpm: Math.max(40, Math.min(220, s.transport.bpm + sign)) });
-      case 'swing': return cmd('project.setSwing', { value: Math.round(Math.max(0, Math.min(0.6, (s.swing || 0) + sign * 0.05)) * 100) / 100 });
-      case 'vol': { const c = chan(d.track); if (!c) return; return cmd('mixer.setVolume', { track: c.id, value: Math.round(Math.max(0, Math.min(1.5, c.volume + sign * 0.05)) * 100) / 100 }); }
-      case 'master': return cmd('mixer.setMaster', { value: Math.round(Math.max(0, Math.min(1.5, s.mixer.master + sign * 0.05)) * 100) / 100 });
-      case 'pan': { const c = chan(d.track); if (!c) return; return cmd('mixer.setPan', { track: c.id, value: Math.round(Math.max(-1, Math.min(1, (c.pan || 0) + sign * 0.1)) * 10) / 10 }); }
-      case 'cell': {
-        const tid = d.track, bar = +d.bar;
-        return edit('arrange.setCells', () => {
-          const t = track(tid); if (!t) return null;
-          const order = t.kind === 'audio' ? [OFF, 0] : [OFF, 0, 1, 2, 3];
-          const cur = songCells(t)[bar]; const i = order.indexOf(cur ? cur.v : OFF);
-          return { edits: [{ track: t.id, bar: bar, v: order[(i + sign + order.length) % order.length] }] };
-        });
-      }
-      case 'step': {
-        // off → soft → hit → accent → roll ×2 → ×3 → ×4 (and back down); stops at the ends
-        const tid = d.track, v = +d.v, at = +d.i;
-        return edit('drums.setStep', () => {
-          const t = track(tid); if (!t) return null;
-          const cur = (t.patterns[v] || [])[at] || 0;
-          let i = HIT_CYCLE.indexOf(cur);
-          if (i < 0) i = HIT_CYCLE.indexOf(cur % 10 === 1 ? 1 : cur % 10 === 3 ? 3 : 2);   // an uncommon roll: start from its level
-          const j = Math.max(0, Math.min(HIT_CYCLE.length - 1, i + sign));
-          if (j === i) return null;
-          return { track: tid, v: v, i: at, code: HIT_CYCLE[j] };
-        });
-      }
-      case 'bars': { const t = track(d.track); if (!t) return; const order = [1, 2, 4]; const i = Math.max(0, Math.min(2, order.indexOf(t.bars) + sign)); return cmd('track.setBars', { track: t.id, bars: order[i] }); }
-      case 'prlen': return setLen(sign);
-      case 'prgrid': return prResize(sign);
-    }
-    toast('L2 / R2 change tempo, swing, faders, pan, a bar\'s letter, a hit\'s type or a note\'s length.');
+  // ════════════════ the controller, 1 Dec 2026 ════════════════
+  // Brian: "the right thumb should speed scroll ... the left thumb does the individual item scroll", LT / RT tapped
+  // jump left / right (mixer: instruments · patterns: A–D · timeline: sections), LT held = drag, RT held = record,
+  // L3 / R3 = mute / solo, and copying, pasting and inserting should be easy (the handoff's §5.2, §6, §9.3).
+  // L1 copies, R1 pastes, □ inserts. Everything is also in the △ menus for a remote or the older app.
+
+  const dataOf = () => { const a = document.activeElement; return a && a.dataset ? a.dataset : {}; };
+  function focusCell(trackId, bar) {
+    const el = document.querySelector(`[data-key="ar:c:${CSS.escape(trackId)}:${bar}"]`);
+    if (el) focus(el);
   }
-  function stepTrack(dir) {
-    const s = S(); if (!s) return;
-    if (ws === 'piano') {
-      const list = synths(); if (!list.length) return;
-      const i = list.findIndex(t => t.id === pr.track);
-      prUse(list[Math.max(0, Math.min(list.length - 1, i + dir))].id);
-      const inGrid = document.activeElement && document.activeElement.classList.contains('prgrid');
-      render();
-      if (inGrid) focus(document.querySelector('.prgrid'));
-      return toast(track(pr.track).name);
+  function neighbourLetter(t, bar) {
+    const cells = songCells(t);
+    for (let d = 1; d < cells.length; d++) {
+      if (cells[bar - d] && cells[bar - d].v >= 0) return cells[bar - d].v;
+      if (cells[bar + d] && cells[bar + d].v >= 0) return cells[bar + d].v;
     }
-    const a = document.activeElement;
-    const scope = (a && a.closest && a.closest('.win')) || $('main');       // the window you're in
-    const rows = Array.prototype.map.call(scope.querySelectorAll('[data-track]'), e => e.dataset.track).filter((x, i, l) => l.indexOf(x) === i);
-    if (!rows.length) return;
-    const cur = a && a.dataset && a.dataset.track ? a.dataset.track : selTrack;
-    const i = Math.max(0, Math.min(rows.length - 1, rows.indexOf(cur) + dir));
-    selTrack = rows[i];
-    // Same column on the new row if it has one (the same drum step or bar), else its first control.
-    let target = null;
-    if (a && a.dataset && a.dataset.key) {
-      const parts = a.dataset.key.split(':'); const at = parts.indexOf(cur);
-      if (at >= 0) { parts[at] = selTrack; target = document.querySelector(`[data-key="${CSS.escape(parts.join(':'))}"]`); }
-    }
-    focus(target || scope.querySelector(`[data-track="${CSS.escape(selTrack)}"]`));
+    return t.edit || 0;
+  }
+  /** The block (a run of one letter) a bar belongs to, or null on an empty bar. */
+  function runAt(t, bar) {
+    const cells = songCells(t); const c = cells[bar];
+    if (!c || c.v < 0) return null;
+    let a = bar, b = bar;
+    while (a > 0 && cells[a - 1].v === c.v) a--;
+    while (b < cells.length - 1 && cells[b + 1].v === c.v) b++;
+    return { from: a, len: b - a + 1, v: c.v };
   }
 
-  TvInput.on((action) => {
+  // ── LT / RT tapped: jump to the previous / next big thing ──
+  function jump(sign) {
+    const a = document.activeElement; const d = dataOf();
+    if (a && a.classList && a.classList.contains('nav')) {
+      const navs = Array.prototype.slice.call(document.querySelectorAll('.nav'));
+      const nx = navs[navs.indexOf(a) + sign]; if (nx) focus(nx); return;
+    }
+    const t = d.track ? track(d.track) : null;
+    switch (d.act) {
+      case 'cell': case 'secmenu': return jumpSection(d, sign);
+      case 'letter': return t && jumpLetter(t, d, sign);
+      case 'step': { const el = document.querySelector(`[data-key="dr:${CSS.escape(d.track)}:${Math.max(0, (Math.floor(+d.i / 4) + sign) * 4)}"]`); if (el) focus(el); return; }
+      case 'prgrid': return prJumpNote(sign);
+    }
+    if (a && a.closest && a.closest('.mstrip')) return jumpChannel(a, sign);
+    fastMove(sign < 0 ? 'left' : 'right');
+  }
+  function jumpSection(d, sign) {
+    const secs = S().sections;
+    if (d.act === 'secmenu') {
+      const j = Math.max(0, Math.min(secs.length - 1, +d.i + sign));
+      const el = document.querySelector(`[data-key="ar:sec:${CSS.escape(secs[j].id)}"]`); if (el) focus(el); return;
+    }
+    const loc = sectionAtBar(+d.bar); if (!loc) return;
+    if (sign < 0 && loc.barIn > 0) return focusCell(d.track, loc.start);           // first, the start of this section
+    const j = Math.max(0, Math.min(secs.length - 1, loc.index + sign));
+    let start = 0; for (let k = 0; k < j; k++) start += secs[k].bars;
+    focusCell(d.track, start);
+  }
+  function jumpLetter(t, d, sign) {
+    const parts = d.key.split(':'); const v = +parts[parts.length - 1];
+    const nv = (v + sign + 4) % 4;
+    parts[parts.length - 1] = String(nv);
+    const el = document.querySelector(`[data-key="${CSS.escape(parts.join(':'))}"]`);
+    if (el) focus(el);
+    return pickLetter(t.id, nv);
+  }
+  function jumpChannel(a, sign) {
+    const strips = Array.prototype.slice.call(document.querySelectorAll('.mstrip'));
+    const cur = a.closest('.mstrip'); const nx = strips[strips.indexOf(cur) + sign]; if (!nx) return;
+    focus(nx.querySelector(`[data-act="${a.dataset.act}"]`) || nx.querySelector('.fader') || nx.querySelector('.f'));
+  }
+  function jumpGroup(sign) {
+    const grids = Array.prototype.slice.call(document.querySelectorAll('#overlay .ovgrid'));
+    const a = document.activeElement; const cur = a && a.closest ? a.closest('.ovgrid') : null;
+    const nx = grids[grids.indexOf(cur) + sign]; if (!nx) return;
+    focus(nx.querySelector('.ovi.on') || nx.querySelector('.ovi'));
+  }
+  function prJumpNote(sign) {
+    const t = prTrack(); if (!t) return;
+    const notes = (t.patterns[t.edit] || []).slice().sort((x, y) => x.s - y.s || x.m - y.m);
+    const after = (n) => n.s > pr.s || (n.s === pr.s && n.m > pr.m);
+    const before = (n) => n.s < pr.s || (n.s === pr.s && n.m < pr.m);
+    const n = sign > 0 ? notes.find(after) : notes.slice().reverse().find(before);
+    if (!n) return toast(sign > 0 ? 'No more notes to the right.' : 'No more notes to the left.');
+    pr.s = n.s; pr.m = n.m; drawPiano();
+  }
+
+  // ── hold LT (or △ → Move…, or ✕ on a value): grab it, the arrows drag it, let go / ✕ drops, ○ puts it back ──
+  let grab = null;
+  function grabStart(byHold) {
+    const d = dataOf(); let t = d.track ? track(d.track) : null;
+    let g = null;
+    switch (d.act) {
+      case 'cell': g = t && grabBlock(t, +d.bar); break;
+      case 'prgrid': g = (t = prTrack()) && grabNotes(t); break;
+      case 'step': g = t && grabStep(t, +d.v, +d.i); break;
+      case 'letter': g = t && t.patterns && grabLetter(t, +d.v); break;
+      case 'vol': case 'master': case 'pan': case 'bpm': case 'swing': g = grabValue(d); break;
+      case 'secmenu': g = grabSection(d.sec); break;
+      case 'trackmenu': g = t && grabTrack(t); break;
+    }
+    if (!g) { if (byHold) toast('Hold LT on a block, note, hit, letter, fader, tempo, section or track name to drag it.'); return; }
+    g.hold = !!byHold;
+    grab = g;
+    document.body.classList.add('grabbing');
+    paintGrab(); help();
+  }
+  function grabEnd(commit) {
+    const g = grab; if (!g) return;
+    grab = null;
+    document.body.classList.remove('grabbing');
+    clearGrabPaint();
+    if (commit && g.drop) g.drop(); else if (!commit && g.cancel) g.cancel();
+    if (g.kind === 'note' || g.kind === 'notes') drawPiano();
+    help();
+  }
+  function grabHelp() { return grab ? grab.label() + (grab.hold ? ' · let go of LT to drop · ○ put it back' : ' · ✕ drop · ○ put it back') : ''; }
+  function clearGrabPaint() {
+    document.querySelectorAll('.ghost').forEach(e => e.remove());
+    document.querySelectorAll('.lifted, .droptarget').forEach(e => e.classList.remove('lifted', 'droptarget'));
+  }
+  function paintGrab() {
+    clearGrabPaint();
+    const g = grab; if (!g) return;
+    if (g.kind === 'block') {
+      const first = document.querySelector(`[data-key="ar:c:${CSS.escape(g.track)}:0"]`); if (!first) return;
+      const lane = first.parentNode; const px = first.offsetWidth;
+      if (!g.draw) for (let b = g.from; b < g.from + g.len; b++) { const c = lane.querySelector(`[data-bar="${b}"]`); if (c) c.classList.add('lifted'); }
+      const gh = document.createElement('div');
+      gh.className = 'ghost v' + Math.max(0, g.v);
+      gh.style.left = (g.at * px) + 'px'; gh.style.width = (g.len2 * px - 2) + 'px';
+      gh.textContent = (track(g.track) || {}).kind === 'audio' ? 'on' : LET[g.v];
+      lane.appendChild(gh);
+      const end = lane.querySelector(`[data-bar="${Math.min(g.at + g.len2 - 1, S().songBars - 1)}"]`);
+      if (end && end.scrollIntoView) end.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+    } else if (g.kind === 'letter') {
+      const el = document.querySelector(`[data-act="letter"][data-track="${CSS.escape(g.track)}"][data-v="${g.to}"]`);
+      if (el && g.to !== g.v) el.classList.add('droptarget');
+    } else if (g.kind === 'step' && g.di) {
+      const el = document.querySelector(`[data-key="dr:${CSS.escape(g.track)}:${g.i + g.di}"]`); if (el) el.classList.add('droptarget');
+    } else if (g.kind === 'note' || g.kind === 'notes') drawPiano();
+  }
+  function grabBlock(t, bar) {
+    const run = runAt(t, bar);
+    const v = run ? run.v : (t.kind === 'audio' ? 0 : neighbourLetter(t, bar));
+    const g = { kind: 'block', track: t.id, v: v, v0: v, from: run ? run.from : bar, len: run ? run.len : 1, at: run ? run.from : bar, len2: run ? run.len : 1, draw: !run };
+    g.move = (dir) => {
+      const total = S().songBars;
+      if (dir === 'left') { if (g.draw) g.len2 = Math.max(1, g.len2 - 1); else g.at = Math.max(0, g.at - 1); }
+      if (dir === 'right') { if (g.draw) g.len2 = Math.min(64, g.len2 + 1); else g.at = Math.min(total, g.at + 1); }
+      if ((dir === 'up' || dir === 'down') && t.kind !== 'audio') g.v = (g.v + (dir === 'up' ? 1 : 3)) % 4;
+      paintGrab(); help();
+    };
+    g.size = (sign) => { g.len2 = Math.max(1, Math.min(64, g.len2 + sign)); paintGrab(); help(); };
+    g.label = () => `${g.draw ? 'Drawing' : 'Moving'} ${t.kind === 'audio' ? 'the recording' : LET[g.v]} on ${t.name}: bars ${g.at + 1}–${g.at + g.len2}` +
+      ` · ↔ ${g.draw ? 'longer / shorter' : 'move'}${t.kind === 'audio' ? '' : ' · ↕ letter'} · L1/R1 shorter / longer`;
+    g.drop = () => {
+      if (!g.draw && g.at === g.from && g.len2 === g.len && g.v === g.v0) return;
+      const keep = {}; for (let b = g.at; b < g.at + g.len2; b++) keep[b] = true;
+      const edits = [];
+      if (!g.draw) for (let b = g.from; b < g.from + g.len; b++) if (!keep[b]) edits.push({ track: t.id, bar: b, v: OFF });
+      for (let b = g.at; b < g.at + g.len2; b++) edits.push({ track: t.id, bar: b, v: g.v });
+      return edit('arrange.setCells', { edits: edits }).then(r => {
+        if (!r.ok) return;
+        toast(`${t.kind === 'audio' ? 'Recording' : LET[g.v]} on ${t.name}: bars ${g.at + 1}–${g.at + g.len2}.`);
+        setTimeout(() => focusCell(t.id, g.at), 0);
+      });
+    };
+    return g;
+  }
+  function grabNotes(t) {
+    const v = t.edit; const steps = t.bars * S().stepsPerBar;
+    const i = noteAt(t, pr.s, pr.m);
+    if (i >= 0) {
+      const n0 = t.patterns[v][i];
+      const g = { kind: 'note', track: t.id, v: v, i: i, n0: { s: n0.s, m: n0.m, l: n0.l, vel: n0.vel }, ds: 0, dm: 0, dl: 0 };
+      const fit = () => {
+        g.ds = Math.max(-g.n0.s, Math.min(steps - g.n0.s - 1, g.ds));
+        g.dm = Math.max(12 - g.n0.m, Math.min(108 - g.n0.m, g.dm));
+        g.dl = Math.max(1 - g.n0.l, Math.min(steps - (g.n0.s + g.ds) - g.n0.l, g.dl));
+      };
+      g.move = (dir) => {
+        if (dir === 'left') g.ds--; if (dir === 'right') g.ds++; if (dir === 'up') g.dm++; if (dir === 'down') g.dm--;
+        fit(); pr.s = g.n0.s + g.ds; pr.m = g.n0.m + g.dm; drawPiano(); help();
+      };
+      g.size = (sign) => { g.dl += sign; fit(); drawPiano(); help(); };
+      g.ghost = () => [{ s: g.n0.s + g.ds, m: g.n0.m + g.dm, l: g.n0.l + g.dl }];
+      g.label = () => `Moving a note: ${noteName(g.n0.m + g.dm)}, ${lenName(g.n0.l + g.dl)} · ↔ time · ↕ pitch · L1/R1 shorter / longer`;
+      g.drop = () => {
+        if (!g.ds && !g.dm && !g.dl) return;
+        return edit('notes.set', () => {
+          const tt = track(t.id); if (!tt) return null;
+          const notes = (tt.patterns[v] || []).map(n => ({ s: n.s, m: n.m, l: n.l, vel: n.vel }));
+          const k = notes.findIndex(n => n.s === g.n0.s && n.m === g.n0.m); if (k < 0) return null;
+          notes[k] = { s: g.n0.s + g.ds, m: g.n0.m + g.dm, l: g.n0.l + g.dl, vel: g.n0.vel };
+          return { track: t.id, v: v, notes: notes, audition: g.dm ? g.n0.m + g.dm : undefined };
+        });
+      };
+      return g;
+    }
+    if (!(t.patterns[v] || []).length) { toast('This pattern has no notes yet — ✕ adds one.'); return null; }
+    const g = { kind: 'notes', track: t.id, v: v, ds: 0, dm: 0 };
+    const shifted = () => (track(t.id).patterns[v] || []).map(n => {
+      const s = ((n.s + g.ds) % steps + steps) % steps;
+      return { s: s, m: Math.max(0, Math.min(127, n.m + g.dm)), l: Math.max(1, Math.min(n.l, steps - s)), vel: n.vel };
+    });
+    g.move = (dir) => { if (dir === 'left') g.ds--; if (dir === 'right') g.ds++; if (dir === 'up') g.dm++; if (dir === 'down') g.dm--; drawPiano(); help(); };
+    g.ghost = shifted;
+    g.label = () => `Moving all of ${LET[v]}: ${g.dm > 0 ? '+' : ''}${g.dm} semitone${Math.abs(g.dm) === 1 ? '' : 's'}, ${g.ds > 0 ? '+' : ''}${g.ds} step${Math.abs(g.ds) === 1 ? '' : 's'} · ↕ transpose · ↔ shift in time`;
+    g.drop = () => { if (!g.ds && !g.dm) return; return edit('notes.set', () => (track(t.id) ? { track: t.id, v: v, notes: shifted() } : null)); };
+    return g;
+  }
+  function stepCodes(t, v) { return (t.patterns[v] || []).slice(); }
+  function adjustStep(trackId, v, at, sign) {
+    // off → soft → hit → accent → roll ×2 → ×3 → ×4 (and back down); stops at the ends
+    return edit('drums.setStep', () => {
+      const t = track(trackId); if (!t) return null;
+      const cur = (t.patterns[v] || [])[at] || 0;
+      let i = HIT_CYCLE.indexOf(cur);
+      if (i < 0) i = HIT_CYCLE.indexOf(cur % 10 === 1 ? 1 : cur % 10 === 3 ? 3 : 2);
+      const j = Math.max(0, Math.min(HIT_CYCLE.length - 1, i + sign));
+      if (j === i) return null;
+      return { track: trackId, v: v, i: at, code: HIT_CYCLE[j] };
+    });
+  }
+  function grabStep(t, v, i) {
+    const len = (t.patterns[v] || []).length;
+    const g = { kind: 'step', track: t.id, v: v, i: i, di: 0 };
+    g.move = (dir) => {
+      if (dir === 'up' || dir === 'down') return adjustStep(t.id, v, i + g.di, dir === 'up' ? 1 : -1);
+      g.di = Math.max(-i, Math.min(len - 1 - i, g.di + (dir === 'right' ? 1 : -1)));
+      paintGrab(); help();
+    };
+    g.label = () => `Hit on step ${i + g.di + 1}: ↕ off · soft · hit · accent · rolls · ↔ nudge it${g.di ? ' (' + (g.di > 0 ? '+' : '') + g.di + ')' : ''}`;
+    g.drop = () => {
+      if (!g.di) return;
+      const tt = track(t.id); if (!tt) return;
+      const steps = stepCodes(tt, v); const code = steps[i];
+      if (!code) return toast('No hit there to move.');
+      steps[i] = 0; steps[i + g.di] = code;
+      return cmd('pattern.paste', { track: t.id, v: v, bars: tt.bars, steps: steps }).then(r => r.ok && setTimeout(() => {
+        const el = document.querySelector(`[data-key="dr:${CSS.escape(t.id)}:${i + g.di}"]`); if (el) focus(el);
+      }, 0));
+    };
+    return g;
+  }
+  function grabLetter(t, v) {
+    const g = { kind: 'letter', track: t.id, v: v, to: v };
+    g.move = (dir) => {
+      if (dir === 'left' || dir === 'right') { g.to = (g.to + (dir === 'right' ? 1 : 3)) % 4; paintGrab(); help(); return; }
+      if (t.kind !== 'synth') return;
+      const by = dir === 'up' ? 1 : -1;
+      return edit('notes.set', () => {
+        const tt = track(t.id); if (!tt) return null;
+        const p = tt.patterns[v] || []; if (!p.length) return null;
+        return { track: t.id, v: v, notes: p.map(n => ({ s: n.s, m: Math.max(0, Math.min(127, n.m + by)), l: n.l, vel: n.vel })) };
+      }).then(r => r && r.ok && toast(`${LET[v]} of ${t.name} ${by > 0 ? 'up' : 'down'} a semitone.`));
+    };
+    g.label = () => (g.to === v
+      ? `Letter ${LET[v]}: ↔ pick a letter to copy it onto${t.kind === 'synth' ? ' · ↕ transpose it' : ''}`
+      : `Copy ${LET[v]} onto ${LET[g.to]}${t.filled[g.to] ? ' (replaces what is there)' : ''}`);
+    g.drop = () => {
+      if (g.to === v) return;
+      return edit('pattern.copy', { track: t.id, from: v, to: g.to }).then(r => r.ok && toast(`Copied ${LET[v]} onto ${LET[g.to]} — Undo brings ${LET[g.to]} back.`));
+    };
+    return g;
+  }
+  function adjustValue(act, trackId, sign) {
+    const s = S(); if (!s) return;
+    switch (act) {
+      case 'bpm': return cmd('transport.setBpm', { bpm: Math.max(40, Math.min(220, s.transport.bpm + sign)) });
+      case 'swing': return cmd('project.setSwing', { value: Math.round(Math.max(0, Math.min(0.6, (s.swing || 0) + sign * 0.05)) * 100) / 100 });
+      case 'vol': { const c = chan(trackId); if (!c) return; return cmd('mixer.setVolume', { track: c.id, value: Math.round(Math.max(0, Math.min(1.5, c.volume + sign * 0.05)) * 100) / 100 }); }
+      case 'master': return cmd('mixer.setMaster', { value: Math.round(Math.max(0, Math.min(1.5, s.mixer.master + sign * 0.05)) * 100) / 100 });
+      case 'pan': { const c = chan(trackId); if (!c) return; return cmd('mixer.setPan', { track: c.id, value: Math.round(Math.max(-1, Math.min(1, (c.pan || 0) + sign * 0.1)) * 10) / 10 }); }
+    }
+  }
+  function grabValue(d) {
+    const name = { vol: 'Volume', master: 'Master volume', pan: 'Pan', bpm: 'Tempo', swing: 'Swing' }[d.act];
+    const g = { kind: 'value', act: d.act, track: d.track };
+    g.move = (dir) => adjustValue(d.act, d.track, (dir === 'up' || dir === 'right') ? 1 : -1);
+    g.label = () => `${name}: ↕ or ↔ to change`;
+    return g;
+  }
+  function grabSection(secId) {
+    const g = { kind: 'section', sec: secId };
+    const at = () => S().sections.findIndex(x => x.id === secId);
+    g.move = (dir) => {
+      if (dir !== 'left' && dir !== 'right') return;
+      const i = at(); if (i < 0) return;
+      return cmd('section.move', { index: i, dir: dir === 'left' ? -1 : 1 });
+    };
+    g.size = (sign) => { const sec = S().sections.find(x => x.id === secId); if (sec) return cmd('section.setBars', { section: secId, bars: Math.max(1, Math.min(64, sec.bars + sign)) }); };
+    g.label = () => { const sec = S().sections.find(x => x.id === secId) || {}; return `Section "${sec.name}" (${sec.bars} bars): ↔ move it · L1/R1 shorter / longer`; };
+    return g;
+  }
+  function grabTrack(t) {
+    const g = { kind: 'track', track: t.id };
+    g.move = (dir) => { if (dir === 'up' || dir === 'down') return cmd('track.move', { track: t.id, dir: dir === 'up' ? -1 : 1 }); };
+    g.label = () => `Moving ${t.name}: ↕ up / down the list`;
+    return g;
+  }
+
+  // ── L1 copy · R1 paste ──
+  let clip = null;
+  function patternClip(t, v) {
+    const p = t.patterns[v] || [];
+    return t.kind === 'drum'
+      ? { kind: 'pattern', trackKind: 'drum', bars: t.bars, steps: p.slice(), label: `${t.name} ${LET[v]}` }
+      : { kind: 'pattern', trackKind: 'synth', bars: t.bars, notes: p.map(n => ({ s: n.s, m: n.m, l: n.l, vel: n.vel })), label: `${t.name} ${LET[v]}` };
+  }
+  function copy() {
+    const d = dataOf(); let t = d.track ? track(d.track) : null;
+    switch (d.act) {
+      case 'cell': {
+        const run = t && runAt(t, +d.bar);
+        if (!run) return toast('Nothing on this bar to copy — move onto a block.');
+        clip = { kind: 'block', v: run.v, len: run.len, label: `block ${t.kind === 'audio' ? '(recording)' : LET[run.v]}, ${run.len} bar${run.len === 1 ? '' : 's'}` };
+        break;
+      }
+      case 'letter': case 'step': if (!t || !t.patterns) return; clip = patternClip(t, d.act === 'letter' ? +d.v : +d.v); break;
+      case 'prgrid': {
+        t = prTrack(); if (!t) return;
+        const i = noteAt(t, pr.s, pr.m);
+        if (i >= 0) { const n = t.patterns[t.edit][i]; clip = { kind: 'note', l: n.l, vel: n.vel, label: `note ${noteName(n.m)}` }; }
+        else clip = patternClip(t, t.edit);
+        break;
+      }
+      case 'vol': case 'pan': { const c = chan(d.track); if (!c) return; clip = { kind: 'mix', volume: c.volume, pan: c.pan || 0, label: `mix (${Math.round(c.volume * 100)}%)` }; break; }
+      default: return toast('L1 copies a block, a pattern (on a letter or in an editor), a note or a fader — move onto one first.');
+    }
+    toast(`Copied the ${clip.label} — R1 pastes it.`);
+  }
+  function paste() {
+    if (!clip) return toast('Nothing copied yet — L1 copies.');
+    const d = dataOf(); let t = d.track ? track(d.track) : null;
+    if (clip.kind === 'block') {
+      if (d.act !== 'cell' || !t) return toast('A block pastes onto a bar in Arrange.');
+      const bar = +d.bar; const v = t.kind === 'audio' ? 0 : clip.v; const edits = [];
+      for (let b = 0; b < clip.len; b++) edits.push({ track: t.id, bar: bar + b, v: v });
+      return edit('arrange.setCells', { edits: edits }).then(r => r.ok && toast(`Pasted the ${clip.label} at bar ${bar + 1}.`));
+    }
+    if (clip.kind === 'pattern') {
+      if (d.act === 'prgrid') t = prTrack();
+      if (!t || !t.patterns) return toast('A pattern pastes onto a letter, a drum lane or the piano roll.');
+      if (t.kind !== clip.trackKind) return toast(clip.trackKind === 'drum' ? 'Those are drum hits — paste them onto a drum lane.' : 'Those are notes — paste them onto an instrument.');
+      const v = d.act === 'letter' ? +d.v : t.edit;
+      const body = Object.assign({ track: t.id, v: v, bars: clip.bars }, clip.trackKind === 'drum' ? { steps: clip.steps } : { notes: clip.notes });
+      return cmd('pattern.paste', body).then(r => r.ok && toast(`Pasted ${clip.label} into ${LET[v]} of ${t.name}.`));
+    }
+    if (clip.kind === 'note') {
+      t = prTrack();
+      if (d.act !== 'prgrid' || !t) return toast('A note pastes into the piano roll.');
+      const at = { s: pr.s, m: pr.m };
+      return edit('notes.set', () => {
+        const tt = track(t.id); if (!tt) return null;
+        const steps = tt.bars * S().stepsPerBar;
+        const notes = (tt.patterns[tt.edit] || []).map(n => ({ s: n.s, m: n.m, l: n.l, vel: n.vel }));
+        notes.push({ s: at.s, m: at.m, l: Math.max(1, Math.min(clip.l, steps - at.s)), vel: clip.vel });
+        return { track: tt.id, v: tt.edit, notes: notes, audition: at.m };
+      });
+    }
+    if (clip.kind === 'mix') {
+      if (!d.track || !chan(d.track)) return toast('The mix pastes onto a mixer strip.');
+      return cmd('mixer.setVolume', { track: d.track, value: clip.volume }).then(() => cmd('mixer.setPan', { track: d.track, value: clip.pan })).then(() => toast('Pasted the mix.'));
+    }
+  }
+
+  // ── □ insert: a 4-bar block on the timeline, fill a drum lane, a free letter, duplicate a note ──
+  let insertBars = 4;
+  function insert() {
+    const d = dataOf(); const t = d.track ? track(d.track) : null;
+    switch (d.act) {
+      case 'cell': return t && insertMenu(t, +d.bar);
+      case 'letter': return t && t.patterns && copyToFree(t, +d.v);
+      case 'step': return t && fillMenu(t, +d.v, +d.i);
+      case 'prgrid': return duplicateNote();
+      case 'vol': return cmd('mixer.setVolume', { track: d.track, value: 1 }).then(r => r.ok && toast('Volume back to 100%.'));
+      case 'pan': return cmd('mixer.setPan', { track: d.track, value: 0 }).then(r => r.ok && toast('Pan back to the centre.'));
+    }
+    toast('□ inserts: a block on the timeline · fills a drum lane · copies a letter into a free one · duplicates a note.');
+  }
+  function insertMenu(t, bar) {
+    const audio = t.kind === 'audio';
+    const build = () => [
+      { label: `Put a ${insertBars}-bar block at bar ${bar + 1} — pick its letter`, items: (audio ? [{ v: 0, label: 'On' }] : LET.map((L, i) => ({ v: i, label: L }))).map(c => ({
+        label: c.label, key: 'i' + c.v, sub: !audio && !t.filled[c.v] ? 'empty' : '',
+        run: () => {
+          const edits = []; for (let b = 0; b < insertBars; b++) edits.push({ track: t.id, bar: bar + b, v: c.v });
+          return edit('arrange.setCells', { edits: edits }).then(r => r.ok && toast(`${audio ? 'Recording' : c.label} on ${t.name}, bars ${bar + 1}–${bar + insertBars}.`));
+        } })) },
+      { label: 'Length', items: [1, 2, 4, 8, 16].map(b => ({ label: b + (b === 1 ? ' bar' : ' bars'), key: 'n' + b, on: insertBars === b, keep: true, run: () => { insertBars = b; } })) }
+    ];
+    openMenu(`Insert on ${t.name}`, build());
+    overlay.refresh = build;
+  }
+  function copyToFree(t, v) {
+    if (!t.filled[v]) return toast(`${LET[v]} is empty — nothing to copy.`);
+    const to = [0, 1, 2, 3].find(x => x !== v && !t.filled[x]);
+    if (to == null) return toast('All four letters have something in them — hold LT on a letter and drag it onto another to replace it.');
+    return edit('pattern.copy', { track: t.id, from: v, to: to }).then(r => r.ok && toast(`Copied ${LET[v]} into ${LET[to]} — change it for a variation.`));
+  }
+  function fillMenu(t, v, i) {
+    const code0 = (t.patterns[v] || [])[i] || 2;
+    const fill = (every) => {
+      const tt = track(t.id); if (!tt) return;
+      const steps = stepCodes(tt, v);
+      for (let k = 0; k < steps.length; k++) if (((k - i) % every + every) % every === 0) steps[k] = code0;
+      return cmd('pattern.paste', { track: t.id, v: v, bars: tt.bars, steps: steps }).then(r => r.ok && toast('Filled.'));
+    };
+    openMenu(`Fill ${t.name} ${LET[v]} from step ${i + 1}`, [
+      { items: [['Every step', 1], ['Every 2 steps (eighths)', 2], ['Every beat', 4], ['Every 2 beats', 8], ['Every bar', 16]].map(x => ({ label: x[0], key: 'f' + x[1], run: () => fill(x[1]) })) },
+      { items: [{ label: 'Clear the lane…', key: 'clr', danger: true, run: () => confirmBox(`Clear ${t.name} ${LET[v]}?`, 'Every hit goes. Locked ones stay. Undo brings them back.', 'Clear it', () => edit('pattern.clear', { track: t.id, v: v })) }] }
+    ]);
+  }
+  function duplicateNote() {
+    const t = prTrack(); if (!t) return;
+    const i = noteAt(t, pr.s, pr.m);
+    if (i < 0) return toast('□ duplicates the note under the cursor — move onto a note (LT/RT jump between them).');
+    const n = t.patterns[t.edit][i]; const steps = t.bars * S().stepsPerBar;
+    if (n.s + n.l >= steps) return toast('No room after this note.');
+    const at = { s: n.s + n.l, m: n.m, l: Math.min(n.l, steps - n.s - n.l), vel: n.vel };
+    return edit('notes.set', () => {
+      const tt = track(t.id); if (!tt) return null;
+      const notes = (tt.patterns[tt.edit] || []).map(x => ({ s: x.s, m: x.m, l: x.l, vel: x.vel }));
+      notes.push(at);
+      return { track: tt.id, v: tt.edit, notes: notes, audition: at.m };
+    }).then(r => { if (r && r.ok) { pr.s = at.s; drawPiano(); } });
+  }
+
+  // ── L3 mute · R3 solo — whatever you're on ──
+  function muteSolo(which) {
+    const d = dataOf();
+    const id = d.act === 'prgrid' ? pr.track : (d.track || selTrack);
+    const t = track(id); const c = chan(id); if (!t || !c) return toast('Move onto a track first.');
+    if (which === 'mute') return cmd('mixer.setMute', { track: id, on: !c.muted }).then(r => r.ok && toast(`${t.name}: ${c.muted ? 'back on' : 'muted'}`));
+    return cmd('mixer.setSolo', { track: id, on: !c.soloed }).then(r => r.ok && toast(`${t.name}: ${c.soloed ? 'solo off' : 'solo'}`));
+  }
+
+  // ── hold RT: record the mic into the pattern you're on (hum → notes, taps → hits); let go to stop ──
+  let recHeld = null;
+  function recStart() {
+    const d = dataOf();
+    const id = d.act === 'prgrid' ? pr.track : (d.track || selTrack);
+    const t = track(id);
+    if (!t || (t.kind !== 'drum' && t.kind !== 'synth')) return toast('Hold RT on a drum lane or an instrument to record into it.');
+    recHeld = { track: t.id };
+    document.body.classList.add('recording');
+    toast(`● Recording into ${LET[t.edit]} of ${t.name} — ${t.kind === 'drum' ? 'tap or beatbox' : 'hum or sing'}. Let go of RT to stop.`);
+    cmd('voice.start', { track: t.id }, { timeout: 20000 }).then(r => { if (!r.ok) { recHeld = null; document.body.classList.remove('recording'); } });
+  }
+  function recStop() {
+    if (!recHeld) return;
+    recHeld = null;
+    document.body.classList.remove('recording');
+    toast('Finishing the take…');
+    cmd('voice.stop', {}, { timeout: 30000 }).then(r => {
+      if (r.ok) toast(`Put ${r.payload.count} ${r.payload.kind === 'drum' ? 'hits' : 'notes'} into ${LET[r.payload.letter]} — it keeps looping. Undo takes it back.`);
+    });
+  }
+
+  // ── ● Rec song: what you play becomes the timeline ──
+  function recSong() {
+    const s = S(); if (!s) return;
+    if (s.transport.recording) {
+      return cmd('song.record', { on: false }).then(r => r.ok && toast(`Recorded ${r.payload.bars} bar${r.payload.bars === 1 ? '' : 's'}. Play song to hear it — Undo brings the old song back.`));
+    }
+    confirmBox('Record the song from what you play?',
+      'Loop parts plays from the top and every bar is written into the timeline: the letter each track plays, and nothing while a track is muted (L3). Press Stop to finish. It replaces the timeline — Undo brings the old one back.',
+      'Start recording', () => cmd('song.record', { on: true }).then(r => r.ok && toast('● Recording the song — pick letters (LT/RT on Patterns) and mute tracks (L3) as you go.')));
+  }
+
+  // ── the controller guide (▦ Windows → Controller guide): every button, and which one you just pressed ──
+  function controllerGuide() {
+    const v = (() => { try { return window.StudioViewApp ? String(window.StudioViewApp.version()) : ''; } catch (_) { return ''; } })();
+    const old = v && parseFloat(v) < 2;
+    const lines = [
+      ['D-pad / left stick', 'move one at a time'], ['Right stick', 'move fast — the further you push, the faster'],
+      ['✕', 'do it: on / off, open, pick'], ['○', 'back · close · put back'], ['△', 'menu for what you are on'],
+      ['□', 'insert: a 4-bar block (timeline) · fill a drum lane · copy a letter into a free one · duplicate a note'],
+      ['L1 / R1', 'copy / paste: blocks, patterns, notes, the mix'],
+      ['LT / RT tap', 'jump: section (timeline) · letter (patterns) · instrument (mixer) · beat (drums) · note (piano roll)'],
+      ['Hold LT', 'grab and drag: blocks, notes, hits, letters (drop on another = copy), faders, tempo, sections'],
+      ['Hold RT', 'record into this pattern while held — hum or tap (needs a microphone)'],
+      ['L3 / R3', 'mute / solo what you are on'], ['Options · Share', 'play / stop · next screen']
+    ];
+    openMenu('Controller', [{ items: lines.map((x, i) => ({ label: x[0], sub: x[1], key: 'g' + i })) }],
+      { list: true, wide: true, text: (old ? 'The TV app needs its update for the right stick, L3 / R3 and holding LT / RT (the install line on the laptop). ' : '') + 'Press any button: it shows here.' });
+    overlay.guide = true;
+    const p = document.createElement('p'); p.id = 'guideLast'; p.className = 'guidelast'; p.textContent = 'Last button: —';
+    $('overlay').querySelector('.ov').appendChild(p);
+  }
+  const ACTION_NAME = { select: '✕', back: '○', square: '□', triangle: '△', l1: 'L1', r1: 'R1', l2: 'LT tap', r2: 'RT tap', 'hold-l2': 'LT held',
+    'release-l2': 'LT let go', 'hold-r2': 'RT held', 'release-r2': 'RT let go', l3: 'L3', r3: 'R3', options: 'Options', share: 'Share',
+    playpause: 'Play/pause', up: 'up', down: 'down', left: 'left', right: 'right', 'fast-up': 'right stick up', 'fast-down': 'right stick down',
+    'fast-left': 'right stick left', 'fast-right': 'right stick right' };
+  function noteGuide(action, info) {
+    const el = $('guideLast'); if (!el) return;
+    el.textContent = 'Last button: ' + (action === 'raw' ? `unknown button (code ${info.code}${info.info ? ', ' + info.info : ''})` : (ACTION_NAME[action] || action));
+  }
+
+  // ── where the song is now, between the host's beat updates (about one a beat) ──
+  const clock = { step: 0, at: 0, playing: false };
+  function syncClock() {
+    const s = S(); const tr = s && s.transport;
+    clock.playing = !!(tr && tr.playing);
+    if (!clock.playing) return;
+    clock.step = (tr.bar || 0) * s.stepsPerBar + (tr.stepInBar || 0);
+    clock.at = performance.now();
+  }
+  function nowStep() {
+    const s = S(); if (!s || !clock.playing) return -1;
+    const stepMs = 60000 / (s.transport.bpm || 90) / 4;
+    return clock.step + Math.min(4, Math.floor((performance.now() - clock.at) / stepMs));
+  }
+  /** The step of letter v of track t that plays at song step st, or -1 if that letter isn't playing. */
+  function playIndex(t, v, st) {
+    const s = S(); const spb = s.stepsPerBar; const n = t.bars * spb;
+    if (st < 0 || !t.patterns) return -1;
+    if (s.transport.mode === 'pattern') return t.live === v ? st % n : -1;
+    const total = Math.max(1, s.songBars) * spb; const g = st % total;
+    const loc = sectionAtBar(Math.floor(g / spb)); if (!loc) return -1;
+    const c = (loc.sec.cells[t.id] || [])[loc.barIn];
+    return c === v ? (loc.barIn % t.bars) * spb + (g % spb) : -1;
+  }
+  let nowSig = '';
+  /** Moves the play lines: Arrange, the drum machine's step, the piano roll. Only when the step changes. */
+  function paintNow(force) {
+    const s = S(); if (!s) return;
+    const st = nowStep();
+    const sig = st + '|' + s.transport.mode + '|' + (s.revision || '');
+    if (sig === nowSig && !force) return;
+    nowSig = sig;
+    const spb = s.stepsPerBar;
+    const ph = $('playhead');
+    if (ph) {
+      const show = st >= 0 && s.transport.mode === 'song';
+      if (ph.hidden !== !show) ph.hidden = !show;
+      if (show) {
+        const total = Math.max(1, s.songBars) * spb;
+        const left = Math.round(((st % total) / spb) * +ph.dataset.px + +ph.dataset.x0) + 'px';
+        if (ph.style.left !== left) ph.style.left = left;
+      }
+    }
+    document.querySelectorAll('.step.now').forEach(e => e.classList.remove('now'));
+    if (st >= 0) document.querySelectorAll('.drow[data-track]').forEach(row => {
+      const t = track(row.dataset.track); if (!t) return;
+      const i = playIndex(t, t.edit, st);
+      if (i >= 0) { const el = row.querySelector(`.step[data-i="${i}"]`); if (el) el.classList.add('now'); }
+    });
+    const pp = $('prPlay');
+    if (pp) {
+      const t = prTrack(); const i = t ? playIndex(t, t.edit, st) : -1;
+      if (pp.hidden !== (i < 0)) pp.hidden = i < 0;
+      if (i >= 0) {
+        const box = pp.parentNode; const gut = prGut(); const steps = t.bars * spb;
+        const left = Math.round(gut + i * (box.clientWidth - gut) / steps) + 'px';
+        if (pp.style.left !== left) pp.style.left = left;
+      }
+    }
+  }
+  setInterval(() => { if (clock.playing) paintNow(); }, 50);
+  function loopBars() { let L = 1; S().tracks.forEach(t => { if (t.kind !== 'audio' && t.bars > L) L = t.bars; }); return L; }
+  /** The counter: where you are in the song (or the loop), not a number that climbs forever. */
+  function posLabel() {
+    const s = S(); const tr = s.transport;
+    if (tr.recording) return `● Rec · bar ${(tr.bar || 0) + 1}`;
+    if (!tr.playing) return tr.mode === 'song' ? `Song · ${s.songBars} bars` : 'Loop parts';
+    if (tr.mode === 'song') {
+      const loc = sectionAtBar((tr.bar || 0) % Math.max(1, s.songBars));
+      return loc ? `${loc.sec.name} · ${loc.barIn + 1}/${loc.sec.bars} · ${tr.beat + 1}` : String((tr.bar || 0) + 1);
+    }
+    const L = loopBars();
+    return `Loop · ${((tr.bar || 0) % L) + 1}/${L} · ${tr.beat + 1}`;
+  }
+
+  const STEP_DIRS = { up: 1, down: 1, left: 1, right: 1 };
+  TvInput.on((action, info) => {
     if (action === 'pad-connected') return toast('Controller connected.');
     if (action === 'pad-disconnected') return toast('Controller disconnected — the TV remote still works.', true);
+    if (overlay && overlay.guide) noteGuide(action, info || {});
+    if (action === 'raw') return;
+    if (action === 'release-r2') return recStop();                       // whatever is on screen, letting go stops
     const a = document.activeElement;
     const isF = a && a.classList && a.classList.contains('f');
+    const fast = action.indexOf('fast-') === 0 ? action.slice(5) : null;
     if (overlay) {
+      if (fast) return fastMove(fast);
       switch (action) {
         case 'up': case 'down': case 'left': case 'right': return move(action);
         case 'select': return activate(isF ? a : null);
         case 'back': return closeOverlay();
-        case 'l2': if (overlay.kind === 'osk') return oskKey('bs'); return;
-        case 'r2': if (overlay.kind === 'osk') return oskKey(' '); return;
+        case 'l2': if (overlay.kind === 'osk') return oskKey('bs'); return jumpGroup(-1);
+        case 'r2': if (overlay.kind === 'osk') return oskKey(' '); return jumpGroup(1);
         case 'options': case 'playpause': return cmd('transport.toggle');
       }
       return;
@@ -1281,9 +1867,21 @@
       }
       return;
     }
-    if (isF && a.dataset.act === 'prgrid' && (action === 'up' || action === 'down' || action === 'left' || action === 'right')) {
-      if (prMove(action)) return;
+    if (grab) {                                                         // holding something: the arrows drag it
+      if (fast) { for (let k = 0; k < 4; k++) grab.move(fast); return; }
+      switch (action) {
+        case 'up': case 'down': case 'left': case 'right': return grab.move(action);
+        case 'l1': return grab.size && grab.size(-1);
+        case 'r1': return grab.size && grab.size(1);
+        case 'release-l2': return grab.hold ? grabEnd(true) : undefined;
+        case 'select': return grabEnd(true);
+        case 'back': return grabEnd(false);
+        case 'options': case 'playpause': return cmd('transport.toggle');
+      }
+      return;
     }
+    if (isF && a.dataset.act === 'prgrid' && STEP_DIRS[action]) { if (prMove(action)) return; }
+    if (fast) return fastMove(fast);
     switch (action) {
       case 'up': case 'down': case 'left': case 'right': return move(action);
       case 'select': return activate(isF ? a : null);
@@ -1294,12 +1892,16 @@
         const list = winsNow(S()); const i = list.findIndex(w => w.id === ws);
         ws = list[(i + 1) % list.length].id; markCurrent(); return focusWin(ws);
       }
-      case 'square': if (isF && a.dataset.track) return cmd('mixer.setMute', { track: a.dataset.track, on: !(chan(a.dataset.track) || {}).muted }); return;
+      case 'square': return insert();
       case 'triangle': return context(isF ? a : null);
-      case 'l1': return stepTrack(-1);
-      case 'r1': return stepTrack(1);
-      case 'l2': return adjust(-1);
-      case 'r2': return adjust(1);
+      case 'l1': return copy();
+      case 'r1': return paste();
+      case 'l2': return jump(-1);
+      case 'r2': return jump(1);
+      case 'hold-l2': return grabStart(true);
+      case 'hold-r2': return recStart();
+      case 'l3': return muteSolo('mute');
+      case 'r3': return muteSolo('solo');
     }
   });
   // Mouse / touch still work (handy when testing on a PC).
@@ -1328,7 +1930,7 @@
   });
   document.addEventListener('focusout', (e) => { if (e.target && e.target.classList && e.target.classList.contains('prgrid')) setTimeout(drawPiano, 0); });
 
-  TvClient.on((kind) => { if (kind === 'transport') paintTransport(); else render(); });
+  TvClient.on((kind) => { syncClock(); if (kind === 'transport') paintTransport(); else render(); });
   window.addEventListener('resize', render);
 
   // ── where the Studio runs: this TV (inside the TV app, unless changed) or the PC ──

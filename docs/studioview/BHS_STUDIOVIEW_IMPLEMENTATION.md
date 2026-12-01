@@ -112,3 +112,17 @@ way is still there (Songs → The PC). This departs from handoff §4.1 on purpos
   now sets `window.TvInput`; no reinstall. (6) Options / ▶ send `transport.toggle`: the host decides play
   or stop, so two quick presses can't both mean "play". `tv.test.js` 109/109 twice, `studio.test.js`
   186/186, the other suites green.
+- **1 Dec 2026** — Brian's controller layout (he found navigation "wonky"). **Movement** is Android's
+  FocusFinder rule (nearest in the direction, beams overlapping first), so ↑/↓ land even when nothing
+  is straight below, and cross windows. **Right stick** = fast scroll. **LT/RT tap** jump (section,
+  letter, beat, note, channel); **LT hold** drags (a ghost shows where it lands; let go drops, ○ cancels);
+  **RT hold** records the mic into the pattern (`voice.start` / `voice.stop` → `VoiceIn.begin/end`);
+  **L1/R1** copy/paste blocks, patterns (`pattern.paste`), notes, mixes; **□** inserts a 4-bar block
+  (A–D, length 1–16); **L3/R3** mute/solo. **Counter** shows the position within the loop/section
+  (host sends `bar beat stepInBar step songBars`; the TV interpolates between beats), with a play line on
+  the timeline (Play song), the drum steps and the piano roll. **● Rec song** (`song.record`) writes each
+  bar's letters into a fresh timeline; muted or silent tracks get OFF. Piano roll: the cursor is one cell
+  plus the note name, no bands to the edge. `tv-input.js` is now a button model (down/up, tap vs hold
+  320 ms, stick axes) fed by the Gamepad API, keys, or the app; the v1 app's `press()` still works.
+  `tv.test.js` 127/127, other suites green.
+
