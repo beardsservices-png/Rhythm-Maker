@@ -435,15 +435,27 @@
   function drawPiano() {
     const cv = $('prc'); const t = prTrack(); if (!cv || !t) return;
     const box = cv.parentNode;
+    const gr0 = grab && (grab.kind === 'note' || grab.kind === 'notes') && grab.track === t.id ? grab : null;
+    // The grid is only as tall as the music: the notes' range and the cursor, plus two rows of room each way
+    // (at least 12 rows, at most 24, then it scrolls). It used to be 24 rows always, so empty keys ran to the
+    // top and bottom of the screen with nothing played near them (Brian, 1 Dec 2026). Moving past the edge grows it.
+    const ms = (t.patterns[t.edit] || []).map(n => n.m).concat(gr0 ? gr0.ghost().map(n => n.m) : []);
+    const lo = Math.min(pr.m, ...ms), hi = Math.max(pr.m, ...ms);
+    const rows = Math.max(12, Math.min(24, hi - lo + 1 + 4));
+    if (hi - lo + 1 + 4 <= 24) pr.lo = lo - Math.floor((rows - (hi - lo + 1)) / 2);
+    else { if (pr.m < pr.lo) pr.lo = pr.m; if (pr.m > pr.lo + rows - 1) pr.lo = pr.m - rows + 1; }
+    pr.lo = Math.max(12, Math.min(108 - rows + 1, pr.lo));
+    pr.rows = rows;
+    box.style.height = '';
+    const full = box.clientHeight;
+    box.style.height = Math.round(full * rows / 24) + 'px';
     const W = box.clientWidth, H = box.clientHeight;
     const dpr = DPR();
     cv.width = Math.round(W * dpr); cv.height = Math.round(H * dpr);
     const g = cv.getContext('2d');
     g.setTransform(dpr, 0, 0, dpr, 0, 0);
-    const rows = 24, gut = prGut(), steps = t.bars * S().stepsPerBar;
+    const gut = prGut(), steps = t.bars * S().stepsPerBar;
     pr.s = Math.max(0, Math.min(steps - 1, pr.s));
-    if (pr.m < pr.lo) pr.lo = pr.m; if (pr.m > pr.lo + rows - 1) pr.lo = pr.m - rows + 1;
-    pr.lo = Math.max(12, Math.min(108 - rows + 1, pr.lo));
     const rh = H / rows, cw = (W - gut) / steps;
     const yOf = (m) => H - (m - pr.lo + 1) * rh;
     for (let r = 0; r < rows; r++) {
@@ -1915,14 +1927,16 @@
       const rc = cv.getBoundingClientRect(); const gut = prGut(), steps = t.bars * S().stepsPerBar;
       if (e.clientX - rc.left < gut) return;
       pr.s = Math.max(0, Math.min(steps - 1, Math.floor((e.clientX - rc.left - gut) / ((rc.width - gut) / steps))));
-      pr.m = pr.lo + Math.floor((rc.bottom - e.clientY) / (rc.height / 24));
+      pr.m = pr.lo + Math.floor((rc.bottom - e.clientY) / (rc.height / (pr.rows || 24)));
       el.focus({ preventScroll: true });
     }
     activate(el);
   });
   document.addEventListener('contextmenu', (e) => { const el = e.target.closest('.f'); if (el && !overlay) { e.preventDefault(); el.focus({ preventScroll: true }); context(el); } });
+  document.addEventListener('focusout', (e) => { if (e.target && e.target.classList && e.target.classList.contains('prgrid')) setTimeout(drawPiano, 0); });
   document.addEventListener('focusin', (e) => {
     help();
+    if (e.target && e.target.classList && e.target.classList.contains('prgrid')) drawPiano();   // the cursor, however focus got here
     if (!layout.one) {                       // the window you're in is "the current screen" for L1/R1, Share, ○
       const w = e.target && e.target.closest && e.target.closest('.win');
       if (w && w.dataset.win !== ws) { ws = w.dataset.win; markCurrent(); }
