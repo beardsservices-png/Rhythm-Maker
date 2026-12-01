@@ -1,10 +1,13 @@
 package com.bhs.studioview;
 
 import android.app.Activity;
+import android.Manifest;
 import android.app.AlertDialog;
 import android.content.DialogInterface;
 import android.content.Intent;
 import android.content.SharedPreferences;
+import android.content.pm.PackageManager;
+import android.net.Uri;
 import android.graphics.Bitmap;
 import android.hardware.input.InputManager;
 import android.os.Build;
@@ -18,6 +21,7 @@ import android.view.MotionEvent;
 import android.view.WindowManager;
 import android.webkit.CookieManager;
 import android.webkit.JavascriptInterface;
+import android.webkit.PermissionRequest;
 import android.webkit.ValueCallback;
 import android.webkit.WebChromeClient;
 import android.webkit.WebResourceError;
@@ -28,6 +32,7 @@ import android.webkit.WebView;
 import android.webkit.WebViewClient;
 import android.widget.EditText;
 
+import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.Map;
@@ -40,9 +45,10 @@ import java.util.Set;
  * reaches the TV with no new app. The Studio itself still runs on the PC, which makes the
  * sound. What this app adds over the TV's browser:
  *  - it opens the TV page directly (HiBrowser drops the path of any address it is given);
- *  - the controller's buttons go straight to the page as StudioView actions, so ✕ ○ □ △,
- *    L1 R1 L2 R2, Share and Options all work, whether or not the WebView passes the
- *    controller to the page itself;
+ *  - the controller goes straight to the page: v2 (this) hands over every button down and up,
+ *    both sticks and the triggers (TvInput.key / TvInput.axes), so the page can tell a tap from a
+ *    hold, read the right stick and L3 / R3; a page without those still gets v1 presses;
+ *  - the microphone, for "hold RT to record" (Android asks once);
  *  - Back never closes it by accident (hold Back or ○ for the app menu);
  *  - the screen stays on, and a lost connection retries by itself.
  */
@@ -61,6 +67,14 @@ public class MainActivity extends Activity implements InputManager.InputDeviceLi
 
     /** The TV page's controls are loaded: buttons go to it as actions. */
     private boolean tvReady;
+    /** What the page takes: 2 = buttons down/up + sticks (TvInput.key), 1 = presses only. */
+    private int pageApi;
+    private final Set<String> held = new HashSet<>();
+    private final Map<Integer, int[]> axisLayout = new HashMap<>();
+    private final boolean[] hatWas = new boolean[4];
+    private float[] axesSent = new float[6];
+    private PermissionRequest micAsk;
+    private static final int MIC_REQUEST = 7;
     private boolean offline;
     private boolean menuShownThisPress;
     private long lastRepeatAt;
@@ -90,7 +104,7 @@ public class MainActivity extends Activity implements InputManager.InputDeviceLi
         CookieManager.getInstance().setAcceptCookie(true);
         web.addJavascriptInterface(new Bridge(), "StudioViewApp");
         web.setWebViewClient(new Client());
-        web.setWebChromeClient(new WebChromeClient());
+        web.setWebChromeClient(new Chrome());
         setContentView(web);
 
         inputs = (InputManager) getSystemService(INPUT_SERVICE);
@@ -148,6 +162,30 @@ public class MainActivity extends Activity implements InputManager.InputDeviceLi
         web.evaluateJavascript("window.TvInput&&TvInput.press&&TvInput.press('" + action + "'," + repeat + ")", null);
     }
 
+    /** v2: a button went down or up. */
+    private void key(String name, boolean down) {
+        if (down) held.add(name); else held.remove(name);
+        web.evaluateJavascript("window.TvInput&&TvInput.key&&TvInput.key('" + name + "'," + down + ")", null);
+    }
+
+    private void raw(int code, String info) {
+        web.evaluateJavascript("window.TvInput&&TvInput.raw&&TvInput.raw(" + code + ",'" + info.replace("'", "") + "')", null);
+    }
+
+    /** Everything let go (the app lost focus, the page reloaded): nothing stays "held" on the page. */
+    private void releaseAll() {
+        if (pageApi < 2) { held.clear(); return; }
+        for (String n : new ArrayList<>(held)) key(n, false);
+        if (Keys.changed(axesSent, new float[6])) sendAxes(new float[6]);
+        java.util.Arrays.fill(hatWas, false);
+    }
+
+    private void sendAxes(float[] v) {
+        axesSent = v;
+        web.evaluateJavascript("window.TvInput&&TvInput.axes&&TvInput.axes(" + v[0] + "," + v[1] + "," + v[2] + ","
+                + v[3] + "," + v[4] + "," + v[5] + ")", null);
+    }
+
     private void back() {
         if (tvReady) press("back", false);
         else if (!offline && web.canGoBack()) web.goBack();
@@ -171,9 +209,24 @@ public class MainActivity extends Activity implements InputManager.InputDeviceLi
                     showMenu();
                 }
             } else if (up && !menuShownThisPress && !e.isCanceled()) {
-                back();
+                if (tvReady && pageApi >= 2) { String n = Keys.button(code); key(n, true); key(n, false); }
+                else back();
             }
             return true;
+        }
+
+        if (tvReady && !offline && pageApi >= 2) {
+            String name = Keys.button(code);
+            if (name != null) {
+                if (down && e.getRepeatCount() == 0) key(name, true);
+                else if (up) key(name, false);
+                return true;   // the page repeats arrows itself
+            }
+            if (Keys.unknownPadButton(code, e.getSource())) {
+                if (down && e.getRepeatCount() == 0) raw(code, KeyEvent.keyCodeToString(code));
+                return true;
+            }
+            return super.dispatchKeyEvent(e);
         }
 
         String action = Keys.action(code);
@@ -200,6 +253,19 @@ public class MainActivity extends Activity implements InputManager.InputDeviceLi
         if (!tvReady || offline || !Keys.isPad(e.getSource()) || e.getAction() != MotionEvent.ACTION_MOVE) {
             return super.dispatchGenericMotionEvent(e);
         }
+        if (pageApi >= 2) {
+            int[] lay = layoutFor(e.getDeviceId());
+            float[] v = {
+                e.getAxisValue(MotionEvent.AXIS_X), e.getAxisValue(MotionEvent.AXIS_Y),
+                lay[0] < 0 ? 0 : e.getAxisValue(lay[0]), lay[1] < 0 ? 0 : e.getAxisValue(lay[1]),
+                lay[2] < 0 ? 0 : e.getAxisValue(lay[2]), lay[3] < 0 ? 0 : e.getAxisValue(lay[3])
+            };
+            if (Keys.changed(axesSent, v)) sendAxes(v);
+            boolean[] hat = Keys.hat(e.getAxisValue(MotionEvent.AXIS_HAT_X), e.getAxisValue(MotionEvent.AXIS_HAT_Y));
+            String[] names = { "left", "right", "up", "down" };
+            for (int i = 0; i < 4; i++) if (hat[i] != hatWas[i]) { hatWas[i] = hat[i]; key(names[i], hat[i]); }
+            return true;
+        }
         Set<String> now = Keys.directions(e.getAxisValue(MotionEvent.AXIS_X), e.getAxisValue(MotionEvent.AXIS_Y),
                 e.getAxisValue(MotionEvent.AXIS_HAT_X), e.getAxisValue(MotionEvent.AXIS_HAT_Y));
         stickHeld.retainAll(now);
@@ -210,6 +276,22 @@ public class MainActivity extends Activity implements InputManager.InputDeviceLi
             }
         }
         return true;
+    }
+
+    /** Which axes are this controller's right stick and triggers (worked out once, told to the page's guide). */
+    private int[] layoutFor(int id) {
+        int[] lay = axisLayout.get(id);
+        if (lay != null) return lay;
+        Map<Integer, Float> mins = new HashMap<>();
+        InputDevice dev = InputDevice.getDevice(id);
+        if (dev != null) for (InputDevice.MotionRange r : dev.getMotionRanges()) {
+            if ((r.getSource() & InputDevice.SOURCE_CLASS_JOYSTICK) != 0) mins.put(r.getAxis(), r.getMin());
+        }
+        lay = Keys.layout(mins);
+        axisLayout.put(id, lay);
+        raw(-1, "controller axes: right stick " + Keys.axisName(lay[0]) + "/" + Keys.axisName(lay[1])
+                + ", LT " + Keys.axisName(lay[2]) + ", RT " + Keys.axisName(lay[3]));
+        return lay;
     }
 
     private void repeatWhileHeld(final String d) {
@@ -240,7 +322,7 @@ public class MainActivity extends Activity implements InputManager.InputDeviceLi
         if (pads.remove(id) && tvReady) press("pad-disconnected", false);
     }
 
-    @Override public void onInputDeviceChanged(int id) { }
+    @Override public void onInputDeviceChanged(int id) { axisLayout.remove(id); }
 
     // ── the app's own menu (hold Back / ○, or the remote's menu key) ──
     private void showMenu() {
@@ -295,6 +377,7 @@ public class MainActivity extends Activity implements InputManager.InputDeviceLi
     @Override protected void onPause() {
         inputs.unregisterInputDeviceListener(this);
         stickHeld.clear();
+        releaseAll();
         web.onPause();
         CookieManager.getInstance().flush();
         super.onPause();
@@ -311,16 +394,50 @@ public class MainActivity extends Activity implements InputManager.InputDeviceLi
         @JavascriptInterface public String version() { return versionName; }
     }
 
+    /** The page asks for the microphone (hold RT to record): only the Studio's own address gets it. */
+    final class Chrome extends WebChromeClient {
+        @Override public void onPermissionRequest(final PermissionRequest req) {
+            ui.post(new Runnable() { @Override public void run() { answerMic(req); } });
+        }
+        @Override public void onPermissionRequestCanceled(PermissionRequest req) { if (micAsk == req) micAsk = null; }
+    }
+
+    private void answerMic(PermissionRequest req) {
+        boolean wantsMic = false;
+        for (String r : req.getResources()) if (PermissionRequest.RESOURCE_AUDIO_CAPTURE.equals(r)) wantsMic = true;
+        String ours = Uri.parse(url()).getHost();
+        if (!wantsMic || ours == null || !ours.equalsIgnoreCase(req.getOrigin().getHost())) { req.deny(); return; }
+        if (Build.VERSION.SDK_INT < 23 || checkSelfPermission(Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED) {
+            req.grant(new String[] { PermissionRequest.RESOURCE_AUDIO_CAPTURE });
+            return;
+        }
+        if (micAsk != null) micAsk.deny();
+        micAsk = req;
+        requestPermissions(new String[] { Manifest.permission.RECORD_AUDIO }, MIC_REQUEST);
+    }
+
+    @Override public void onRequestPermissionsResult(int code, String[] perms, int[] results) {
+        if (code != MIC_REQUEST || micAsk == null) return;
+        PermissionRequest req = micAsk; micAsk = null;
+        if (results.length > 0 && results[0] == PackageManager.PERMISSION_GRANTED) {
+            req.grant(new String[] { PermissionRequest.RESOURCE_AUDIO_CAPTURE });
+        } else req.deny();
+    }
+
     final class Client extends WebViewClient {
         @Override public boolean shouldOverrideUrlLoading(WebView v, String u) { return false; }
 
-        @Override public void onPageStarted(WebView v, String u, Bitmap icon) { tvReady = false; }
+        @Override public void onPageStarted(WebView v, String u, Bitmap icon) { tvReady = false; pageApi = 0; held.clear(); }
 
         @Override public void onPageFinished(WebView v, String u) {
             CookieManager.getInstance().flush();
             if (offline) return;
-            v.evaluateJavascript("!!(window.TvInput&&TvInput.press)", new ValueCallback<String>() {
-                @Override public void onReceiveValue(String r) { tvReady = "true".equals(r); }
+            v.evaluateJavascript("window.TvInput?(TvInput.key&&TvInput.axes?2:TvInput.press?1:0):0", new ValueCallback<String>() {
+                @Override public void onReceiveValue(String r) {
+                    try { pageApi = Integer.parseInt(String.valueOf(r).trim()); } catch (Exception ex) { pageApi = 0; }
+                    tvReady = pageApi > 0;
+                    axesSent = new float[6];
+                }
             });
         }
 

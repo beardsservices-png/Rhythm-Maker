@@ -38,6 +38,9 @@ javac -nowarn -Xlint:-options -source 8 -target 8 -encoding UTF-8 -bootclasspath
 # 3. align + sign
 "$TOOLS/zipalign" -p -f 4 "$W/app.apk" "$W/aligned.apk"
 KS="${STUDIOVIEW_KEYSTORE:-}"
+# The kept key lives in Railway (Rhythm-Maker service variables), never in this public repo:
+# STUDIOVIEW_KEYSTORE_B64 = the .p12, base64.
+if [ -z "$KS" ] && [ -n "${STUDIOVIEW_KEYSTORE_B64:-}" ]; then KS="$W/kept.p12"; printf %s "$STUDIOVIEW_KEYSTORE_B64" | base64 -d > "$KS"; fi
 PASS="${STUDIOVIEW_KEYSTORE_PASSWORD:-}"
 if [ -z "$KS" ]; then
   KS="$W/throwaway.p12"; PASS="studioview-$RANDOM$RANDOM"

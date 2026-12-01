@@ -1025,6 +1025,11 @@
       if (dir === 'up') pr.m = Math.min(108, pr.m + 5); if (dir === 'down') pr.m = Math.max(12, pr.m - 5);
       return drawPiano();
     }
+    // On the timeline, sideways = 4 bars along the same row (the row can be far wider than the screen).
+    if (a && a.dataset && a.dataset.act === 'cell' && !overlay && (dir === 'left' || dir === 'right')) {
+      const bar = Math.max(0, Math.min(S().songBars - 1, +a.dataset.bar + (dir === 'right' ? 4 : -4)));
+      return focusCell(a.dataset.track, bar);
+    }
     const pool = visibleF();
     let cur = a && a.classList && a.classList.contains('f') && pool.indexOf(a) >= 0 ? a : null;
     if (!cur) return move(dir);

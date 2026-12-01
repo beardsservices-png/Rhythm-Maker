@@ -501,6 +501,30 @@ const sendWhenFree = (page, c, p, o) => page.evaluate(async ([c, p, o]) => {
     ok('app: Options from the app plays and stops the song on the PC', true);
     await app.evaluate(() => TvInput.press('pad-connected', false));
     ok('app: the app can say a controller connected', /Controller connected/.test(await app.textContent('#toast')));
+    // v2 app: every button down / up and the sticks (MainActivity's own detection string first)
+    ok('app v2: the page takes buttons and sticks', (await app.evaluate(() => (0, eval)('window.TvInput?(TvInput.key&&TvInput.axes?2:TvInput.press?1:0):0'))) === 2);
+    await app.evaluate(() => { document.querySelector('[data-ws="arrange"]').focus(); TvInput.press('select', false); });
+    await app.waitForSelector('.cell');
+    const v2Cell = await app.evaluate(() => { const c = Array.from(document.querySelectorAll('[data-key^="ar:c:"]')).find(e => +e.dataset.v >= 0); c.focus(); return c.dataset.key; });
+    await app.evaluate(() => TvInput.key('l2', true)); await wait(450);
+    ok('app v2: holding LT grabs the block', /let go of LT/.test(await app.textContent('#help')), await app.textContent('#help'));
+    await app.evaluate(() => TvInput.key('b', true)); await app.evaluate(() => TvInput.key('b', false));   // ○ puts it back
+    await app.evaluate(() => TvInput.key('l2', false)); await wait(200);
+    ok('app v2: ○ while holding puts it back', !/let go of LT/.test(await app.textContent('#help')));
+    await app.evaluate((k) => document.querySelector(`[data-key="${k}"]`).focus(), v2Cell);
+    await app.evaluate(() => TvInput.axes(0, 0, 1, 0, 0, 0)); await wait(700); await app.evaluate(() => TvInput.axes(0, 0, 0, 0, 0, 0));
+    const v2After = await app.evaluate(() => document.activeElement.dataset.key);
+    const v2Bars = await st.evaluate(() => Project.songBars());
+    ok('app v2: the right stick moves several bars at once', +v2After.split(":").pop() - +v2Cell.split(':').pop() >= Math.min(6, v2Bars - 1 - +v2Cell.split(':').pop()), `${v2Cell} -> ${v2After} of ${v2Bars} bars`);
+    const v2Track = v2Cell.split(':')[2];
+    await app.evaluate(() => TvInput.key('l3', true)); await app.evaluate(() => TvInput.key('l3', false));
+    await st.waitForFunction((id) => TvLink.snapshot().mixer.channels.find(c => c.id === id).muted, v2Track, { timeout: 4000 }).catch(() => {});
+    ok('app v2: L3 mutes the track', await st.evaluate((id) => TvLink.snapshot().mixer.channels.find(c => c.id === id).muted, v2Track));
+    await wait(300);
+    await app.evaluate(() => TvInput.key('l3', true)); await app.evaluate(() => TvInput.key('l3', false));
+    await st.waitForFunction((id) => !TvLink.snapshot().mixer.channels.find(c => c.id === id).muted, v2Track, { timeout: 4000 }).catch(() => {});
+    await app.evaluate(() => TvInput.axes(0, 0, 0, 0, 0, 0.9)); await wait(80); await app.evaluate(() => TvInput.axes(0, 0, 0, 0, 0, 0)); await wait(200);
+    ok('app v2: RT pressed through the trigger axis alone still taps (jump right)', (await app.evaluate(() => document.activeElement.dataset.key)) !== v2After);
     await app.close();
 
     // ── sound on this TV: inside the app the TV runs its own Studio, hidden, with no PC and no relay ──

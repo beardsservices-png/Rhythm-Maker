@@ -134,8 +134,11 @@ ends it.
 On-screen keyboard: ✕ types, L2 deletes, R2 adds a space. Arranging windows keeps its own
 buttons (L1/R1 move, L2/R2 width, □ hide).
 
-Holds (LT/RT), the right stick and L3/R3 need the updated TV app (v2); with the first
-version, LT/RT tap and everything else works.
+Holds (LT/RT), the right stick and L3/R3 need TV app v2 (1 Dec 2026; reinstall with the same
+PowerShell line). Going from v1 to v2 the installer removes the old app first (different signing
+key) and the TV asks for the Studio password once more; later versions install straight over it.
+RT hold records from the TV's microphone if it has one (Android asks once); otherwise use the
+Studio on the PC.
 
 Screens: Songs (templates, saved songs, save under a typed name, where the Studio runs),
 Arrange, Patterns (each letter shows what's in it, drawn small), Drum machine, Piano roll, Mixer. The PS button is left to Android. The help strip at
