@@ -66,7 +66,9 @@
   // Sizes drawn by code follow the root font (the rem), like the CSS, so the TV's 960-px-at-2x
   // screen gets the same layout as a 1920 px one. Canvases draw at the screen's real pixels.
   const remPx = () => parseFloat(getComputedStyle(document.documentElement).fontSize) || 16;
-  const prGut = () => Math.round(3.2 * remPx());
+  const prGut = (t) => Math.round((t && t.rows ? 7 : 3.2) * remPx());   // a drum kit's rows carry names
+  /** A row's name: the drum on a drum-kit instrument, else the note. */
+  const rowName = (t, m) => (t && t.rows && t.rows.names[m - t.rows.lo]) || noteName(m);
   const DPR = () => Math.max(1, Math.min(3, window.devicePixelRatio || 1));
   let sawState = false;
   let wasStartOpen = false;
@@ -387,9 +389,10 @@
     return head + '<div class="dgrid">' + drums.map(t => {
       const v = t.edit; const steps = t.patterns[v] || [];
       const lets = LET.map((L, i) => `<button class="f dl v${i}${i === v ? ' on' : ''}" data-key="dr:l:${t.id}:${i}" data-act="letter" data-track="${t.id}" data-v="${i}" data-help="letter">${L}</button>`).join('');
+      const vols = (t.vols && t.vols[v]) || [];
       const cells = steps.map((code, i) =>
-        `<button class="f step lv${code ? (code % 10 || 2) : 0}${code >= 20 ? ' roll' : ''}${i % 4 === 0 ? ' beat' : ''}${i % spb === 0 && i ? ' bar' : ''}" data-key="dr:${t.id}:${i}" data-act="step" data-track="${t.id}" data-v="${v}" data-i="${i}" data-code="${code}" data-help="step" aria-pressed="${code > 0}" aria-label="${esc(t.name)} step ${i + 1}: ${HIT_NAME[code] || 'Hit'}">${stepGlyph(code)}</button>`).join('');
-      return `<div class="drow${t.id === selTrack ? ' sel' : ''}${t.lockLane ? ' locked' : ''}" data-track="${t.id}"><div class="dname">${nameButton(t, 'dr')}</div><div class="dls">${lets}</div><div class="dms">${msButtons(t, 'dr')}</div><div class="steps" style="--n:${Math.min(steps.length, 32)}">${cells}</div></div>`;
+        `<button class="f step lv${code ? (code % 10 || 2) : 0}${code && vols[i] != null ? ' own' : ''}${code >= 20 ? ' roll' : ''}${i % 4 === 0 ? ' beat' : ''}${i % spb === 0 && i ? ' bar' : ''}"${code && vols[i] != null ? ` style="--vol:${Math.round(Math.min(1, vols[i] / 1.3) * 100)}%"` : ''} data-key="dr:${t.id}:${i}" data-act="step" data-track="${t.id}" data-v="${v}" data-i="${i}" data-code="${code}" data-help="step" aria-pressed="${code > 0}" aria-label="${esc(t.name)} step ${i + 1}: ${HIT_NAME[code] || 'Hit'}">${stepGlyph(code)}</button>`).join('');
+      return `<div class="drow${t.id === selTrack ? ' sel' : ''}${t.lockLane ? ' locked' : ''}" data-track="${t.id}"><div class="dname">${nameButton(t, 'dr')}</div><div class="dls">${lets}</div><div class="dms">${msButtons(t, 'dr')}<button class="f dvol" data-key="dr:vol:${t.id}" data-act="vol" data-track="${t.id}" data-help="fader" aria-label="${esc(t.name)} volume">${Math.round(((chan(t.id) || {}).volume || 0) * 100)}%</button></div><div class="steps" style="--n:${Math.min(steps.length, 32)}">${cells}</div></div>`;
     }).join('') + '</div><p class="note">' + esc(helpText('✕ hit on/off · {hold-l2} + ↕ soft → hit → accent → rolls · {l2}/{r2} jump a beat · {triangle} hit types · letters pick which pattern you edit (and hear).', 'drums')) + '</p>';
   };
 
@@ -408,7 +411,7 @@
     const all = [];
     t.patterns.forEach(p => p.forEach(n => all.push(n.m)));
     all.sort((a, b) => a - b);
-    pr.m = all.length ? all[Math.floor(all.length / 2)] : 60;
+    pr.m = all.length ? all[Math.floor(all.length / 2)] : t.rows ? t.rows.lo : 60;
     pr.lo = pr.m - 12; pr.s = 0;
   }
   VIEWS.piano = function () {
@@ -422,6 +425,7 @@
         <button class="f" data-key="pr:sound" data-act="sound" data-track="${t.id}">Sound: ${esc(t.sound)}</button>
         <button class="f" data-key="pr:bars" data-act="bars" data-track="${t.id}" data-help="bars">Length ${t.bars} bar${t.bars === 1 ? '' : 's'}</button>
         <button class="f" data-key="pr:len" data-act="prlen" data-help="prlen">New notes: ${lenName(pr.len)}</button>
+        <button class="f" data-key="pr:vol" data-act="vol" data-track="${t.id}" data-help="fader">Volume ${Math.round(((chan(t.id) || {}).volume || 0) * 100)}%</button>
         ${msButtons(t, 'pr')}</div>
       <div class="f prgrid" tabindex="0" data-key="pr:grid" data-act="prgrid" data-track="${t.id}" data-help="prgrid" role="grid" aria-label="Piano roll"><canvas id="prc"></canvas><div id="prPlay" class="prplay" hidden></div></div>
       <div class="prinfo" id="prinfo"></div>`;
@@ -439,12 +443,18 @@
     // The grid is only as tall as the music: the notes' range and the cursor, plus two rows of room each way
     // (at least 12 rows, at most 24, then it scrolls). It used to be 24 rows always, so empty keys ran to the
     // top and bottom of the screen with nothing played near them (Brian, 1 Dec 2026). Moving past the edge grows it.
-    const ms = (t.patterns[t.edit] || []).map(n => n.m).concat(gr0 ? gr0.ghost().map(n => n.m) : []);
-    const lo = Math.min(pr.m, ...ms), hi = Math.max(pr.m, ...ms);
-    const rows = Math.max(12, Math.min(24, hi - lo + 1 + 4));
-    if (hi - lo + 1 + 4 <= 24) pr.lo = lo - Math.floor((rows - (hi - lo + 1)) / 2);
-    else { if (pr.m < pr.lo) pr.lo = pr.m; if (pr.m > pr.lo + rows - 1) pr.lo = pr.m - rows + 1; }
-    pr.lo = Math.max(12, Math.min(108 - rows + 1, pr.lo));
+    let rows;
+    if (t.rows) {                                     // a drum kit: exactly its drums, kick at the bottom
+      rows = t.rows.names.length; pr.lo = t.rows.lo;
+      pr.m = Math.max(pr.lo, Math.min(pr.lo + rows - 1, pr.m));
+    } else {
+      const ms = (t.patterns[t.edit] || []).map(n => n.m).concat(gr0 ? gr0.ghost().map(n => n.m) : []);
+      const lo = Math.min(pr.m, ...ms), hi = Math.max(pr.m, ...ms);
+      rows = Math.max(12, Math.min(24, hi - lo + 1 + 4));
+      if (hi - lo + 1 + 4 <= 24) pr.lo = lo - Math.floor((rows - (hi - lo + 1)) / 2);
+      else { if (pr.m < pr.lo) pr.lo = pr.m; if (pr.m > pr.lo + rows - 1) pr.lo = pr.m - rows + 1; }
+      pr.lo = Math.max(12, Math.min(108 - rows + 1, pr.lo));
+    }
     pr.rows = rows;
     box.style.height = '';
     const full = box.clientHeight;
@@ -454,17 +464,18 @@
     cv.width = Math.round(W * dpr); cv.height = Math.round(H * dpr);
     const g = cv.getContext('2d');
     g.setTransform(dpr, 0, 0, dpr, 0, 0);
-    const gut = prGut(), steps = t.bars * S().stepsPerBar;
+    const gut = prGut(t), steps = t.bars * S().stepsPerBar;
     pr.s = Math.max(0, Math.min(steps - 1, pr.s));
     const rh = H / rows, cw = (W - gut) / steps;
     const yOf = (m) => H - (m - pr.lo + 1) * rh;
     for (let r = 0; r < rows; r++) {
       const m = pr.lo + r, y = yOf(m);
-      g.fillStyle = BLACK.indexOf(m % 12) >= 0 ? 'rgba(0,0,0,0.35)' : 'rgba(233,225,204,0.05)';
+      const dark = t.rows ? r % 2 === 1 : BLACK.indexOf(m % 12) >= 0;
+      g.fillStyle = dark ? 'rgba(0,0,0,0.35)' : 'rgba(233,225,204,0.05)';
       g.fillRect(gut, y, W - gut, rh - 1);
-      g.fillStyle = m % 12 === 0 ? '#e9e1cc' : 'rgba(233,225,204,0.45)';
+      g.fillStyle = t.rows || m % 12 === 0 ? '#e9e1cc' : 'rgba(233,225,204,0.45)';
       g.font = Math.round(Math.min(0.9 * remPx(), rh * 0.75)) + 'px monospace';
-      if (m % 12 === 0 || m === pr.m) g.fillText(noteName(m), 4, y + rh * 0.78);
+      if (t.rows || m % 12 === 0 || m === pr.m) g.fillText(rowName(t, m), 4, y + rh * 0.78);
     }
     for (let k = 0; k <= steps; k++) {
       g.fillStyle = k % 16 === 0 ? 'rgba(233,225,204,0.55)' : k % 4 === 0 ? 'rgba(233,225,204,0.22)' : 'rgba(233,225,204,0.07)';
@@ -480,10 +491,16 @@
     };
     (t.patterns[t.edit] || []).forEach((n, k) => {
       if (n.m < pr.lo || n.m >= pr.lo + rows) return;
-      g.globalAlpha = gr && (gr.kind === 'notes' || (n.s === gr.n0.s && n.m === gr.n0.m)) ? 0.3 : 1;   // being dragged: faint where it was
+      // being dragged: faint where it was; otherwise as bright as it is loud
+      g.globalAlpha = (gr && (gr.kind === 'notes' || (n.s === gr.n0.s && n.m === gr.n0.m)) ? 0.3 : 1) * (0.35 + 0.65 * (n.vel == null ? 1 : n.vel));
       g.fillStyle = letterColor(t.edit); drawNote(n);
       g.fillStyle = 'rgba(20,21,18,0.6)';
       g.fillRect(gut + n.s * cw + 1, yOf(n.m) + 1, 3, rh - 3);
+      if (n.sl) {                                     // an 808 slide: a white ramp into the note
+        const x0 = gut + n.s * cw + 1, y0 = yOf(n.m) + 1;
+        g.globalAlpha = 1; g.fillStyle = '#ffffff';
+        g.beginPath(); g.moveTo(x0, y0 + rh - 3); g.lineTo(x0 + Math.min(cw, rh) * 0.9, y0); g.lineTo(x0 + Math.min(cw, rh) * 0.9, y0 + rh - 3); g.closePath(); g.fill();
+      }
     });
     g.globalAlpha = 1;
     if (gr) gr.ghost().forEach(n => {
@@ -498,7 +515,8 @@
     }
     const i = noteAt(t, pr.s, pr.m);
     const bar = Math.floor(pr.s / 16) + 1, beat = Math.floor((pr.s % 16) / 4) + 1, six = pr.s % 4 + 1;
-    $('prinfo').textContent = `${noteName(pr.m)} · bar ${bar} beat ${beat}.${six} · ` +
+    const nn = i >= 0 ? t.patterns[t.edit][i] : null;
+    $('prinfo').textContent = `${rowName(t, pr.m)}${nn ? ` · ${Math.round((nn.vel == null ? 1 : nn.vel) * 100)}% loud${nn.sl ? ' · slides in' : ''}` : ''} · bar ${bar} beat ${beat}.${six} · ` +
       (i >= 0 ? `note here, ${lenName(t.patterns[t.edit][i].l)} long — ✕ removes it` + helpText(' · {shorter}/{longer} shorter / longer · {hold-l2} to move it') : `empty — ✕ adds a ${lenName(pr.len)} note` + helpText(' · {shorter}/{longer} new notes shorter / longer')) +
       ` · pattern ${LET[t.edit]}${t.edit !== t.live && S().transport.mode === 'pattern' ? ` (playing ${LET[t.live]})` : ''}`;
   }
@@ -517,7 +535,7 @@
     const at = { s: pr.s, m: pr.m, len: pr.len, track: t0.id };
     return edit('notes.set', () => {
       const t = track(at.track); if (!t || t.kind !== 'synth') return null;
-      const notes = (t.patterns[t.edit] || []).map(n => ({ s: n.s, m: n.m, l: n.l, vel: n.vel }));
+      const notes = (t.patterns[t.edit] || []).map(n => ({ s: n.s, m: n.m, l: n.l, vel: n.vel, sl: n.sl, pan: n.pan }));
       const i = noteAt(t, at.s, at.m);
       const steps = t.bars * S().stepsPerBar;
       if (i >= 0) notes.splice(i, 1);
@@ -533,7 +551,7 @@
       const tt = track(at.track); if (!tt) return null;
       const i = noteAt(tt, at.s, at.m); if (i < 0) return null;
       const steps = tt.bars * S().stepsPerBar;
-      const notes = tt.patterns[tt.edit].map(n => ({ s: n.s, m: n.m, l: n.l, vel: n.vel }));
+      const notes = tt.patterns[tt.edit].map(n => ({ s: n.s, m: n.m, l: n.l, vel: n.vel, sl: n.sl, pan: n.pan }));
       const n = notes[i];
       const l = Math.max(1, Math.min(steps - n.s, n.l + sign));
       if (l === n.l) return null;
@@ -557,7 +575,7 @@
     if (v === t.edit) pr.m = Math.max(12, Math.min(108, pr.m + by));
     return edit('notes.set', () => {
       const tt = track(t.id); if (!tt) return null;
-      return { track: tt.id, v: v, notes: (tt.patterns[v] || []).map(n => ({ s: n.s, m: Math.max(0, Math.min(127, n.m + by)), l: n.l, vel: n.vel })) };
+      return { track: tt.id, v: v, notes: (tt.patterns[v] || []).map(n => ({ s: n.s, m: Math.max(0, Math.min(127, n.m + by)), l: n.l, vel: n.vel, sl: n.sl, pan: n.pan })) };
     }).then(r => r && r.ok && toast(`${t.name} ${LET[v]}: ${by > 0 ? 'up' : 'down'} ${Math.abs(by) === 12 ? 'an octave' : Math.abs(by) === 1 ? 'a semitone' : Math.abs(by) + ' semitones'}.`));
   }
   /** Transpose whatever instrument / letter you're on (a letter: that letter; anywhere else: the letter being edited). */
@@ -569,6 +587,20 @@
   }
 
   // ── Mixer ──
+  // The shared reverb and delay (the Studio's "Reverb & delay" window): what each knob is called and how it steps.
+  const FX = {
+    reverbSize: { name: 'Size', fmt: v => v.toFixed(1) + 's', step: (v, d) => Math.round(Math.max(0.2, Math.min(6, v + d * 0.2)) * 10) / 10 },
+    reverbDecay: { name: 'Fade', fmt: v => v.toFixed(1), step: (v, d) => Math.round(Math.max(0.3, Math.min(8, v + d * 0.2)) * 10) / 10 },
+    reverbTone: { name: 'Tone', fmt: v => (v >= 1000 ? (v / 1000).toFixed(1) + 'k' : Math.round(v)) + 'Hz', step: (v, d) => Math.round(Math.max(200, Math.min(16000, v * (d > 0 ? 1.15 : 1 / 1.15))) / 50) * 50 },
+    delayDivision: { name: 'Time', fmt: v => { const x = (S().mixer.divisions || []).find(q => Math.abs(q.beats - v) < 0.001); return x ? x.label : v + ' beats'; },
+      step: (v, d) => { const list = (S().mixer.divisions || []).map(q => q.beats); if (!list.length) return v; const i = list.findIndex(b => Math.abs(b - v) < 0.001); return list[Math.max(0, Math.min(list.length - 1, (i < 0 ? 1 : i) + d))]; } },
+    delayFeedback: { name: 'Repeats', fmt: v => Math.round(v * 100) + '%', step: (v, d) => Math.round(Math.max(0, Math.min(0.92, v + d * 0.04)) * 100) / 100 },
+    delayTone: { name: 'Tone', fmt: v => (v >= 1000 ? (v / 1000).toFixed(1) + 'k' : Math.round(v)) + 'Hz', step: (v, d) => Math.round(Math.max(200, Math.min(16000, v * (d > 0 ? 1.15 : 1 / 1.15))) / 50) * 50 }
+  };
+  function fxButton(k) {
+    const v = S().mixer.fx[k];
+    return `<button class="f fxb" data-key="mx:fx:${k}" data-act="fx" data-fx="${k}" data-help="fx">${FX[k].name} <b>${esc(FX[k].fmt(v))}</b></button>`;
+  }
   VIEWS.mixer = function () {
     const s = S();
     const strips = s.tracks.map(t => {
@@ -577,13 +609,18 @@
       const pan = Math.round((c.pan || 0) * 100);
       return `<div class="mstrip${t.id === selTrack ? ' sel' : ''}">${nameButton(t, 'mx', 'mname')}` +
              `<button class="f pan" data-key="mx:p:${t.id}" data-act="pan" data-track="${t.id}" data-help="pan" aria-label="${esc(t.name)} pan">${pan === 0 ? 'C' : pan < 0 ? 'L' + (-pan) : 'R' + pan}</button>` +
+             `<button class="f send" data-key="mx:r:${t.id}" data-act="rev" data-track="${t.id}" data-help="send">Rev ${Math.round((c.reverb || 0) * 100)}%</button>` +
+             `<button class="f send" data-key="mx:d:${t.id}" data-act="dly" data-track="${t.id}" data-help="send">Dly ${Math.round((c.delay || 0) * 100)}%</button>` +
              `<button class="f fader" data-key="mx:v:${t.id}" data-act="vol" data-track="${t.id}" data-help="fader" aria-label="${esc(t.name)} volume ${pct}%"><span class="fill" style="height:${Math.min(100, c.volume / 1.5 * 100)}%"></span><span class="val">${pct}%</span></button>` +
              `<div class="mms">${msButtons(t, 'mx')}</div></div>`;
     }).join('');
     const mp = Math.round(s.mixer.master * 100);
     const master = `<div class="mstrip master"><div class="mname">Master</div><div class="pan blank"></div>` +
       `<button class="f fader" data-key="mx:master" data-act="master" data-help="fader" aria-label="Master volume ${mp}%"><span class="fill" style="height:${Math.min(100, s.mixer.master / 1.5 * 100)}%"></span><span class="val">${mp}%</span></button></div>`;
-    return `<div class="mixer">${strips}${master}</div><div class="mfoot"><button class="f" data-key="mx:clear" data-act="clearsolo">Clear solo</button><span class="note">${esc(helpText('✕ on a fader or pan, then ↕ / ↔ moves it, ✕ again to keep it · {l3} mute · {r3} solo · {l2}/{r2} previous / next channel.', 'mixer'))}</span></div>`;
+    const fx = s.mixer.fx;
+    const fxRow = fx ? '<div class="mfx"><span class="mfxl">Reverb</span>' + ['reverbSize', 'reverbDecay', 'reverbTone'].map(fxButton).join('') +
+      '<span class="mfxl">Delay</span>' + ['delayDivision', 'delayFeedback', 'delayTone'].map(fxButton).join('') + '</div>' : '';
+    return `<div class="mixer">${strips}${master}</div>${fxRow}<div class="mfoot"><button class="f" data-key="mx:clear" data-act="clearsolo">Clear solo</button><span class="note">${esc(helpText('✕ on a fader or pan, then ↕ / ↔ moves it, ✕ again to keep it · {l3} mute · {r3} solo · {l2}/{r2} previous / next channel.', 'mixer'))}</span></div>`;
   };
 
   // ════════════════ pop-ups: menus, pickers, on-screen keyboard ════════════════
@@ -751,12 +788,28 @@
     openMenu(`Section "${sec.name}"`, menu());
     overlay.refresh = menu;
   }
+  const hitVol = (d) => { const t = track(d.track); const x = t && t.vols && t.vols[+d.v] && t.vols[+d.v][+d.i]; return x == null ? null : x; };
   function stepMenu(d) {
     const cur = +d.code;
     openMenu('Hit type', [
       { items: [0, 1, 2, 3].map(c => ({ label: HIT_NAME[c], key: 'h' + c, on: c === cur, run: () => edit('drums.setStep', { track: d.track, v: +d.v, i: +d.i, code: c }) })) },
       { label: 'Rolls (2–4 quick hits in one step)', items: [22, 32, 42, 21, 31, 41, 23, 33, 43].map(c => ({ label: HIT_NAME[c], key: 'h' + c, on: c === cur, run: () => edit('drums.setStep', { track: d.track, v: +d.v, i: +d.i, code: c }) })) }
-    ]);
+    ].concat(cur ? [{ label: 'This hit\'s own volume', items: [0.25, 0.5, 0.75, 1, 1.15, 1.3].map(x => ({ label: Math.round(x * 100) + '%', key: 'hv' + x,
+        on: hitVol(d) != null && Math.abs(hitVol(d) - x) < 0.03, run: () => edit('drums.setStepVol', { track: d.track, v: +d.v, i: +d.i, value: x }) }))
+        .concat([{ label: 'As loud as its type (soft / hit / accent)', key: 'hvx', on: hitVol(d) == null, run: () => edit('drums.setStepVol', { track: d.track, v: +d.v, i: +d.i, value: null }) }]) }] : []));
+  }
+  /** Change one note (its slide, its volume): fn(note) returns what to change. */
+  function noteSet(trackId, i0, fn) {
+    const t0 = track(trackId); const n0 = t0 && t0.patterns[t0.edit][i0]; if (!n0) return;
+    const at = { s: n0.s, m: n0.m };
+    return edit('notes.set', () => {
+      const tt = track(trackId); if (!tt) return null;
+      const notes = (tt.patterns[tt.edit] || []).map(n => ({ s: n.s, m: n.m, l: n.l, vel: n.vel, sl: n.sl, pan: n.pan }));
+      const k = notes.findIndex(n => n.s === at.s && n.m === at.m); if (k < 0) return null;
+      Object.assign(notes[k], fn(notes[k]));
+      if (!notes[k].sl) delete notes[k].sl;
+      return { track: tt.id, v: tt.edit, notes: notes };
+    }).then(() => { if (overlay && overlay.refresh) { overlay.groups = overlay.refresh(); paintOverlay(focusKey()); } });
   }
   function pianoMenu(t) {
     const ni = noteAt(t, pr.s, pr.m);
@@ -766,7 +819,11 @@
       { label: 'Shorter', keep: true, run: () => prResize(-1) },
       { label: 'Duplicate it', sub: '□', run: () => duplicateNote() },
       { label: 'Delete it', danger: true, run: () => prToggle() }
-    ] }];
+    ].concat(t.slide ? [{ label: t.patterns[t.edit][ni].sl ? 'Slide into it: ON (✕ turns it off)' : 'Slide into it (808 glide)', keep: true,
+        run: () => noteSet(t.id, ni, n => ({ sl: !n.sl })) }] : []) },
+      { label: 'This note\'s volume', items: [0.2, 0.4, 0.6, 0.8, 1].map(x => ({ label: Math.round(x * 100) + '%', key: 'nv' + x, keep: true,
+        on: Math.abs(((t.patterns[t.edit][ni] || {}).vel == null ? 1 : t.patterns[t.edit][ni].vel) - x) < 0.05,
+        run: () => noteSet(t.id, ni, () => ({ vel: x })) })) }];
     openMenu(`${t.name} — pattern ${LET[t.edit]}`, noteGroup.concat([
       { label: 'New note length', items: LENS.map(l => ({ label: lenName(l), key: 'n' + l, on: l === pr.len, run: () => { pr.len = l; render(); } })) },
       { label: 'Move the whole pattern', items: [
@@ -1059,6 +1116,8 @@
     track: '✕ Track menu · {l1} Copy the whole instrument (A–D) · {r1} Paste onto this one · {tup}/{tdown} Transpose · {hold-l2} ↕ move the track · {l3} Mute · {r3} Solo',
     sec: '✕ Section menu · {hold-l2} ↔ move it, L1/R1 shorter/longer · {l2}/{r2} Section',
     fader: '✕ or {hold-l2}, then ↕ Volume · {shorter}/{longer} Quieter / louder · {l2}/{r2} Next instrument · {square} Reset · {l3} Mute · {r3} Solo',
+    send: '✕ or {hold-l2}, then ↕ How much of this instrument goes into the reverb / delay · {shorter}/{longer} Less / more',
+    fx: '✕ or {hold-l2}, then ↕ Change the shared reverb / delay (every instrument that sends to it) · {shorter}/{longer} Less / more',
     pan: '✕ or {hold-l2}, then ↔ Pan · {shorter}/{longer} Left / right · {l2}/{r2} Next instrument · {square} Centre',
     bpm: '✕ or {hold-l2}, then ↕ Tempo · {shorter}/{longer} Slower / faster · {options} Play / Stop',
     swing: '✕ or {hold-l2}, then ↕ Swing · {shorter}/{longer} Less / more',
@@ -1237,7 +1296,7 @@
       case 'refresh': songList = null; return render();
       case 'tpl': return openTemplate(d.id);
       case 'open': return songList && openSong(songList.names[+d.i]);
-      case 'bpm': case 'swing': case 'vol': case 'master': case 'pan': return grabStart(false);   // ↕ / ↔ change it, ✕ or ○ done
+      case 'bpm': case 'swing': case 'vol': case 'master': case 'pan': case 'rev': case 'dly': case 'fx': return grabStart(false);   // ↕ / ↔ change it, ✕ or ○ done
       case 'recsong': return recSong();
       case 'mute': return cmd('mixer.setMute', { track: d.track, on: !(chan(d.track) || {}).muted });
       case 'solo': return cmd('mixer.setSolo', { track: d.track, on: !(chan(d.track) || {}).soloed });
@@ -1388,7 +1447,7 @@
       case 'prgrid': g = (t = prTrack()) && grabNotes(t); break;
       case 'step': g = t && grabStep(t, +d.v, +d.i); break;
       case 'letter': g = t && t.patterns && grabLetter(t, +d.v); break;
-      case 'vol': case 'master': case 'pan': case 'bpm': case 'swing': g = grabValue(d); break;
+      case 'vol': case 'master': case 'pan': case 'bpm': case 'swing': case 'rev': case 'dly': case 'fx': g = grabValue(d); break;
       case 'secmenu': g = grabSection(d.sec); break;
       case 'trackmenu': g = t && grabTrack(t); break;
     }
@@ -1466,7 +1525,7 @@
     const i = noteAt(t, pr.s, pr.m);
     if (i >= 0) {
       const n0 = t.patterns[v][i];
-      const g = { kind: 'note', track: t.id, v: v, i: i, n0: { s: n0.s, m: n0.m, l: n0.l, vel: n0.vel }, ds: 0, dm: 0, dl: 0 };
+      const g = { kind: 'note', track: t.id, v: v, i: i, n0: { s: n0.s, m: n0.m, l: n0.l, vel: n0.vel, sl: n0.sl, pan: n0.pan }, ds: 0, dm: 0, dl: 0 };
       const fit = () => {
         g.ds = Math.max(-g.n0.s, Math.min(steps - g.n0.s - 1, g.ds));
         g.dm = Math.max(12 - g.n0.m, Math.min(108 - g.n0.m, g.dm));
@@ -1483,9 +1542,9 @@
         if (!g.ds && !g.dm && !g.dl) return;
         return edit('notes.set', () => {
           const tt = track(t.id); if (!tt) return null;
-          const notes = (tt.patterns[v] || []).map(n => ({ s: n.s, m: n.m, l: n.l, vel: n.vel }));
+          const notes = (tt.patterns[v] || []).map(n => ({ s: n.s, m: n.m, l: n.l, vel: n.vel, sl: n.sl, pan: n.pan }));
           const k = notes.findIndex(n => n.s === g.n0.s && n.m === g.n0.m); if (k < 0) return null;
-          notes[k] = { s: g.n0.s + g.ds, m: g.n0.m + g.dm, l: g.n0.l + g.dl, vel: g.n0.vel };
+          notes[k] = { s: g.n0.s + g.ds, m: g.n0.m + g.dm, l: g.n0.l + g.dl, vel: g.n0.vel, sl: g.n0.sl, pan: g.n0.pan };
           return { track: t.id, v: v, notes: notes, audition: g.dm ? g.n0.m + g.dm : undefined };
         });
       };
@@ -1495,7 +1554,7 @@
     const g = { kind: 'notes', track: t.id, v: v, ds: 0, dm: 0 };
     const shifted = () => (track(t.id).patterns[v] || []).map(n => {
       const s = ((n.s + g.ds) % steps + steps) % steps;
-      return { s: s, m: Math.max(0, Math.min(127, n.m + g.dm)), l: Math.max(1, Math.min(n.l, steps - s)), vel: n.vel };
+      return { s: s, m: Math.max(0, Math.min(127, n.m + g.dm)), l: Math.max(1, Math.min(n.l, steps - s)), vel: n.vel, sl: n.sl, pan: n.pan };
     });
     g.move = (dir) => { if (dir === 'left') g.ds--; if (dir === 'right') g.ds++; if (dir === 'up') g.dm++; if (dir === 'down') g.dm--; drawPiano(); help(); };
     g.ghost = shifted;
@@ -1546,7 +1605,7 @@
       return edit('notes.set', () => {
         const tt = track(t.id); if (!tt) return null;
         const p = tt.patterns[v] || []; if (!p.length) return null;
-        return { track: t.id, v: v, notes: p.map(n => ({ s: n.s, m: Math.max(0, Math.min(127, n.m + by)), l: n.l, vel: n.vel })) };
+        return { track: t.id, v: v, notes: p.map(n => ({ s: n.s, m: Math.max(0, Math.min(127, n.m + by)), l: n.l, vel: n.vel, sl: n.sl, pan: n.pan })) };
       }).then(r => r && r.ok && toast(`${LET[v]} of ${t.name} ${by > 0 ? 'up' : 'down'} a semitone.`));
     };
     g.label = () => (g.to === v
@@ -1558,6 +1617,7 @@
     };
     return g;
   }
+  let fxKey = null;                    // which shared effect knob a value grab is on
   function adjustValue(act, trackId, sign) {
     const s = S(); if (!s) return;
     switch (act) {
@@ -1566,10 +1626,15 @@
       case 'vol': { const c = chan(trackId); if (!c) return; return cmd('mixer.setVolume', { track: c.id, value: Math.round(Math.max(0, Math.min(1.5, c.volume + sign * 0.05)) * 100) / 100 }); }
       case 'master': return cmd('mixer.setMaster', { value: Math.round(Math.max(0, Math.min(1.5, s.mixer.master + sign * 0.05)) * 100) / 100 });
       case 'pan': { const c = chan(trackId); if (!c) return; return cmd('mixer.setPan', { track: c.id, value: Math.round(Math.max(-1, Math.min(1, (c.pan || 0) + sign * 0.1)) * 10) / 10 }); }
+      case 'rev': case 'dly': { const c = chan(trackId); if (!c) return; const which = act === 'rev' ? 'reverb' : 'delay';
+        return cmd('mixer.setSend', { track: c.id, which: which, value: Math.round(Math.max(0, Math.min(1, (c[which] || 0) + sign * 0.05)) * 100) / 100 }); }
+      case 'fx': { const k = fxKey; const fx = s.mixer.fx; if (!fx || !FX[k]) return; return cmd('fx.set', { key: k, value: FX[k].step(fx[k], sign) }); }
     }
   }
   function grabValue(d) {
-    const name = { vol: 'Volume', master: 'Master volume', pan: 'Pan', bpm: 'Tempo', swing: 'Swing' }[d.act];
+    if (d.act === 'fx') fxKey = d.fx;
+    const name = { vol: 'Volume', master: 'Master volume', pan: 'Pan', bpm: 'Tempo', swing: 'Swing', rev: 'Reverb on this instrument', dly: 'Delay on this instrument',
+                   fx: d.fx && FX[d.fx] ? (d.fx.indexOf('reverb') === 0 ? 'Reverb ' : 'Delay ') + FX[d.fx].name.toLowerCase() : 'Effect' }[d.act];
     const g = { kind: 'value', act: d.act, track: d.track };
     g.move = (dir) => adjustValue(d.act, d.track, (dir === 'up' || dir === 'right') ? 1 : -1);
     g.label = () => `${name}: ↕ or ↔ to change`;
@@ -1600,7 +1665,7 @@
     const p = t.patterns[v] || [];
     return t.kind === 'drum'
       ? { kind: 'pattern', trackKind: 'drum', bars: t.bars, steps: p.slice(), label: `${t.name} ${LET[v]}` }
-      : { kind: 'pattern', trackKind: 'synth', bars: t.bars, notes: p.map(n => ({ s: n.s, m: n.m, l: n.l, vel: n.vel })), label: `${t.name} ${LET[v]}` };
+      : { kind: 'pattern', trackKind: 'synth', bars: t.bars, notes: p.map(n => ({ s: n.s, m: n.m, l: n.l, vel: n.vel, sl: n.sl, pan: n.pan })), label: `${t.name} ${LET[v]}` };
   }
   function copy() {
     const d = dataOf(); let t = d.track ? track(d.track) : null;
@@ -1660,7 +1725,7 @@
       return edit('notes.set', () => {
         const tt = track(t.id); if (!tt) return null;
         const steps = tt.bars * S().stepsPerBar;
-        const notes = (tt.patterns[tt.edit] || []).map(n => ({ s: n.s, m: n.m, l: n.l, vel: n.vel }));
+        const notes = (tt.patterns[tt.edit] || []).map(n => ({ s: n.s, m: n.m, l: n.l, vel: n.vel, sl: n.sl, pan: n.pan }));
         notes.push({ s: at.s, m: at.m, l: Math.max(1, Math.min(clip.l, steps - at.s)), vel: clip.vel });
         return { track: tt.id, v: tt.edit, notes: notes, audition: at.m };
       });
@@ -1724,7 +1789,7 @@
     if (i < 0) return toast('□ duplicates the note under the cursor — move onto a note (LT/RT jump between them).');
     const n = t.patterns[t.edit][i]; const steps = t.bars * S().stepsPerBar;
     if (n.s + n.l >= steps) return toast('No room after this note.');
-    const at = { s: n.s + n.l, m: n.m, l: Math.min(n.l, steps - n.s - n.l), vel: n.vel };
+    const at = { s: n.s + n.l, m: n.m, l: Math.min(n.l, steps - n.s - n.l), vel: n.vel, sl: n.sl, pan: n.pan };
     return edit('notes.set', () => {
       const tt = track(t.id); if (!tt) return null;
       const notes = (tt.patterns[tt.edit] || []).map(x => ({ s: x.s, m: x.m, l: x.l, vel: x.vel }));
@@ -1871,7 +1936,8 @@
     const a = document.activeElement; const d = (a && a.dataset) || {};
     if (d.act === 'prgrid' || d.act === 'prlen') return prResize(sign);
     if (d.act === 'step') return adjustStep(d.track, +d.v, +d.i, sign);
-    if (['bpm', 'swing', 'vol', 'master', 'pan'].indexOf(d.act) >= 0) return adjustValue(d.act, d.track, sign);
+    if (d.act === 'fx') fxKey = d.fx;
+    if (['bpm', 'swing', 'vol', 'master', 'pan', 'rev', 'dly', 'fx'].indexOf(d.act) >= 0) return adjustValue(d.act, d.track, sign);
     toast('Shorter / longer works on notes, hits, faders, pan, tempo and swing.');
   }
 
@@ -2041,7 +2107,7 @@
       const t = prTrack(); const i = t ? playIndex(t, t.edit, st) : -1;
       if (pp.hidden !== (i < 0)) pp.hidden = i < 0;
       if (i >= 0) {
-        const box = pp.parentNode; const gut = prGut(); const steps = t.bars * spb;
+        const box = pp.parentNode; const gut = prGut(t); const steps = t.bars * spb;
         const left = Math.round(gut + i * (box.clientWidth - gut) / steps) + 'px';
         if (pp.style.left !== left) pp.style.left = left;
       }
@@ -2164,7 +2230,7 @@
     if (e.detail === 0) return;
     if (el.classList.contains('prgrid')) {
       const cv = $('prc'); const t = prTrack(); if (!cv || !t) return;
-      const rc = cv.getBoundingClientRect(); const gut = prGut(), steps = t.bars * S().stepsPerBar;
+      const rc = cv.getBoundingClientRect(); const gut = prGut(t), steps = t.bars * S().stepsPerBar;
       if (e.clientX - rc.left < gut) return;
       pr.s = Math.max(0, Math.min(steps - 1, Math.floor((e.clientX - rc.left - gut) / ((rc.width - gut) / steps))));
       pr.m = pr.lo + Math.floor((rc.bottom - e.clientY) / (rc.height / (pr.rows || 24)));

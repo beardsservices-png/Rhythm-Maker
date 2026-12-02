@@ -41,18 +41,29 @@ const TvLink = (() => {
   function trackDto(t) {
     const out = { id: t.id, kind: t.kind, name: t.name, bars: t.bars, live: t.live, edit: t.edit,
                   pending: t.pending, sound: soundLabel(t), lockLane: !!t.lockLane };
-    if (t.kind === 'synth') out.instrument = t.instrument;
+    if (t.kind === 'synth') {
+      out.instrument = t.instrument;
+      out.slide = Instruments.hasSlide(t.instrument);                // the 808 can glide into a note
+      if (Instruments.isKit(t.instrument)) {                        // a drum kit: every row is a named drum
+        const [lo, hi] = Instruments.range(t.instrument);
+        out.rows = { lo: lo, names: Array.from({ length: hi - lo + 1 }, (_, i) => Instruments.rowLabel(t.instrument, lo + i)) };
+      }
+    }
     if (t.patterns) {
       out.patterns = t.patterns.map(p => t.kind === 'drum'
         ? p.map(x => Project.codeOf(x))           // 0 off · 1 soft · 2 hit · 3 accent · tens digit = roll
-        : p.map(n => ({ s: n.s, m: n.m, l: n.l, vel: n.vel == null ? 1 : n.vel })));
+        : p.map(n => { const o = { s: n.s, m: n.m, l: n.l, vel: n.vel == null ? 1 : n.vel }; if (n.sl) o.sl = true; if (n.pan) o.pan = n.pan; return o; }));
+      if (t.kind === 'drum') out.vols = t.patterns.map(p => p.map(x => (x && typeof x === 'object' && x.v != null) ? x.v : null));   // a hit's own volume
       out.filled = t.patterns.map(p => t.kind === 'drum' ? p.some(Boolean) : p.length > 0);
     }
     return out;
   }
   function mixerDto() {
     return { master: Math.round(Mixer.getMasterVolume() * 100) / 100,
-             channels: Mixer.snapshot().map(c => ({ id: c.id, volume: c.volume, pan: c.pan, muted: c.muted, soloed: c.soloed, audible: c.audible })) };
+             channels: Mixer.snapshot().map(c => ({ id: c.id, volume: c.volume, pan: c.pan, muted: c.muted, soloed: c.soloed, audible: c.audible,
+                                                    reverb: c.reverb || 0, delay: c.delay || 0 })),
+             fx: typeof Effects !== 'undefined' ? Effects.getParams() : null,
+             divisions: typeof Effects !== 'undefined' ? Effects.DIVISIONS : [] };
   }
   function transportDto() {
     const s = Transport.getState();
@@ -301,6 +312,21 @@ const TvLink = (() => {
     'mixer.setMute': (p) => { const t = mixerChannel(p); Mixer.setMuted(t.id, needBool(p.on, 'on')); },
     'mixer.setSolo': (p) => { const t = mixerChannel(p); Mixer.setSoloed(t.id, needBool(p.on, 'on')); },
     'mixer.clearSolo': () => { Mixer.clearSolo(); },
+    'mixer.setSend': (p) => {
+      const t = mixerChannel(p);
+      if (p.which !== 'reverb' && p.which !== 'delay') throw new CmdError('BAD_PAYLOAD', 'which is reverb or delay.');
+      Mixer.setSend(t.id, p.which, needNum(p.value, 0, 1, 'value'));
+    },
+    // The shared reverb and delay (the Studio's "Reverb & delay" window).
+    'fx.set': (p) => {
+      const keys = ['reverbSize', 'reverbDecay', 'reverbTone', 'delayDivision', 'delayFeedback', 'delayTone'];
+      if (keys.indexOf(p.key) < 0) throw new CmdError('BAD_PAYLOAD', 'Unknown effect setting.');
+      if (typeof p.value !== 'number' || !isFinite(p.value)) throw new CmdError('BAD_PAYLOAD', 'value must be a number.');
+      Effects.set(p.key, p.value);
+      if (p.key === 'delayDivision') Effects.syncDelayToTempo();
+      window.dispatchEvent(new CustomEvent('bhs:apply-fx', { detail: { fx: Effects.serialize() } }));   // the PC's panel shows it too
+      setTimeout(() => sendScope('mixer', mixerDto()), 30);
+    },
 
     // ── tracks ──
     'track.add': async (p) => {
@@ -381,7 +407,9 @@ const TvLink = (() => {
         const notes = p.notes.map(n => {
           if (!n || !isInt(n.s) || !isInt(n.m) || !isInt(n.l) || n.s < 0 || n.s >= len || n.m < 0 || n.m > 127 || n.l < 1) throw new CmdError('BAD_PAYLOAD', 'A note needs whole-number s, m and l inside the pattern.');
           const o = { s: n.s, m: n.m, l: n.l };
-          if (typeof n.vel === 'number' && isFinite(n.vel)) o.vel = n.vel;
+          if (typeof n.vel === 'number' && isFinite(n.vel)) o.vel = Math.max(0.05, Math.min(1, n.vel));
+          if (n.sl === true) o.sl = true;
+          if (typeof n.pan === 'number' && isFinite(n.pan) && n.pan) o.pan = Math.max(-1, Math.min(1, n.pan));
           return o;
         });
         if (t.bars !== p.bars) Project.setTrackBars(t.id, p.bars);
@@ -428,9 +456,21 @@ const TvLink = (() => {
       if (!STEP_CODES.has(p.code)) throw new CmdError('BAD_PAYLOAD', 'Unknown hit type.');
       if (Project.stepLocked(t.id, v, p.i)) throw new CmdError('LOCKED', 'That step is locked.');
       const next = cur.slice();
-      next[p.i] = p.code || false;
+      const was = cur[p.i];
+      next[p.i] = p.code ? (was && typeof was === 'object' && (was.v != null || was.p) ? Object.assign({}, was, { c: p.code }) : p.code) : false;
       Project.setPatternSteps(t.id, v, next);
       if (p.code) hitPreview(t);
+    },
+    // One hit's own volume (null = back to its level), 2 Dec 2026.
+    'drums.setStepVol': (p) => {
+      const t = needTrack(p, 'drum');
+      const v = needLetter(p);
+      const cur = Project.pattern(t.id, v);
+      if (!isInt(p.i) || p.i < 0 || p.i >= cur.length) throw new CmdError('BAD_STEP', `Step must be 0–${cur.length - 1}.`);
+      if (!cur[p.i]) throw new CmdError('BAD_STEP', 'There is no hit on that step.');
+      if (Project.stepLocked(t.id, v, p.i)) throw new CmdError('LOCKED', 'That step is locked.');
+      Project.setStepMix(t.id, v, p.i, { vel: p.value == null ? null : needNum(p.value, 0.05, 1.3, 'value') });
+      hitPreview(t);
     },
 
     // ── piano roll ──
@@ -444,7 +484,9 @@ const TvLink = (() => {
           throw new CmdError('BAD_PAYLOAD', 'A note needs whole-number s, m and l inside the pattern.');
         }
         const o = { s: n.s, m: n.m, l: n.l };
-        if (typeof n.vel === 'number' && isFinite(n.vel)) o.vel = n.vel;
+        if (typeof n.vel === 'number' && isFinite(n.vel)) o.vel = Math.max(0.05, Math.min(1, n.vel));
+        if (n.sl === true) o.sl = true;
+        if (typeof n.pan === 'number' && isFinite(n.pan) && n.pan) o.pan = Math.max(-1, Math.min(1, n.pan));
         return o;
       });
       Project.setNotes(t.id, v, notes);

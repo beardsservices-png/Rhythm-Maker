@@ -77,6 +77,9 @@ time and never queue while disconnected.
 | `pattern.paste` | `track`, `v` 0–3, `bars` 1/2/4/8/16, `steps` (drum codes) or `notes` — **edit** | `Project.setTrackBars` if needed, then `setPatternSteps` / `setNotes` (locks respected) |
 | `voice.start` | `track` (drum or synth) | `VoiceIn.begin`: mic take for the pattern being edited; `NO_MIC` if there is none |
 | `voice.stop` | — | `VoiceIn.end`: taps → hits, hum → notes into that pattern; returns `{count, kind, letter, bars}` |
+| `drums.setStepVol` | `track`, `v`, `i`, `value` 0.05–1.3 or null — **edit** | `Project.setStepMix` (vel); null = back to the hit type's level |
+| `mixer.setSend` | `track`, `which` reverb\|delay, `value` 0–1 | `Mixer.setSend` |
+| `fx.set` | `key` reverbSize\|reverbDecay\|reverbTone\|delayDivision\|delayFeedback\|delayTone, `value` | `Effects.set` (clamped there) |
 | `transport.setBpm` | `bpm` 40–220 | `Project.setBpm` |
 | `transport.setClick` | `on` bool | clicks `#clickBtn` |
 | `transport.setMode` | `mode` `pattern`\|`song` | `Project.setMode` |

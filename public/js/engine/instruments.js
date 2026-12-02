@@ -310,7 +310,23 @@ const Instruments = (() => {
   // 808 stays first (it's the default bass); recordings next; synths after.
   PRESETS.splice(1, 0, ...SAMPLED);
 
+  // A drum kit as an instrument (Brian, 2 Dec 2026): in the piano roll each row is one drum sound, so a whole
+  // beat can be written as notes. One row per sound, kick at the bottom, the 808 hit at the top; every row sounds
+  // (so a MIDI keyboard's keys all play something).
+  const KIT_ROWS = ['kick', 'snare', 'clap', 'rim', 'snap', 'hat', 'openhat', 'crash', 'tom', 'perc', 'shaker', 'tamb', 'cowbell', 'conga', 'bongo', '808'];
+  const KIT_LO = 36;
+  // One of these (Brian, 2 Dec 2026: "we can pick just one"): it plays whatever kit the song is set to, so it always
+  // matches the drum machine.
+  if (typeof DrumKits !== 'undefined') {
+    PRESETS.push({ id: 'drumkit', label: "Drum kit (the song's kit)", group: 'Drum kits', kit: 'song',
+      range: [KIT_LO, KIT_LO + KIT_ROWS.length - 1], knobs: [], defaults: {} });
+  }
+  const kitNow = (p) => p.kit === 'song' ? (typeof Project !== 'undefined' && Project.kit ? Project.kit() : 'trap') : p.kit;
   const byId = (id) => PRESETS.find(p => p.id === id) || PRESETS[0];
+  /** The drum a row plays on a drum-kit instrument, or null. */
+  function rowRole(id, midi) { const p = byId(id); return p.kit ? (KIT_ROWS[midi - KIT_LO] || null) : null; }
+  /** What to call a row in the piano roll: the drum's name on a drum kit, else null (use the note name). */
+  function rowLabel(id, midi) { const r = rowRole(id, midi); return r && typeof DrumKits !== 'undefined' ? DrumKits.roleLabel(r) : null; }
 
   function defaults(id) {
     if (id === '808') return Object.assign({}, typeof Synth808 !== 'undefined' ? Synth808.DEFAULTS : {});
@@ -326,6 +342,12 @@ const Instruments = (() => {
     if (!ac || !dest) return null;
     const vel = velocity == null ? 0.85 : Math.max(0, Math.min(1, velocity));
     let preset = byId(id);
+    if (preset.kit) {                               // a drum kit: the row's drum, struck once
+      const role = rowRole(preset.id, midi);
+      if (role && typeof DrumKits !== 'undefined') DrumKits.hit(ac, dest, { kit: kitNow(preset), role: role }, when, vel * 1.15);
+      const hh = { midi, stopped: false, release() { hh.stopped = true; }, cut() { hh.stopped = true; }, setBend() {}, slideTo() {} };
+      return hh;
+    }
     let p = Object.assign(defaults(preset.id), params || {});
 
     if (preset.sampled) {
@@ -422,6 +444,9 @@ const Instruments = (() => {
     range: (id) => byId(id).range,
     isMono: (id) => !!byId(id).mono,
     isSampled: (id) => !!byId(id).sampled,
+    isKit: (id) => !!byId(id).kit,
+    kitOf: (id) => byId(id).kit ? kitNow(byId(id)) : null,
+    rowLabel, rowRole,
     hasSlide: (id) => !!byId(id).slide,
     defaults, noteOn, mtof
   };

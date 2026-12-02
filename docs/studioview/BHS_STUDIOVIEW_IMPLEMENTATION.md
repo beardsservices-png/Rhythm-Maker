@@ -133,3 +133,10 @@ way is still there (Songs → The PC). This departs from handoff §4.1 on purpos
   use `{job}` tokens resolved by `helpText`. New jobs: shorter / longer (`nudge`), transpose (`transposeHere`), undo / redo.
   L1 on an instrument's name copies A–D; R1 on another pastes all four. ✕ on New notes opens a length picker. Per-screen
   colours via `--wc` on `[data-ws] [data-win] [data-scr]`. `tv.test.js` 143/143.
+- **2 Dec 2026 (later)** — On the TV: each note's volume (△, and brightness), each hit's own volume (△; kept when the
+  hit type changes; a bar inside the step), a volume button on every drum lane and in the piano roll, 808 slide on / off
+  (△ on a note; a white ramp marks it), reverb / delay per instrument on every mixer strip and the shared reverb & delay
+  settings under the mixer. New commands `drums.setStepVol`, `mixer.setSend`, `fx.set`; the snapshot carries notes' `sl`
+  and `pan`, drums' `vols`, `slide`, kit `rows`, sends and `fx` — and every TV note rewrite now keeps `sl` / `pan` (it used
+  to drop them). Also: the 808 drum hit and the drum-kit instrument (named rows on the TV too). `tv.test.js` 158/158.
+

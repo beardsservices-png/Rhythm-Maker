@@ -96,6 +96,10 @@ and **BHS Studio** (`public/studio.html`). See `README.md` for the file map.
   `samples/lib/<id>.mp3`, played on a drum lane as `sound = {kit:'lib', role:<id>}` via
   `Samples.libShot`; loops carry `beats` and are rate-stretched to `Project.bpm()`. `setKit` skips
   lib lanes. + Add instrument is two-level (group ▸ sound). Samples total ~50 MB, lazy-loaded.
+- **808 hit + drum kit instrument (2 Dec 2026, Brian: see the 808 and the drums together):** every kit has an `808`
+  role (`DrumKits.ROLES`, voice `hit808` = the Synth808 voice at A1, held ~0.55 s), so an 808 can be a drum lane beside
+  the kick. The melodic 808 instrument is untouched. One instrument `drumkit` (group *Drum kits*) plays the SONG's kit
+  from the piano roll, one named row per drum (`Instruments.rowLabel/rowRole`, rows 36-51, kick bottom, 808 top).
 - **Per-hit / per-note mix:** a drum step may be `{c, v, p}` (code, volume, pan) —
   set via `Project.setStepMix`, notes carry `vel`/`pan` via `Project.setNoteMix`.
   The sequencer puts a StereoPanner per hit only when pan ≠ 0.

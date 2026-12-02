@@ -463,6 +463,42 @@ const sendWhenFree = (page, c, p, o) => page.evaluate(async ([c, p, o]) => {
     ok('pattern.paste refuses a letter outside A–D', !r.ok);
     await send('transport.setBpm', { bpm: snap.transport.bpm || 90 });
 
+    // 2 Dec 2026: the 808 as a drum hit, one drum-kit instrument, note/hit volume, slide, reverb & delay from the TV
+    r = await send('track.add', { kind: 'drum', role: '808' });
+    const lane808 = r.ok && r.payload && r.payload.track;
+    ok('an 808 drum lane can be added (it sits with the other drums)', !!lane808 && (await st.evaluate((id) => Project.track(id).sound.role, lane808)) === '808');
+    r = await send('track.add', { kind: 'synth', instrument: 'drumkit' });
+    const kitTrack = r.ok && r.payload && r.payload.track;
+    ok('a drum kit can be an instrument in the piano roll', !!kitTrack);
+    const kitDto = (await pcState()).tracks.find(t => t.id === kitTrack);
+    ok('its rows are named drums, kick at the bottom, the 808 at the top', kitDto && kitDto.rows && kitDto.rows.names[0] === 'Kick' && kitDto.rows.names[kitDto.rows.names.length - 1] === '808');
+    await sendEdit('notes.set', { track: kitTrack, v: 0, notes: [{ s: 0, m: 36, l: 1 }, { s: 4, m: 37, l: 1 }, { s: 8, m: 51, l: 2 }] });
+    await sendEdit('drums.setStep', { track: lane808, v: 0, i: 0, code: 2 });
+    const errBefore = errors.length;
+    await send('transport.setMode', { mode: 'pattern' });
+    await send('transport.toggle', {}); await wait(1200); await send('transport.toggle', {});
+    ok('the 808 hit and the drum-kit instrument play without errors', errors.length === errBefore, errors.slice(errBefore).join(' | '));
+    // slide + note volume survive a TV edit; a hit's own volume
+    const bass = (await pcState()).tracks.find(t => t.kind === 'synth' && t.slide);
+    if (bass) {
+      await sendEdit('notes.set', { track: bass.id, v: bass.edit, notes: [{ s: 0, m: 36, l: 2 }, { s: 2, m: 43, l: 2, sl: true, vel: 0.6 }] });
+      ok('an 808 slide and a note volume set from the TV are kept', await st.evaluate(([id, v]) => { const n = Project.pattern(id, v).find(x => x.s === 2); return !!n && n.sl === true && Math.abs(n.vel - 0.6) < 0.01; }, [bass.id, bass.edit]));
+    }
+    r = await sendEdit('drums.setStepVol', { track: lane808, v: 0, i: 0, value: 0.5 });
+    ok('a hit gets its own volume', r.ok && (await st.evaluate((id) => Project.stepInfo(Project.pattern(id, 0)[0]).vel, lane808)) === 0.5);
+    await sendEdit('drums.setStep', { track: lane808, v: 0, i: 0, code: 3 });
+    ok('changing the hit type keeps its own volume', (await st.evaluate((id) => Project.stepInfo(Project.pattern(id, 0)[0]).vel, lane808)) === 0.5);
+    r = await send('mixer.setSend', { track: kitTrack, which: 'reverb', value: 0.4 });
+    ok('reverb on one instrument from the TV', r.ok && (await st.evaluate((id) => Mixer.serialize().tracks[id].reverb, kitTrack)) === 0.4);
+    r = await send('fx.set', { key: 'delayFeedback', value: 0.5 });
+    ok('the shared delay can be changed from the TV', r.ok && (await st.evaluate(() => Effects.getParams().delayFeedback)) === 0.5);
+    r = await send('fx.set', { key: 'nope', value: 1 });
+    ok('an unknown effect setting is refused', !r.ok);
+    await tv.evaluate(() => document.querySelector('[data-ws="mixer"]').focus()); await tv.keyboard.press('Enter');
+    await tv.waitForSelector('.mfx .fxb');
+    ok('the mixer shows reverb / delay on every strip and the shared settings', (await tv.$$eval('.send', e => e.length)) >= 2 && /Repeats 50%/.test(await tv.textContent('.mfx')));
+    await sendEdit('track.remove', { track: kitTrack }); await sendEdit('track.remove', { track: lane808 });
+
     // Sounds and tracks
     const other = cat.instruments.find(x => x.id !== synth.instrument);
     r = await send('track.setInstrument', { track: synth.id, instrument: other.id });

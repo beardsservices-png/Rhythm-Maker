@@ -22,7 +22,7 @@ const TV_COMMANDS = new Set([
   'transport.play', 'transport.stop', 'transport.toggle', 'transport.setBpm', 'transport.setClick', 'song.record',
   'pattern.paste', 'voice.start', 'voice.stop',
   'transport.setMode', 'transport.loopSection',
-  'mixer.setVolume', 'mixer.setPan', 'mixer.setMaster', 'mixer.setMute', 'mixer.setSolo', 'mixer.clearSolo',
+  'mixer.setVolume', 'mixer.setSend', 'fx.set', 'drums.setStepVol', 'mixer.setPan', 'mixer.setMaster', 'mixer.setMute', 'mixer.setSolo', 'mixer.clearSolo',
   'track.add', 'track.remove', 'track.move', 'track.setInstrument', 'track.setDrumSound', 'track.setBars', 'track.preview',
   'pattern.select', 'pattern.edit', 'pattern.clear', 'pattern.copy',
   'drums.toggleStep', 'drums.setStep',

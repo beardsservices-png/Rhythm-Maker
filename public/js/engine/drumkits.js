@@ -27,7 +27,10 @@ const DrumKits = (() => {
     { id: 'tamb',    label: 'Tambourine' },
     { id: 'cowbell', label: 'Cowbell' },
     { id: 'conga',   label: 'Conga' },
-    { id: 'bongo',   label: 'Bongo' }
+    { id: 'bongo',   label: 'Bongo' },
+    // The 808 as a drum hit (Brian, 2 Dec 2026): the 808 bass voice at one fixed note, so it can sit in the
+    // drum machine beside the kick and hats. A melodic 808 line is still the 808 instrument in the piano roll.
+    { id: '808',     label: '808' }
   ];
 
   // The 808's cymbal oscillators — six detuned squares. Run through a
@@ -118,6 +121,8 @@ const DrumKits = (() => {
     bongo:   { f0: 430, f1: 350, decay: 0.12, gain: 0.7 }
   };
   Object.values(KITS).forEach(k => Object.keys(SYNTH_EXTRAS).forEach(r => { if (!k[r]) k[r] = Object.assign({}, SYNTH_EXTRAS[r], k.kick && k.kick.lp ? { lp: k.kick.lp + 1500 } : {}); }));
+  // Every kit's 808 hit: A1 (55 Hz), held about a beat at 90 BPM, then let go.
+  const HIT_808 = { note: 33, hold: 0.55, gain: 0.9 };
 
   // Recorded kits: { sample, gain, decay (cut the tail, s), pitch (semitones) }.
   const HAND = { crash: { sample: 'crash', gain: 0.55 }, snap: { sample: 'snap', gain: 0.8 }, shaker: { sample: 'shaker', gain: 0.6 },
@@ -168,6 +173,7 @@ const DrumKits = (() => {
     rim:     { sample: 'rim-wood', gain: 0.6 }
   }, HAND);
 
+  Object.values(KITS).forEach(k => { if (!k['808']) k['808'] = Object.assign({}, HIT_808); });
   const KIT_ORDER = ['trap', 'boombap', 'house', 'lofi', 'acoustic', 'studio', 'electro', 'boom808', 'live', 'classic'];
 
   // ── shared bits, cached per context (offline renders get their own) ──
@@ -332,7 +338,14 @@ const DrumKits = (() => {
     n.start(t); n.stop(t + 0.2);
   }
 
-  const VOICES = { kick, snare, clap, hat, openhat: hat, perc, tom, rim,
+  function hit808(ac, dest, t, p, vel) {
+    if (typeof Synth808 === 'undefined') return kick(ac, dest, t, KITS.trap.kick, vel);
+    const gain = (p.gain || 0.85) * (0.25 + 0.75 * Math.min(1, vel) * Math.min(1, vel)) * (vel > 1 ? 1.15 : 1);
+    const h = Synth808.renderNote(ac, outFor(ac, dest, p), p.note || 33, Object.assign({}, Synth808.DEFAULTS, { gain: gain }), t);
+    if (h) h.release(t + (p.hold || 0.55));
+  }
+
+  const VOICES = { '808': hit808, kick, snare, clap, hat, openhat: hat, perc, tom, rim,
                    crash: hat, snap: clap, shaker: perc, tamb: perc, cowbell: perc, conga: perc, bongo: tom };
 
   /**

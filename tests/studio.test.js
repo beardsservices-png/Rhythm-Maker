@@ -235,7 +235,7 @@ function sineWav(file) {
     const out = {};
     for (const i of Instruments.list()) {
       const ac = new OfflineAudioContext(1, 44100, 44100);
-      const h = Instruments.noteOn(ac, ac.destination, i.id, i.id === '808' ? 36 : 60, 0.9, 0.01);
+      const h = Instruments.noteOn(ac, ac.destination, i.id, i.id === '808' || Instruments.isKit(i.id) ? 36 : 60, 0.9, 0.01);
       h.release(0.5);
       const b = await ac.startRendering();
       let p = 0; b.getChannelData(0).forEach(v => { p = Math.max(p, Math.abs(v)); });

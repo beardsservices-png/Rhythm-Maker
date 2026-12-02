@@ -509,7 +509,8 @@
     const keyPcs = scalePcs(Project.key());
     const steps = t.bars * SPB;
     let [lo, hi] = Instruments.range(t.instrument);
-    notes.forEach(n => { lo = Math.min(lo, n.m - 2); hi = Math.max(hi, n.m + 2); });
+    const kit = Instruments.isKit && Instruments.isKit(t.instrument);   // a drum kit: one row per drum, named
+    if (!kit) notes.forEach(n => { lo = Math.min(lo, n.m - 2); hi = Math.max(hi, n.m + 2); });
     const rows = hi - lo + 1;
 
     const scroll = el('div', 'roll' + (selectMode ? ' selecting' : ''));
@@ -538,12 +539,13 @@
     body.style.top = topH + 'px';
     body.style.height = rows * RH + 'px';
     for (let m = hi; m >= lo; m--) {
-      const inKey = keyPcs ? keyPcs.includes(((m % 12) + 12) % 12) : null;
-      const r = el('div', 'rrow' + (isBlack(m) ? ' blk' : '') + (m % 12 === 0 ? ' oct' : '') + (Project.rowLocked(t.id, m) ? ' locked' : '') +
-        (inKey === true ? ' inkey' : inKey === false ? ' outkey' : '') + (keyPcs && ((m % 12) + 12) % 12 === keyPcs[0] ? ' keyroot' : ''));
+      const inKey = keyPcs && !kit ? keyPcs.includes(((m % 12) + 12) % 12) : null;
+      const r = el('div', 'rrow' + (kit ? ((hi - m) % 2 ? ' blk' : '') + ' kitrow' : (isBlack(m) ? ' blk' : '') + (m % 12 === 0 ? ' oct' : '')) + (Project.rowLocked(t.id, m) ? ' locked' : '') +
+        (inKey === true ? ' inkey' : inKey === false ? ' outkey' : '') + (keyPcs && !kit && ((m % 12) + 12) % 12 === keyPcs[0] ? ' keyroot' : ''));
       r.style.top = (hi - m) * RH + 'px';
-      const k = el('div', 'rkey', (Project.rowLocked(t.id, m) ? '🔒' : '') + (m % 12 === 0 ? noteName(m) : ''));
-      k.title = noteName(m) + (Project.rowLocked(t.id, m) ? ' — locked row' : '');
+      const rowName = kit ? Instruments.rowLabel(t.instrument, m) : null;
+      const k = el('div', 'rkey' + (kit ? ' kitkey' : ''), (Project.rowLocked(t.id, m) ? '🔒' : '') + (kit ? rowName : m % 12 === 0 ? noteName(m) : ''));
+      k.title = (rowName || noteName(m)) + (Project.rowLocked(t.id, m) ? ' — locked row' : '');
       k.addEventListener('pointerdown', (e) => { e.stopPropagation(); if (lockMode) Project.toggleRowLock(t.id, m); else preview(t, m); });
       r.appendChild(k);
       body.appendChild(r);
@@ -565,7 +567,7 @@
       d.classList.toggle('slide', !!n.sl);
       d.classList.toggle('locked', Project.noteLocked(t.id, n));
       d.classList.toggle('picked', selFor(t).keys.has(n.s + ':' + n.m));
-      d.title = `${noteName(n.m)} · ${n.l} step${n.l === 1 ? '' : 's'}` + (n.sl ? ' · slides in' : '');
+      d.title = `${(kit && Instruments.rowLabel(t.instrument, n.m)) || noteName(n.m)} · ${n.l} step${n.l === 1 ? '' : 's'}` + (n.sl ? ' · slides in' : '');
     };
     const noteEls = [];
     notes.forEach(n => {
