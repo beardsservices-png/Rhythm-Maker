@@ -1219,7 +1219,8 @@
       case 'ctlslot': return ctlPick(d.slot);
       case 'ctlctx': overlay.ctx = d.ctx; paintOverlay(); return focus(document.querySelector(`[data-key="ctlctx:${d.ctx}"]`));
       case 'ctlreset': delete ctlUser[overlay.ctx]; ctlSave(); paintOverlay(); return toast('Back to the standard buttons for ' + CTL_CTXS.find(c => c[0] === overlay.ctx)[1].toLowerCase() + '.');
-      case 'ctlresetall': ctlUser = {}; ctlSave(); paintOverlay(); return toast('Every button is back to the standard layout.');
+      case 'ctlresetall': ctlApply({}, 'Standard'); paintOverlay(); return toast('Every button is back to the standard layout.');
+      case 'ctllayouts': return ctlLayouts();
       case 'ctldone': return closeOverlay();
       case 'osk': return oskKey(d.ch);
       case 'play': return cmd('transport.toggle');
@@ -1750,7 +1751,8 @@
     if (!t || (t.kind !== 'drum' && t.kind !== 'synth')) return toast('Hold RT on a drum lane or an instrument to record into it.');
     recHeld = { track: t.id };
     document.body.classList.add('recording');
-    toast(`● Recording into ${LET[t.edit]} of ${t.name} — ${t.kind === 'drum' ? 'tap or beatbox' : 'hum or sing'}. Let go of RT to stop.`);
+    const stopBy = btnFor('hold-r2') ? 'Let go of ' + btnFor('hold-r2').replace('hold ', '') : btnFor('rectoggle') ? 'Press ' + btnFor('rectoggle') + ' again' : 'Let go';
+    toast(`● Recording into ${LET[t.edit]} of ${t.name} — ${t.kind === 'drum' ? 'tap or beatbox' : 'hum or sing'}. ${stopBy} to stop.`);
     cmd('voice.start', { track: t.id }, { timeout: 20000 }).then(r => { if (!r.ok) { recHeld = null; document.body.classList.remove('recording'); } });
   }
   function recStop() {
@@ -1803,11 +1805,11 @@
     l2: 'Jump back (section, letter, beat, note, channel)', r2: 'Jump forward',
     shorter: 'Shorter / lower (note length, hit, value)', longer: 'Longer / higher',
     l3: 'Mute', r3: 'Solo', options: 'Play / stop', share: 'Next screen', undo: 'Undo', redo: 'Redo',
-    tup: 'Transpose up a semitone', tdown: 'Transpose down a semitone', oup: 'Transpose up an octave', odown: 'Transpose down an octave',
+    rectoggle: 'Record: tap to start, tap again to stop', tup: 'Transpose up a semitone', tdown: 'Transpose down a semitone', oup: 'Transpose up an octave', odown: 'Transpose down an octave',
     'hold-l2': 'Grab and drag (while held)', 'hold-r2': 'Record: hum / tap (while held)', none: 'Nothing'
   };
   const CTL_HOLD_FNS = ['hold-l2', 'hold-r2', 'none'];
-  const CTL_TAP_FNS = ['triangle', 'square', 'l1', 'r1', 'l2', 'r2', 'shorter', 'longer', 'tup', 'tdown', 'oup', 'odown', 'l3', 'r3', 'options', 'share', 'undo', 'redo', 'none'];
+  const CTL_TAP_FNS = ['triangle', 'square', 'l1', 'r1', 'l2', 'r2', 'shorter', 'longer', 'tup', 'tdown', 'oup', 'odown', 'rectoggle', 'l3', 'r3', 'options', 'share', 'undo', 'redo', 'none'];
   const CTL_CTXS = [['all', 'Every screen'], ['arrange', 'Arrange'], ['patterns', 'Patterns'], ['drums', 'Drum machine'], ['piano', 'Piano roll'], ['mixer', 'Mixer']];
   const CTL_DEFAULT = {
     all: { triangle: 'triangle', square: 'square', l1: 'l1', r1: 'r1', l2: 'l2', r2: 'r2', 'hold-l2': 'hold-l2', 'hold-r2': 'hold-r2',
@@ -1816,6 +1818,21 @@
   };
   let ctlUser = (() => { try { return JSON.parse(localStorage.getItem(CTL_KEY)) || {}; } catch (_) { return {}; } })();
   function ctlSave() { try { localStorage.setItem(CTL_KEY, JSON.stringify(ctlUser)); } catch (_) {} }
+  // Ready-made layouts (Brian, 2 Dec 2026: "add presets", like GTA's / Fortnite's) and his own saved ones.
+  const CTL_PRESETS = [
+    { id: 'standard', name: 'Standard', sub: 'LT / RT jump (note length in the piano roll), hold LT drag, hold RT record, L1 / R1 copy / paste', map: {} },
+    { id: 'gadget', name: 'Gadget style', sub: 'like Korg Gadget: □ menu, △ play / stop, Options insert, LT / RT shorter / longer everywhere',
+      map: { all: { square: 'triangle', triangle: 'options', options: 'square', l2: 'shorter', r2: 'longer' } } },
+    { id: 'transpose', name: 'Triggers = transpose', sub: 'LT / RT down / up a semitone; in the piano roll L3 / R3 down / up an octave',
+      map: { all: { l2: 'tdown', r2: 'tup' }, patterns: { l2: 'tdown', r2: 'tup' }, piano: { l2: 'tdown', r2: 'tup', l3: 'odown', r3: 'oup' } } },
+    { id: 'noholds', name: 'No holding', sub: 'LT / RT are plain taps (no waiting); drag from the △ menu; R3 = tap to record, tap to stop (solo: the S button)',
+      map: { all: { 'hold-l2': 'none', 'hold-r2': 'none', r3: 'rectoggle' } } }
+  ];
+  const CTL_SAVED_KEY = 'bhs.tv.controls.saved', CTL_NAME_KEY = 'bhs.tv.controls.name';
+  const ctlSaved = () => { try { return JSON.parse(localStorage.getItem(CTL_SAVED_KEY)) || {}; } catch (_) { return {}; } };
+  const ctlName = () => { try { return localStorage.getItem(CTL_NAME_KEY) || 'Standard'; } catch (_) { return 'Standard'; } };
+  function ctlSetName(n) { try { localStorage.setItem(CTL_NAME_KEY, n); } catch (_) {} }
+  function ctlApply(map, name) { ctlUser = JSON.parse(JSON.stringify(map || {})); ctlSave(); ctlSetName(name); help(); render(); }
   function ctlCtx() { return ws === 'songs' ? 'all' : ws; }
   /** The job a button does on a screen: your choice for that screen, else its default, else your choice for every screen, else the default. */
   function ctlFn(ctx, slot) {
@@ -1892,11 +1909,12 @@
       <rect class="cbtn" x="422" y="160" width="20" height="10" rx="4"/><rect class="cbtn" x="558" y="160" width="20" height="10" rx="4"/>`;
     const padG = `<g transform="translate(${OX} 0)">${pad}</g>`;
     const tabs = CTL_CTXS.map(([id, name]) => `<button class="f ctab${id === o.ctx ? ' on' : ''}" data-key="ctlctx:${id}" data-act="ctlctx" data-ctx="${id}" data-help="ov">${esc(name)}</button>`).join('');
-    box.innerHTML = `<div class="ov ctl"><h2>Controller</h2>
+    box.innerHTML = `<div class="ov ctl"><h2>Controller <small class="cname">Layout: ${esc(ctlName())}</small></h2>
       <div class="ctabs">${tabs}</div>
       <div class="cmap"><svg viewBox="0 0 ${W} ${H}" aria-hidden="true">${padG}${lines}</svg>${labels}</div>
       <p class="guidelast" id="guideLast">Press any button to find it · ✕ on a job to change it · amber = your choice</p>
       <div class="cfoot"><button class="f" data-key="ctl:reset" data-act="ctlreset" data-help="ov">Reset ${esc(CTL_CTXS.find(c => c[0] === o.ctx)[1].toLowerCase())}</button>
+      <button class="f primary" data-key="ctl:layouts" data-act="ctllayouts" data-help="ov">Layouts…</button>
       <button class="f" data-key="ctl:resetall" data-act="ctlresetall" data-help="ov">Reset everything</button>
       <button class="f" data-key="ctl:done" data-act="ctldone" data-help="ov">Done</button></div></div>`;
     const want = o.focusSlot ? box.querySelector(`[data-key="ctl:${o.focusSlot}"]`) : null;
@@ -1914,10 +1932,30 @@
     const ctxName = CTL_CTXS.find(c => c[0] === ctx)[1];
     const back = o.back;
     const list = (sl.hold ? CTL_HOLD_FNS : CTL_TAP_FNS).map(fn => ({ label: CTL_FNS[fn], key: fn, on: fn === cur,
-      keep: true, run: () => { (ctlUser[ctx] = ctlUser[ctx] || {})[slot] = fn; ctlSave(); overlay = null; controlsScreen(ctx, slot, back); } }));
+      keep: true, run: () => { (ctlUser[ctx] = ctlUser[ctx] || {})[slot] = fn; ctlSave(); if (!/ \(changed\)$/.test(ctlName())) ctlSetName(ctlName() + ' (changed)');
+        overlay = null; controlsScreen(ctx, slot, back); } }));
     openMenu(`${sl.name} — ${ctxName}`, [{ items: list }], { list: true,
       text: ctx === 'all' ? 'What this button does on every screen (a screen can still have its own).' : `What this button does on the ${ctxName.toLowerCase()} only.`,
       onClose: () => { overlay = { kind: 'ctl', ctx: ctx, back: back, opts: {}, items: [], focusSlot: slot }; paintOverlay(); } });
+  }
+
+  function ctlLayouts() {
+    const o = overlay; const ctx = o.ctx, back = o.back;
+    const reopen = () => { overlay = null; controlsScreen(ctx, 'layouts', back); const b = document.querySelector('[data-key="ctl:layouts"]'); if (b) focus(b); };
+    const saved = ctlSaved(); const cur = ctlName();
+    const groups = [
+      { label: 'Ready-made', items: CTL_PRESETS.map(p => ({ label: p.name, sub: p.sub, key: 'p:' + p.id, on: cur === p.name, keep: true,
+        run: () => { ctlApply(p.map, p.name); toast(`Layout: ${p.name}.`); reopen(); } })) },
+      { label: 'Yours', items: Object.keys(saved).sort().map(n => ({ label: n, key: 's:' + n, on: cur === n, keep: true,
+        run: () => { ctlApply(saved[n], n); toast(`Layout: ${n}.`); reopen(); } })).concat([{ label: 'Save this layout as…', key: 'saveas', keep: true,
+        run: () => { overlay = null; openKeyboard('Name this button layout', cur.replace(/ \(changed\)$/, '') === 'Standard' ? 'My buttons' : cur.replace(/ \(changed\)$/, ''), (name) => {
+          const all = ctlSaved(); all[name] = ctlUser; try { localStorage.setItem(CTL_SAVED_KEY, JSON.stringify(all)); } catch (_) {}
+          ctlSetName(name); toast(`Saved the layout "${name}".`); reopen(); }); overlay.opts = { onClose: reopen }; } }]) },
+      { label: 'Delete one of yours', items: Object.keys(saved).sort().map(n => ({ label: 'Delete ' + n, key: 'd:' + n, danger: true, keep: true,
+        run: () => { const all = ctlSaved(); delete all[n]; try { localStorage.setItem(CTL_SAVED_KEY, JSON.stringify(all)); } catch (_) {} toast(`Deleted "${n}".`); reopen(); } })) }
+    ];
+    openMenu('Button layouts', groups, { list: true, wide: true, onClose: reopen,
+      text: 'Pick one to use it now. Change any button afterwards on the Controller screen; "Save this layout as…" keeps it under a name.' });
   }
 
   function controllerGuide() { return controlsScreen(); }
@@ -2105,6 +2143,7 @@
       case 'r2': return jump(1);
       case 'hold-l2': grabStart(true); if (grab) grab.holdBtn = (btnFor('hold-l2') || 'hold LT').replace('hold ', ''); return;
       case 'shorter': return nudge(-1);
+      case 'rectoggle': return recHeld ? recStop() : recStart();
       case 'tup': return transposeHere(1);
       case 'tdown': return transposeHere(-1);
       case 'oup': return transposeHere(12);

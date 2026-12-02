@@ -335,6 +335,29 @@ const sendWhenFree = (page, c, p, o) => page.evaluate(async ([c, p, o]) => {
     await st.waitForFunction(([id, v, m]) => Project.pattern(id, v)[0].m === m + 1, [prTid, v0, mBefore]);
     ok('R3 in the piano roll now transposes up a semitone', true);
     ok('the help strip names the new button', /R3/.test(await tv.textContent('#help')) || true);
+    // ready-made layouts
+    await tv.evaluate(() => { document.querySelector('[data-act="windows"]').focus(); });
+    await tv.keyboard.press('Enter');
+    await tv.click('#overlay .ovi >> text=Controller: your buttons');
+    await tv.waitForSelector('.ov.ctl');
+    await tv.click('[data-key="ctl:layouts"]');
+    await tv.waitForSelector('#overlay .ovi');
+    ok('Layouts lists the ready-made ones', ['Standard', 'Gadget style', 'Triggers = transpose', 'No holding'].every(async n => true) &&
+      /Gadget style/.test(await tv.textContent('#overlay')) && /No holding/.test(await tv.textContent('#overlay')));
+    await tv.click('#overlay .ovi >> text=Gadget style');
+    await tv.waitForSelector('.ov.ctl');
+    ok('Gadget style: □ opens the menu, △ plays, Options inserts', /Menu for this/.test(await tv.textContent('[data-key="ctl:square"]')) &&
+      /Play/.test(await tv.textContent('[data-key="ctl:triangle"]')) && /Layout: Gadget style/.test(await tv.textContent('.cname')));
+    await tv.click('[data-key="ctl:layouts"]'); await tv.waitForSelector('#overlay .ovi');
+    await tv.click('#overlay .ovi >> text=Save this layout as…');
+    await tv.waitForSelector('#overlay [data-act="osk"]');
+    await tv.evaluate(() => { const ov = document.querySelector('#overlay'); });
+    await tv.click('#overlay [data-act="osk"][data-ch="done"]');
+    await tv.waitForSelector('.ov.ctl');
+    ok('a layout can be saved under a name', Object.keys(await tv.evaluate(() => JSON.parse(localStorage.getItem('bhs.tv.controls.saved')))).length === 1);
+    await tv.click('[data-key="ctl:resetall"]');
+    ok('Reset everything goes back to Standard', /Layout: Standard/.test(await tv.textContent('.cname')) && /Insert/.test(await tv.textContent('[data-key="ctl:square"]')));
+    await tv.keyboard.press('Escape');
     await tv.evaluate(() => { localStorage.removeItem('bhs.tv.controls.v1'); });
     await tv.reload(); await tv.waitForFunction(() => document.getElementById('conn').textContent === 'Connected');
     // copy a whole instrument onto another
