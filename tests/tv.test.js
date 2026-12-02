@@ -497,6 +497,28 @@ const sendWhenFree = (page, c, p, o) => page.evaluate(async ([c, p, o]) => {
     await tv.evaluate(() => document.querySelector('[data-ws="mixer"]').focus()); await tv.keyboard.press('Enter');
     await tv.waitForSelector('.mfx .fxb');
     ok('the mixer shows reverb / delay on every strip and the shared settings', (await tv.$$eval('.send', e => e.length)) >= 2 && /Repeats 50%/.test(await tv.textContent('.mfx')));
+    // 🎲 random patterns (2 Dec 2026)
+    r = await send('pattern.randomize', { track: lane808, v: 1 });
+    const rnd808 = await st.evaluate((id) => Project.pattern(id, 1).map(x => Project.codeOf(x)), lane808);
+    ok('🎲 on a drum lane writes a pattern (an 808 always has the "1" and another hit)', r.ok && rnd808[0] > 0 && rnd808.filter(Boolean).length >= 2, rnd808.join(''));
+    const snareT = (await pcState()).tracks.find(t => t.kind === 'drum' && /snare/i.test(t.name));
+    if (snareT) {
+      let backbeat = true;
+      for (let k = 0; k < 6; k++) { await send('pattern.randomize', { track: snareT.id, v: snareT.edit }); const p = await st.evaluate(([id, v]) => Project.pattern(id, v).map(x => Project.codeOf(x)), [snareT.id, snareT.edit]); if (!(p[4] && p[12])) backbeat = false; }
+      ok('🎲 snare: the backbeat (2 and 4) lands every time', backbeat);
+    }
+    await st.evaluate(() => Project.setKey({ root: 5, scale: 'minor' }));
+    r = await send('pattern.randomize', { track: kitTrack, v: 0 });
+    ok('🎲 on the drum-kit instrument writes a beat on its rows', r.ok && (await st.evaluate((id) => Project.pattern(id, 0).length, kitTrack)) > 3);
+    const mel = (await pcState()).tracks.find(t => t.kind === 'synth' && t.id !== kitTrack);
+    if (mel) {
+      r = await send('pattern.randomize', { track: mel.id, v: mel.edit });
+      const inKey = await st.evaluate(([id, v]) => { const pcs = [5, 7, 8, 10, 0, 1, 3]; const n = Project.pattern(id, v); return n.length > 0 && n.every(x => pcs.includes(x.m % 12)); }, [mel.id, mel.edit]);
+      ok('🎲 on an instrument writes notes, all in the song\'s key', r.ok && inKey);
+    }
+    r = await send('pattern.randomize', { track: 'nope', v: 0 });
+    ok('🎲 on a missing track is refused', !r.ok);
+    await st.evaluate(() => Project.setKey(null));
     await sendEdit('track.remove', { track: kitTrack }); await sendEdit('track.remove', { track: lane808 });
 
     // Sounds and tracks

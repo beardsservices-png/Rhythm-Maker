@@ -316,3 +316,4 @@ body.recording .tv-top { box-shadow: inset 0 -.3rem 0 var(--red); }
 /* strips keep their width (a short name like "808" squeezed its strip); the mixer scrolls sideways instead */
 .mstrip { flex: none; }
 .mixer { overflow-x: auto; padding-bottom: .3rem; }
+.tv .dice { padding: .3rem .5rem; font-size: .95rem; }

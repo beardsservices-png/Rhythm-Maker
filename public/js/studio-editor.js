@@ -229,6 +229,12 @@
   }
 
   let drumPaint = null;
+  /** 🎲 on a drum lane: a new pattern for that drum in the letter it's on (randomize.js shapes it by the drum). */
+  function randomLane(t) {
+    if (typeof Randomize === 'undefined' || t.lockLane) return;
+    const role = (t.sound && t.sound.role) || 'perc';
+    Project.setPatternSteps(t.id, t.edit, Randomize.drums(role, t.bars).map(c => c || false));
+  }
   function renderDrums(sel) {
     const drums = Project.tracks().filter(t => t.kind === 'drum');
     const head = el('div', 'ed-head');
@@ -243,6 +249,10 @@
     head.appendChild(btn('', 'Copy beat to…', 'Copy every lane\'s current pattern to another letter', (e, b) => copyMenu(sel, b, true)));
     head.appendChild(btn('', 'Copy lane to…', 'Copy this lane\'s pattern to another letter, or to another drum lane', (e, b) => copyMenu(sel, b, false)));
     head.appendChild(btn('micbtn', '\uD83C\uDFA4 Tap in', `Record yourself tapping, clicking or beatboxing into ${sel.name} ${NAMES[sel.edit]}: a count-in, then ${sel.bars} bar${sel.bars === 1 ? '' : 's'}. Each tap becomes a hit (headphones on)`, () => VoiceIn.fill(sel.id)));
+    head.appendChild(btn('dicebtn', '🎲 Random beat', 'A new random beat on every lane (each in the letter it is on). Locked steps stay; Undo takes it back', () => {
+      Project.tracks().filter(t => t.kind === 'drum').forEach(t => randomLane(t));
+      App.msg('New random beat. Press again for another, or Undo to go back.');
+    }));
     head.appendChild(btn('', 'Clear lane', `Empty ${sel.name} ${NAMES[sel.edit]} (locked steps stay)`, () => Project.clearPattern(sel.id, sel.edit)));
     head.appendChild(lockButton('drum'));
     root.appendChild(head);
@@ -280,6 +290,7 @@
       row.appendChild(name);
       row.appendChild(soundSelect(t));
       row.appendChild(letterPicker(t, () => App.select(t.id)));
+      row.appendChild(btn('dice', '🎲', `A new random pattern for ${t.name} ${NAMES[t.edit]} — press again for another. Locked steps stay; Undo takes it back`, () => randomLane(t)));
       const cells = el('div', 'dcells');
       const pat = t.patterns[t.edit];
       for (let i = 0; i < t.bars * SPB; i++) {
@@ -310,6 +321,9 @@
     const ghost = letterPicker(sel);
     ghost.style.visibility = 'hidden';
     vrow.appendChild(ghost);
+    const ghostDice = btn('dice', '🎲', '', () => {});
+    ghostDice.style.visibility = 'hidden'; ghostDice.tabIndex = -1;
+    vrow.appendChild(ghostDice);
     const vcells = el('div', 'dcells vcells' + (mixMode === 'pan' ? ' pan' : ''));
     const vpat = sel.patterns[sel.edit];
     for (let i = 0; i < sel.bars * SPB; i++) {
@@ -466,6 +480,10 @@
     head.appendChild(nll);
     head.appendChild(btn('', 'Copy to…', 'Copy this pattern to another letter, or to another instrument', (e, b) => copyMenu(t, b, false)));
     head.appendChild(btn('micbtn', '\uD83C\uDFA4 Hum in', `Record yourself humming or singing into ${t.name} ${NAMES[t.edit]}: a count-in, then ${t.bars} bar${t.bars === 1 ? '' : 's'}. Your tune becomes the notes (headphones on)`, () => VoiceIn.fill(t.id)));
+    head.appendChild(btn('dicebtn', '🎲 Random', Instruments.isKit && Instruments.isKit(t.instrument)
+      ? `A new random beat on the drum rows of ${NAMES[t.edit]} — press again for another; Undo takes it back`
+      : `New random notes for ${NAMES[t.edit]} in the song's key${Project.key() ? '' : ' (C minor until you pick a Key)'}: a tune, a bass line or chords, to suit the sound. Press again for another; Undo takes it back`,
+      () => { if (typeof Randomize !== 'undefined') Project.setNotes(t.id, t.edit, Randomize.notes(t, Project.key())); }));
     head.appendChild(btn('', 'Transpose…', 'Move the notes of one bar, or all of them, up or down — an octave, a whole step, a half step', (e, b) => transposeMenu(t, b)));
     head.appendChild(btn('', 'Clear', `Empty ${NAMES[t.edit]} (locked notes stay)`, () => Project.clearPattern(t.id, t.edit)));
     head.appendChild(lockButton('roll'));

@@ -100,6 +100,12 @@ and **BHS Studio** (`public/studio.html`). See `README.md` for the file map.
   role (`DrumKits.ROLES`, voice `hit808` = the Synth808 voice at A1, held ~0.55 s), so an 808 can be a drum lane beside
   the kick. The melodic 808 instrument is untouched. One instrument `drumkit` (group *Drum kits*) plays the SONG's kit
   from the piano roll, one named row per drum (`Instruments.rowLabel/rowRole`, rows 36-51, kick bottom, 808 top).
+- **🎲 Random patterns (`engine/randomize.js`, 2 Dec 2026):** `Randomize.drums(role, bars)` = step codes from per-drum
+  odds for each sixteenth (kick near the beat, snare/clap always on 2 and 4, hats on the eighths with the odd roll), later
+  bars repeat bar 1 with a change or two, the last bar of a 2/4-bar pattern gets a small fill. `Randomize.notes(track, key)`
+  = a drum-kit beat, a bass line (808 may slide), held chords (pads/strings) or a one-bar tune repeated with changes, all in
+  the song's key (C minor if none). Pure: callers write with setPatternSteps / setNotes (locks kept, Undo works). Buttons:
+  🎲 on each drum row + 🎲 Random beat (drum machine), 🎲 Random (piano roll); TV `pattern.randomize`.
 - **Per-hit / per-note mix:** a drum step may be `{c, v, p}` (code, volume, pan) —
   set via `Project.setStepMix`, notes carry `vel`/`pan` via `Project.setNoteMix`.
   The sequencer puts a StereoPanner per hit only when pan ≠ 0.

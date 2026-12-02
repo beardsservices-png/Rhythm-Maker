@@ -80,6 +80,7 @@ time and never queue while disconnected.
 | `drums.setStepVol` | `track`, `v`, `i`, `value` 0.05–1.3 or null — **edit** | `Project.setStepMix` (vel); null = back to the hit type's level |
 | `mixer.setSend` | `track`, `which` reverb\|delay, `value` 0–1 | `Mixer.setSend` |
 | `fx.set` | `key` reverbSize\|reverbDecay\|reverbTone\|delayDivision\|delayFeedback\|delayTone, `value` | `Effects.set` (clamped there) |
+| `pattern.randomize` | `track`, `v` 0–3 | `Randomize.drums` / `Randomize.notes` (randomize.js) → setPatternSteps / setNotes |
 | `transport.setBpm` | `bpm` 40–220 | `Project.setBpm` |
 | `transport.setClick` | `on` bool | clicks `#clickBtn` |
 | `transport.setMode` | `mode` `pattern`\|`song` | `Project.setMode` |

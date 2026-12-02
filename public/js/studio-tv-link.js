@@ -461,6 +461,14 @@ const TvLink = (() => {
       Project.setPatternSteps(t.id, v, next);
       if (p.code) hitPreview(t);
     },
+    // 🎲 (2 Dec 2026): a new random pattern for a drum lane, or random notes for an instrument, in that letter.
+    'pattern.randomize': (p) => {
+      const t = needPatterned(p);
+      const v = needLetter(p);
+      if (typeof Randomize === 'undefined') throw new CmdError('HOST_ERROR', 'This Studio cannot do that yet — reload it.');
+      if (t.kind === 'drum') Project.setPatternSteps(t.id, v, Randomize.drums((t.sound && t.sound.role) || 'perc', t.bars).map(c => c || false));
+      else Project.setNotes(t.id, v, Randomize.notes(t, Project.key()));
+    },
     // One hit's own volume (null = back to its level), 2 Dec 2026.
     'drums.setStepVol': (p) => {
       const t = needTrack(p, 'drum');

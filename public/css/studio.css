@@ -765,3 +765,7 @@ body.voicing .micbtn { opacity: .5; pointer-events: none; }
 /* A drum kit played from the piano roll: every row is a named drum (2 Dec 2026). */
 .rkey.kitkey { font-size: 9px; letter-spacing: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
 .rrow.kitrow.blk .rkey.kitkey { color: var(--paper); }
+
+/* 🎲 random pattern (2 Dec 2026) */
+.drow .dice { padding: 0 .35rem; min-width: 1.9rem; font-size: 14px; line-height: 1; align-self: center; }
+.dicebtn { white-space: nowrap; }

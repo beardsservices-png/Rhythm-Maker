@@ -392,7 +392,7 @@
       const vols = (t.vols && t.vols[v]) || [];
       const cells = steps.map((code, i) =>
         `<button class="f step lv${code ? (code % 10 || 2) : 0}${code && vols[i] != null ? ' own' : ''}${code >= 20 ? ' roll' : ''}${i % 4 === 0 ? ' beat' : ''}${i % spb === 0 && i ? ' bar' : ''}"${code && vols[i] != null ? ` style="--vol:${Math.round(Math.min(1, vols[i] / 1.3) * 100)}%"` : ''} data-key="dr:${t.id}:${i}" data-act="step" data-track="${t.id}" data-v="${v}" data-i="${i}" data-code="${code}" data-help="step" aria-pressed="${code > 0}" aria-label="${esc(t.name)} step ${i + 1}: ${HIT_NAME[code] || 'Hit'}">${stepGlyph(code)}</button>`).join('');
-      return `<div class="drow${t.id === selTrack ? ' sel' : ''}${t.lockLane ? ' locked' : ''}" data-track="${t.id}"><div class="dname">${nameButton(t, 'dr')}</div><div class="dls">${lets}</div><div class="dms">${msButtons(t, 'dr')}<button class="f dvol" data-key="dr:vol:${t.id}" data-act="vol" data-track="${t.id}" data-help="fader" aria-label="${esc(t.name)} volume">${Math.round(((chan(t.id) || {}).volume || 0) * 100)}%</button></div><div class="steps" style="--n:${Math.min(steps.length, 32)}">${cells}</div></div>`;
+      return `<div class="drow${t.id === selTrack ? ' sel' : ''}${t.lockLane ? ' locked' : ''}" data-track="${t.id}"><div class="dname">${nameButton(t, 'dr')}</div><div class="dls">${lets}</div><div class="dms">${msButtons(t, 'dr')}<button class="f dice" data-key="dr:dice:${t.id}" data-act="dice" data-track="${t.id}" data-v="${v}" data-help="dice" aria-label="Random pattern for ${esc(t.name)}">🎲</button><button class="f dvol" data-key="dr:vol:${t.id}" data-act="vol" data-track="${t.id}" data-help="fader" aria-label="${esc(t.name)} volume">${Math.round(((chan(t.id) || {}).volume || 0) * 100)}%</button></div><div class="steps" style="--n:${Math.min(steps.length, 32)}">${cells}</div></div>`;
     }).join('') + '</div><p class="note">' + esc(helpText('✕ hit on/off · {hold-l2} + ↕ soft → hit → accent → rolls · {l2}/{r2} jump a beat · {triangle} hit types · letters pick which pattern you edit (and hear).', 'drums')) + '</p>';
   };
 
@@ -426,6 +426,7 @@
         <button class="f" data-key="pr:bars" data-act="bars" data-track="${t.id}" data-help="bars">Length ${t.bars} bar${t.bars === 1 ? '' : 's'}</button>
         <button class="f" data-key="pr:len" data-act="prlen" data-help="prlen">New notes: ${lenName(pr.len)}</button>
         <button class="f" data-key="pr:vol" data-act="vol" data-track="${t.id}" data-help="fader">Volume ${Math.round(((chan(t.id) || {}).volume || 0) * 100)}%</button>
+        <button class="f dice" data-key="pr:dice" data-act="dice" data-track="${t.id}" data-v="${v}" data-help="dice">🎲 Random</button>
         ${msButtons(t, 'pr')}</div>
       <div class="f prgrid" tabindex="0" data-key="pr:grid" data-act="prgrid" data-track="${t.id}" data-help="prgrid" role="grid" aria-label="Piano roll"><canvas id="prc"></canvas><div id="prPlay" class="prplay" hidden></div></div>
       <div class="prinfo" id="prinfo"></div>`;
@@ -1123,6 +1124,7 @@
     swing: '✕ or {hold-l2}, then ↕ Swing · {shorter}/{longer} Less / more',
     kit: '✕ Pick the drum kit',
     bars: '✕ Pattern length 1, 2 or 4 bars',
+    dice: '✕ A new random pattern for this letter (shaped for the sound, in the song\'s key) · ✕ again for another · Undo goes back',
     prlen: '✕ Pick the length of new notes (shorter or longer) · {shorter}/{longer} one step shorter / longer',
     prtrack: '✕ Edit this instrument',
     prgrid: '✕ Add/remove note · {shorter}/{longer} Note shorter / longer (or new notes, on an empty spot) · {hold-l2} drag the note (or the whole pattern) · {l2}/{r2} Prev/next note · {square} Duplicate note · {l1} Copy {r1} Paste · {hold-r2} Record',
@@ -1275,6 +1277,7 @@
       case 'where': return switchWhere(d.where);
       case 'winframe': return finishArranging();
       case 'ov': return runItem(+d.i);
+      case 'dice': { const t = track(d.track); return cmd('pattern.randomize', { track: d.track, v: +d.v }).then(r => r.ok && toast(`New random ${t && t.kind === 'drum' ? 'pattern' : 'notes'} in ${LET[+d.v]}${t ? ' of ' + t.name : ''} — ✕ again for another, Undo to go back.`)); }
       case 'ctlslot': return ctlPick(d.slot);
       case 'ctlctx': overlay.ctx = d.ctx; paintOverlay(); return focus(document.querySelector(`[data-key="ctlctx:${d.ctx}"]`));
       case 'ctlreset': delete ctlUser[overlay.ctx]; ctlSave(); paintOverlay(); return toast('Back to the standard buttons for ' + CTL_CTXS.find(c => c[0] === overlay.ctx)[1].toLowerCase() + '.');
