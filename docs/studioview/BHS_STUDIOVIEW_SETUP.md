@@ -99,6 +99,16 @@ a browser, **HiBrowser** (`com.hisense.hibrowser`).
 
 ## Controller (DualShock 4 / TV remote / keyboard)
 
+**Your buttons (2 Dec 2026):** ▦ Windows → *Controller: your buttons* shows the DualShock with a line from every
+button to the job it does, per screen (Every screen, Arrange, Patterns, Drum machine, Piano roll, Mixer). Press a button
+to find it; ✕ on a job to change it (jobs: menu, insert, copy, paste, jump back / forward, shorter / longer, transpose
+up / down a semitone or octave, mute, solo, play, next screen, undo, redo, nothing; LT / RT held: grab, record, nothing).
+A screen's own choice beats Every screen. ✕, ○, the D-pad and the right stick stay fixed, so a layout can't lock you out.
+Saved on the TV (`bhs.tv.controls.v1`). Help text everywhere names whatever button now does the job. Default change:
+in the piano roll LT / RT make the note under the cursor (or new notes, on an empty spot) shorter / longer, instead of
+jumping to the next note. Each screen also has its own colour (tab, window edge, title bar): Songs grey, Arrange blue,
+Patterns violet, Drum machine teal, Piano roll green, Mixer red; amber is still "what you're on".
+
 Brian's layout, 1 Dec 2026. The bottom strip always says what each button does on the thing
 you're on; △ → Windows → **Controller guide** lists them all and shows the last button pressed
 (handy for checking the DualShock's mapping on the TV).

@@ -234,3 +234,70 @@ body.grabbing .tv-help { color: var(--amber); opacity: 1; }
 body.recording .tv-top { box-shadow: inset 0 -.3rem 0 var(--red); }
 .tpos { min-width: 12rem; }
 .guidelast { margin: .8rem 0 0; font-size: 1.2rem; color: var(--amber); }
+
+/* Controller screen: the DualShock with a line to every button and the job it does (2 Dec 2026) */
+.ov.ctl { width: min(96vw, 120rem); max-width: none; }
+.ctabs { display: flex; gap: .5rem; flex-wrap: wrap; margin: .2rem 0 .5rem; }
+.ctab { padding: .35rem .8rem; font-size: .85rem; }
+.ctab.on { background: var(--amber); color: var(--bg2); border-color: var(--amber); }
+.cmap { position: relative; width: 100%; aspect-ratio: 1500 / 600; }
+.cmap svg { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
+.cbody { fill: rgba(233,225,204,.05); stroke: var(--dim); stroke-width: 3; }
+.cpad, .cbtn { fill: rgba(233,225,204,.10); stroke: var(--dim); stroke-width: 2; }
+.ct { fill: var(--paper); font-size: 15px; text-anchor: middle; font-family: inherit; }
+.cl { fill: none; stroke: rgba(233,225,204,.30); stroke-width: 2; }
+.cl.fx { stroke-dasharray: 5 5; }
+.cd { fill: var(--dim); }
+.cl.lit { stroke: var(--amber); stroke-width: 4; }
+.cd.lit { fill: var(--amber); }
+.clab { position: absolute; transform: translateY(-50%); width: 25%; box-sizing: border-box; text-align: left; padding: .2rem .55rem;
+  display: flex; flex-direction: column; gap: .05rem; line-height: 1.15; min-height: 0; }
+.clab b { font-size: .72rem; letter-spacing: .04em; color: var(--dim); font-weight: bold; text-transform: none; }
+.clab span { font-size: .8rem; color: var(--paper); text-transform: none; letter-spacing: 0; }
+.clab.mine span { color: var(--amber); }
+.clab.off span { opacity: .5; }
+.clab.fixed { border: 1px dashed rgba(233,225,204,.25); border-radius: 4px; opacity: .75; }
+.clab.lit, .clab:focus { border-color: var(--amber) !important; }
+.clab.lit b { color: var(--amber); }
+.cfoot { display: flex; gap: .7rem; justify-content: flex-end; margin-top: .5rem; }
+.cfoot .f { padding: .35rem .9rem; font-size: .85rem; }
+.ov.ctl .guidelast { margin: .4rem 0 0; }
+
+/* Controller screen fixes: a focused label keeps its place (the general focus rule makes buttons position:relative). */
+.tv .clab.f:focus { position: absolute !important; transform: translateY(-50%) !important; }
+.ov.ctl { max-height: 96vh; padding: .9rem 1.4rem; }
+.ov.ctl h2 { margin-bottom: .3rem; }
+.ov.ctl .cmap { width: min(100%, calc((96vh - 13rem) * 2.5)); margin: 0 auto; }
+.ov.ctl .guidelast { font-size: .9rem; }
+
+/* ── Each part of the screen is its own panel, and each screen has its own colour (Brian, 2 Dec 2026: "it all blends
+   together"). Amber stays "what you're on"; the screen colours are only for telling places apart. ── */
+:root { --green: #6f9a52; }
+[data-ws="songs"], [data-win="songs"], [data-scr="songs"] { --wc: #9a9483; }
+[data-ws="arrange"], [data-win="arrange"], [data-scr="arrange"] { --wc: var(--blue); }
+[data-ws="patterns"], [data-win="patterns"], [data-scr="patterns"] { --wc: var(--violet); }
+[data-ws="drums"], [data-win="drums"], [data-scr="drums"] { --wc: var(--teal); }
+[data-ws="piano"], [data-win="piano"], [data-scr="piano"] { --wc: var(--green); }
+[data-ws="mixer"], [data-win="mixer"], [data-scr="mixer"] { --wc: var(--red); }
+
+/* the top bar and the help strip: panels of their own */
+.tv-top { background: #23241f; border: 1px solid rgba(233,225,204,.14); border-bottom: 2px solid rgba(233,225,204,.3); border-radius: 8px; padding: .55rem .9rem; }
+.tv-help { background: #1f201b; border: 1px solid rgba(233,225,204,.12); border-radius: 6px; padding: .45rem .8rem; margin-top: .3rem; }
+
+/* tabs: outlined in their screen's colour, filled when open */
+.tv-nav .nav[data-ws] { border-color: var(--wc); border-width: 2px; box-shadow: inset 0 -.3rem 0 var(--wc); }
+.tv-nav .nav[data-ws].on { background: var(--wc); border-color: var(--wc); color: #141512; box-shadow: none; }
+
+/* windows: tinted, a thick coloured edge, a coloured title bar */
+.wins { gap: 1.2rem; }
+.win[data-win] { background: color-mix(in srgb, var(--wc) 9%, #141512); border: 2px solid color-mix(in srgb, var(--wc) 55%, transparent);
+  border-left: .5rem solid var(--wc); border-radius: 8px; padding: 0 .8rem .8rem; }
+.win[data-win].cur { border-color: var(--wc); border-left-width: .5rem; box-shadow: 0 0 0 .2rem color-mix(in srgb, var(--wc) 45%, transparent); }
+.win[data-win] .wtitle { margin: 0 -.8rem .6rem; padding: .35rem .8rem; color: var(--paper); font-size: 1rem;
+  background: color-mix(in srgb, var(--wc) 32%, #141512); border-bottom: 1px solid color-mix(in srgb, var(--wc) 60%, transparent); border-radius: 0 6px 0 0; }
+.win[data-win].cur .wtitle { background: var(--wc); color: #141512; font-weight: bold; }
+.win[data-win] .wframe { margin: .4rem 0 .5rem; }
+
+/* one screen at a time: the whole area is that screen's panel */
+.tv-main[data-scr]:not([data-scr=""]) { background: color-mix(in srgb, var(--wc) 8%, #141512); border: 2px solid color-mix(in srgb, var(--wc) 50%, transparent);
+  border-left: .5rem solid var(--wc); border-radius: 8px; margin-top: .2rem; }

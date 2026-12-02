@@ -125,4 +125,11 @@ way is still there (Songs → The PC). This departs from handoff §4.1 on purpos
   plus the note name, no bands to the edge. `tv-input.js` is now a button model (down/up, tap vs hold
   320 ms, stick axes) fed by the Gamepad API, keys, or the app; the v1 app's `press()` still works.
   `tv.test.js` 127/127, other suites green.
-
+- **2 Dec 2026** — Brian: remappable buttons "like Minecraft / GTA", the triggers off "next note", the note length
+  could not be lowered, transpose and copying between instruments easy, and the screens all blended together. Survey
+  (Korg Gadget on Switch, Shield Tracker, Steam Input, PS5 custom assignments, Fortnite / GTA presets, Xbox accessibility
+  guideline 107) → `ctlTranslate` in tv-app.js maps each press to a job per screen (`CTL_DEFAULT`, user overrides in
+  localStorage); the Controller screen (`paintControls`) draws the pad in SVG with a line to every job label; help strings
+  use `{job}` tokens resolved by `helpText`. New jobs: shorter / longer (`nudge`), transpose (`transposeHere`), undo / redo.
+  L1 on an instrument's name copies A–D; R1 on another pastes all four. ✕ on New notes opens a length picker. Per-screen
+  colours via `--wc` on `[data-ws] [data-win] [data-scr]`. `tv.test.js` 143/143.

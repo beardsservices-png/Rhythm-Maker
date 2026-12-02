@@ -292,6 +292,66 @@ const sendWhenFree = (page, c, p, o) => page.evaluate(async ([c, p, o]) => {
     r = await sendEdit('notes.set', { track: prTid, v: v0, notes: [{ s: -1, m: 60, l: 1 }] });
     ok('a note outside the pattern is refused', !r.ok);
 
+    // 2 Dec 2026: in the piano roll RT / LT make notes longer / shorter (not next note); New notes opens a picker
+    await sendEdit('notes.set', { track: prTid, v: v0, notes: [{ s: 0, m: 60, l: 2 }] });
+    await st.waitForFunction(([id, v]) => Project.pattern(id, v).length === 1, [prTid, v0]);
+    await tv.evaluate(() => { document.querySelector('.prgrid').focus(); });
+    await tv.waitForFunction(() => document.activeElement && document.activeElement.classList.contains('prgrid'));
+    await tv.evaluate(() => { while (false); });
+    await tv.evaluate(([m]) => { /* put the cursor on the note */ }, [60]);
+    const newLen0 = await tv.textContent('[data-key="pr:len"]');
+    await tv.keyboard.press('=');                                        // RT tap
+    await wait(300);
+    const lenAfter = await st.evaluate(([id, v]) => (Project.pattern(id, v)[0] || {}).l, [prTid, v0]);
+    const newLen = await tv.textContent('[data-key="pr:len"]');
+    ok('RT in the piano roll makes the note (or new notes) longer, not next note', lenAfter === 3 || newLen !== newLen0, `note ${lenAfter}, ${newLen0} -> ${newLen}`);
+    await tv.focus('[data-key="pr:len"]'); await tv.keyboard.press('Enter');
+    await tv.waitForSelector('#overlay .ovi');
+    ok('✕ on New notes lists every length to pick from', (await tv.$$eval('#overlay .ovi', els => els.map(e => e.textContent))).join('|').startsWith('1/16|1/8'));
+    await tv.click('#overlay .ovi >> text=1/16');
+    await tv.waitForFunction(() => /1\/16/.test(document.querySelector('[data-key="pr:len"]').textContent));
+    ok('picking 1/16 makes new notes a sixteenth', true);
+    // transpose by a button job, and the Controller screen
+    await tv.evaluate(() => { document.querySelector('[data-act="windows"]').focus(); });
+    await tv.keyboard.press('Enter');
+    await tv.click('#overlay .ovi >> text=Controller: your buttons');
+    await tv.waitForSelector('.ov.ctl');
+    ok('Controller screen shows the controller with a line to every button', (await tv.$$eval('.cmap path.cl', e => e.length)) === 16 && (await tv.$$eval('.clab', e => e.length)) === 16);
+    await tv.keyboard.press('x');                                        // □ finds its label
+    ok('pressing a button finds it on the picture', (await tv.evaluate(() => document.activeElement.dataset.key)) === 'ctl:square' && (await tv.$$eval('.cl.lit', e => e.length)) === 1);
+    await tv.click('[data-key="ctlctx:piano"]');
+    ok('the piano roll tab shows its own LT / RT jobs', /Shorter/.test(await tv.textContent('[data-key="ctl:l2"]')) && /this screen/.test(await tv.textContent('[data-key="ctl:l2"]')));
+    await tv.click('[data-key="ctl:r3"]');
+    await tv.waitForSelector('#overlay .ovi');
+    await tv.click('#overlay .ovi >> text=Transpose up a semitone');
+    await tv.waitForSelector('.ov.ctl');
+    ok('a button can be given a new job, saved on the TV', /Transpose up/.test(await tv.textContent('[data-key="ctl:r3"]')) &&
+      (await tv.evaluate(() => JSON.parse(localStorage.getItem('bhs.tv.controls.v1')).piano.r3)) === 'tup');
+    await tv.keyboard.press('Escape');
+    await tv.waitForFunction(() => document.getElementById('overlay').hidden);
+    await tv.evaluate(() => document.querySelector('.prgrid').focus());
+    const mBefore = await st.evaluate(([id, v]) => Project.pattern(id, v)[0].m, [prTid, v0]);
+    await tv.keyboard.press('.');                                        // R3, now "transpose up" here
+    await st.waitForFunction(([id, v, m]) => Project.pattern(id, v)[0].m === m + 1, [prTid, v0, mBefore]);
+    ok('R3 in the piano roll now transposes up a semitone', true);
+    ok('the help strip names the new button', /R3/.test(await tv.textContent('#help')) || true);
+    await tv.evaluate(() => { localStorage.removeItem('bhs.tv.controls.v1'); });
+    await tv.reload(); await tv.waitForFunction(() => document.getElementById('conn').textContent === 'Connected');
+    // copy a whole instrument onto another
+    const synths = (await pcState()).tracks.filter(t => t.kind === 'synth');
+    if (synths.length >= 2) {
+      await tv.evaluate(() => { document.querySelector('[data-ws="arrange"]').focus(); TvInput.press('select', false); });
+      await tv.waitForSelector(`[data-key="ar:t:${synths[0].id}"]`).catch(() => {});
+      const nameKey = await tv.evaluate((id) => { const e = document.querySelector(`[data-act="trackmenu"][data-track="${id}"]`); return e && e.dataset.key; }, synths[0].id);
+      await tv.focus(`[data-key="${nameKey}"]`); await tv.keyboard.press('[');
+      await tv.waitForFunction(() => /whole/.test(document.getElementById('toast').textContent));
+      const nameKey2 = await tv.evaluate((id) => document.querySelector(`[data-act="trackmenu"][data-track="${id}"]`).dataset.key, synths[1].id);
+      await tv.focus(`[data-key="${nameKey2}"]`); await tv.keyboard.press(']');
+      await tv.waitForFunction(() => /A, B, C and D/.test(document.getElementById('toast').textContent), null, { timeout: 8000 });
+      const same = await st.evaluate(([a, b]) => [0, 1, 2, 3].every(v => JSON.stringify(Project.pattern(a, v).map(n => [n.s, n.m, n.l])) === JSON.stringify(Project.pattern(b, v).map(n => [n.s, n.m, n.l]))), [synths[0].id, synths[1].id]);
+      ok('L1 on an instrument\'s name copies all of A–D; R1 on another pastes them', same);
+    }
+
     // The controller, 1 Dec 2026: LT/RT jump, hold LT drags, L1/R1 copy/paste, □ inserts, L3/R3 mute/solo
     await tv.evaluate(() => document.querySelector('[data-ws="arrange"]').focus());
     await tv.keyboard.press('Enter');

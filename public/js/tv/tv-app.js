@@ -278,7 +278,7 @@
            `<div id="playhead" class="playhead" data-px="${px}" data-x0="0" hidden></div></div>` +
            `<div class="afoot"><button class="f primary" data-key="ar:addtrack" data-act="addtrack">+ Add instrument</button>` +
            `<button class="f" data-key="ar:addsec" data-act="addsec">+ Add section</button>` +
-           `<span class="note">✕ on a bar turns it on/off · hold LT to drag it (↕ letter) · □ insert 4 bars · L1 copy · R1 paste · △ more</span></div>`;
+           `<span class="note">${esc(helpText('✕ on a bar turns it on/off · {hold-l2} to drag it (↕ letter) · {square} insert 4 bars · {l1} copy · {r1} paste · {triangle} more', 'arrange'))}</span></div>`;
   };
   function drawTicks() {
     const s = S(); if (!s) return;
@@ -390,7 +390,7 @@
       const cells = steps.map((code, i) =>
         `<button class="f step lv${code ? (code % 10 || 2) : 0}${code >= 20 ? ' roll' : ''}${i % 4 === 0 ? ' beat' : ''}${i % spb === 0 && i ? ' bar' : ''}" data-key="dr:${t.id}:${i}" data-act="step" data-track="${t.id}" data-v="${v}" data-i="${i}" data-code="${code}" data-help="step" aria-pressed="${code > 0}" aria-label="${esc(t.name)} step ${i + 1}: ${HIT_NAME[code] || 'Hit'}">${stepGlyph(code)}</button>`).join('');
       return `<div class="drow${t.id === selTrack ? ' sel' : ''}${t.lockLane ? ' locked' : ''}" data-track="${t.id}"><div class="dname">${nameButton(t, 'dr')}</div><div class="dls">${lets}</div><div class="dms">${msButtons(t, 'dr')}</div><div class="steps" style="--n:${Math.min(steps.length, 32)}">${cells}</div></div>`;
-    }).join('') + '</div><p class="note">✕ hit on/off · hold LT + ↕ soft → hit → accent → rolls · LT/RT jump a beat · △ hit types · letters pick which pattern you edit (and hear).</p>';
+    }).join('') + '</div><p class="note">' + esc(helpText('✕ hit on/off · {hold-l2} + ↕ soft → hit → accent → rolls · {l2}/{r2} jump a beat · {triangle} hit types · letters pick which pattern you edit (and hear).', 'drums')) + '</p>';
   };
 
   // ── Piano roll ──
@@ -499,7 +499,7 @@
     const i = noteAt(t, pr.s, pr.m);
     const bar = Math.floor(pr.s / 16) + 1, beat = Math.floor((pr.s % 16) / 4) + 1, six = pr.s % 4 + 1;
     $('prinfo').textContent = `${noteName(pr.m)} · bar ${bar} beat ${beat}.${six} · ` +
-      (i >= 0 ? `note here, ${lenName(t.patterns[t.edit][i].l)} long — ✕ removes it, hold LT to move it (L1/R1 shorter / longer)` : `empty — ✕ adds a ${lenName(pr.len)} note`) +
+      (i >= 0 ? `note here, ${lenName(t.patterns[t.edit][i].l)} long — ✕ removes it` + helpText(' · {shorter}/{longer} shorter / longer · {hold-l2} to move it') : `empty — ✕ adds a ${lenName(pr.len)} note` + helpText(' · {shorter}/{longer} new notes shorter / longer')) +
       ` · pattern ${LET[t.edit]}${t.edit !== t.live && S().transport.mode === 'pattern' ? ` (playing ${LET[t.live]})` : ''}`;
   }
   function prMove(dir) {
@@ -550,13 +550,22 @@
     const b = document.querySelector('[data-key="pr:len"]'); if (b) b.textContent = 'New notes: ' + lenName(pr.len);
     drawPiano();
   }
-  function transpose(t, by) {
-    if (!t || !(t.patterns[t.edit] || []).length) return toast('This pattern has no notes yet.');
-    pr.m = Math.max(12, Math.min(108, pr.m + by));
+  function transpose(t, by, v) {
+    if (v === undefined && t) v = t.edit;
+    if (!t || t.kind !== 'synth') return toast('Transpose works on an instrument with notes (not drums or recordings).');
+    if (!(t.patterns[v] || []).length) return toast(`${LET[v]} has no notes yet.`);
+    if (v === t.edit) pr.m = Math.max(12, Math.min(108, pr.m + by));
     return edit('notes.set', () => {
       const tt = track(t.id); if (!tt) return null;
-      return { track: tt.id, v: tt.edit, notes: (tt.patterns[tt.edit] || []).map(n => ({ s: n.s, m: Math.max(0, Math.min(127, n.m + by)), l: n.l, vel: n.vel })) };
-    });
+      return { track: tt.id, v: v, notes: (tt.patterns[v] || []).map(n => ({ s: n.s, m: Math.max(0, Math.min(127, n.m + by)), l: n.l, vel: n.vel })) };
+    }).then(r => r && r.ok && toast(`${t.name} ${LET[v]}: ${by > 0 ? 'up' : 'down'} ${Math.abs(by) === 12 ? 'an octave' : Math.abs(by) === 1 ? 'a semitone' : Math.abs(by) + ' semitones'}.`));
+  }
+  /** Transpose whatever instrument / letter you're on (a letter: that letter; anywhere else: the letter being edited). */
+  function transposeHere(by) {
+    const a = document.activeElement; const d = (a && a.dataset) || {};
+    const t = d.act === 'prgrid' || d.act === 'prlen' ? prTrack() : d.track ? track(d.track) : null;
+    if (!t) return toast('Move onto an instrument (a letter, its name, or the piano roll) to transpose it.');
+    return transpose(t, by, d.act === 'letter' ? +d.v : undefined);
   }
 
   // ── Mixer ──
@@ -574,7 +583,7 @@
     const mp = Math.round(s.mixer.master * 100);
     const master = `<div class="mstrip master"><div class="mname">Master</div><div class="pan blank"></div>` +
       `<button class="f fader" data-key="mx:master" data-act="master" data-help="fader" aria-label="Master volume ${mp}%"><span class="fill" style="height:${Math.min(100, s.mixer.master / 1.5 * 100)}%"></span><span class="val">${mp}%</span></button></div>`;
-    return `<div class="mixer">${strips}${master}</div><div class="mfoot"><button class="f" data-key="mx:clear" data-act="clearsolo">Clear solo</button><span class="note">✕ on a fader or pan, then ↕ / ↔ moves it, ✕ again to keep it · L3 mute · R3 solo · LT/RT next / previous channel.</span></div>`;
+    return `<div class="mixer">${strips}${master}</div><div class="mfoot"><button class="f" data-key="mx:clear" data-act="clearsolo">Clear solo</button><span class="note">${esc(helpText('✕ on a fader or pan, then ↕ / ↔ moves it, ✕ again to keep it · {l3} mute · {r3} solo · {l2}/{r2} previous / next channel.', 'mixer'))}</span></div>`;
   };
 
   // ════════════════ pop-ups: menus, pickers, on-screen keyboard ════════════════
@@ -591,6 +600,7 @@
     document.body.classList.add('ovopen');
     box.hidden = false;
     if (o.kind === 'osk') return paintKeyboard(keepKey);
+    if (o.kind === 'ctl') return paintControls();
     o.items = [];
     let html = `<div class="ov${o.opts.wide ? ' wide' : ''}"><h2>${esc(o.title)}</h2>${o.opts.text ? `<p>${esc(o.opts.text)}</p>` : ''}<div class="ovbody">`;
     o.groups.forEach((g, gi) => {
@@ -609,6 +619,7 @@
   }
   function closeOverlay() {
     const o = overlay; overlay = null; paintOverlay();
+    if (o && o.opts && o.opts.onClose) return o.opts.onClose();
     if (o && o.back) refocus(o.back); else focus(document.querySelector('#main .f') || document.querySelector('.nav.on'));
   }
   async function runItem(i) {
@@ -917,6 +928,7 @@
     main.querySelectorAll('.win').forEach(w => { const b = w.querySelector('.wbody'); if (b) keep.wins[w.dataset.win] = [b.scrollLeft, b.scrollTop]; });
     const W = mainWidth();
     main.classList.toggle('wmode', !layout.one);
+    main.dataset.scr = layout.one ? ws : '';                 // one screen at a time: the whole area takes that screen's colour
     if (layout.one) main.innerHTML = VIEWS[ws]({ w: W });
     else {
       const u = remPx();
@@ -1040,22 +1052,22 @@
 
   // ── contextual help strip ──
   const HELP = {
-    cell: '✕ Bar on/off · □ Insert 4 bars · L1 Copy · R1 Paste · hold LT Drag (↔ move, ↕ letter) · LT/RT Section · △ More · L3 Mute · R3 Solo',
-    cellaudio: '✕ Recording on/off here · L1 Copy · R1 Paste · hold LT Drag · LT/RT Section · △ More · L3 Mute',
-    step: '✕ Hit on/off · □ Fill · hold LT ↕ soft/hit/accent/roll, ↔ nudge · LT/RT Beat · L1 Copy R1 Paste · hold RT Record · L3 Mute R3 Solo',
-    letter: '✕ Play + edit · □ Copy into a free letter · hold LT drag onto another letter · LT/RT Letter · L1 Copy R1 Paste · hold RT Record',
-    track: '✕ Track menu · hold LT ↕ move the track · L3 Mute · R3 Solo · L1 Copy · R1 Paste',
-    sec: '✕ Section menu · hold LT ↔ move it, L1/R1 shorter/longer · LT/RT Section',
-    fader: '✕ or hold LT, then ↕ Volume · LT/RT Next instrument · □ Reset · L3 Mute · R3 Solo',
-    pan: '✕ or hold LT, then ↔ Pan · LT/RT Next instrument · □ Centre',
-    bpm: '✕ or hold LT, then ↕ Tempo · Options Play / Stop',
-    swing: '✕ or hold LT, then ↕ Swing',
+    cell: '✕ Bar on/off · {square} Insert 4 bars · {l1} Copy · {r1} Paste · {hold-l2} Drag (↔ move, ↕ letter) · {l2}/{r2} Section · {triangle} More · {l3} Mute · {r3} Solo',
+    cellaudio: '✕ Recording on/off here · {l1} Copy · {r1} Paste · {hold-l2} Drag · {l2}/{r2} Section · {triangle} More · {l3} Mute',
+    step: '✕ Hit on/off · {square} Fill · {hold-l2} ↕ soft/hit/accent/roll, ↔ nudge · {shorter}/{longer} Softer / harder · {l2}/{r2} Beat · {l1} Copy {r1} Paste · {hold-r2} Record · {l3} Mute {r3} Solo',
+    letter: '✕ Play + edit · {square} Copy into a free letter · {hold-l2} drag onto another letter · {l2}/{r2} Letter · {l1} Copy {r1} Paste · {hold-r2} Record',
+    track: '✕ Track menu · {l1} Copy the whole instrument (A–D) · {r1} Paste onto this one · {tup}/{tdown} Transpose · {hold-l2} ↕ move the track · {l3} Mute · {r3} Solo',
+    sec: '✕ Section menu · {hold-l2} ↔ move it, L1/R1 shorter/longer · {l2}/{r2} Section',
+    fader: '✕ or {hold-l2}, then ↕ Volume · {shorter}/{longer} Quieter / louder · {l2}/{r2} Next instrument · {square} Reset · {l3} Mute · {r3} Solo',
+    pan: '✕ or {hold-l2}, then ↔ Pan · {shorter}/{longer} Left / right · {l2}/{r2} Next instrument · {square} Centre',
+    bpm: '✕ or {hold-l2}, then ↕ Tempo · {shorter}/{longer} Slower / faster · {options} Play / Stop',
+    swing: '✕ or {hold-l2}, then ↕ Swing · {shorter}/{longer} Less / more',
     kit: '✕ Pick the drum kit',
     bars: '✕ Pattern length 1, 2 or 4 bars',
-    prlen: '✕ Length of new notes',
+    prlen: '✕ Pick the length of new notes (shorter or longer) · {shorter}/{longer} one step shorter / longer',
     prtrack: '✕ Edit this instrument',
-    prgrid: '✕ Add/remove note · hold LT drag the note (or the whole pattern) · LT/RT Prev/next note · □ Duplicate note · L1 Copy R1 Paste · hold RT Record',
-    ms: '✕ Switch on / off · L3 Mute · R3 Solo',
+    prgrid: '✕ Add/remove note · {shorter}/{longer} Note shorter / longer (or new notes, on an empty spot) · {hold-l2} drag the note (or the whole pattern) · {l2}/{r2} Prev/next note · {square} Duplicate note · {l1} Copy {r1} Paste · {hold-r2} Record',
+    ms: '✕ Switch on / off · {l3} Mute · {r3} Solo',
     song: '✕ Open it (asks first)',
     cont: '✕ Reopen what was open before (its autosave)',
     where: '✕ Run the Studio here — the sound plays where the Studio runs',
@@ -1064,13 +1076,13 @@
     winframe: 'Arranging windows: L1/R1 Move earlier / later · L2/R2 Narrower / wider · □ Hide it · △ Windows menu · ✕ or ○ Done',
     mode: 'Loop parts: each track loops its letter · Play song: the timeline plays',
     ov: '✕ Choose · ○ Close · right stick Scroll · LT/RT Previous / next group',
-    def: '✕ Select · right stick Fast · LT/RT Jump · Share Next screen · Options Play / Stop'
+    def: '✕ Select · right stick Fast · {l2}/{r2} Jump · {share} Next screen · {options} Play / Stop'
   };
   function help() {
     const a = document.activeElement;
     if (grab && !overlay) { $('help').textContent = grabHelp(); return; }
     if (arranging && !overlay) { $('help').textContent = HELP.winframe; return; }
-    $('help').textContent = HELP[(a && a.dataset && a.dataset.help) || 'def'] + (overlay ? '' : (a && a.dataset && a.dataset.help === 'prgrid' ? '   ·   ○ Leave the grid' : '   ·   ○ Tabs'));
+    $('help').textContent = helpText(HELP[(a && a.dataset && a.dataset.help) || 'def']) + (overlay ? '' : (a && a.dataset && a.dataset.help === 'prgrid' ? '   ·   ○ Leave the grid' : '   ·   ○ Tabs'));
   }
 
   // ── actions ──
@@ -1125,7 +1137,7 @@
         { label: 'Ready-made layouts', items: PRESETS.map(p => ({ label: p.label, key: 'p' + p.id, sub: p.sub, run: () => applyPreset(p.id) })) },
         { label: 'Your layouts', items: mine },
         { label: 'Arrange', items: [{ label: 'Move & resize windows', key: 'arr', sub: 'L1/R1 move · L2/R2 width · □ hide', run: startArranging }] },
-        { label: 'Controller', items: [{ label: 'Controller guide', key: 'guide', sub: 'every button, and a check of what you press', run: () => setTimeout(controllerGuide, 0) }] }
+        { label: 'Controller', items: [{ label: 'Controller: your buttons', key: 'guide', sub: 'the controller with every button and its job — change any of them', run: () => setTimeout(controllerGuide, 0) }] }
       ];
     };
     openMenu('Windows — what the TV shows', build(), { wide: true });
@@ -1204,6 +1216,11 @@
       case 'where': return switchWhere(d.where);
       case 'winframe': return finishArranging();
       case 'ov': return runItem(+d.i);
+      case 'ctlslot': return ctlPick(d.slot);
+      case 'ctlctx': overlay.ctx = d.ctx; paintOverlay(); return focus(document.querySelector(`[data-key="ctlctx:${d.ctx}"]`));
+      case 'ctlreset': delete ctlUser[overlay.ctx]; ctlSave(); paintOverlay(); return toast('Back to the standard buttons for ' + CTL_CTXS.find(c => c[0] === overlay.ctx)[1].toLowerCase() + '.');
+      case 'ctlresetall': ctlUser = {}; ctlSave(); paintOverlay(); return toast('Every button is back to the standard layout.');
+      case 'ctldone': return closeOverlay();
       case 'osk': return oskKey(d.ch);
       case 'play': return cmd('transport.toggle');
       case 'mode': return cmd('transport.setMode', { mode: d.mode });
@@ -1252,7 +1269,8 @@
       case 'kit': return kitPicker();
       case 'sound': return soundPicker(d.track);
       case 'bars': { const t = track(d.track); if (!t) return; const order = [1, 2, 4]; return cmd('track.setBars', { track: t.id, bars: order[(order.indexOf(t.bars) + 1) % 3] }); }
-      case 'prlen': return setLen(1);
+      case 'prlen': return openMenu('Length of new notes', [{ items: LENS.map(l => ({ label: lenName(l), key: 'n' + l, on: l === pr.len,
+        run: () => { pr.len = l; render(); setTimeout(() => focus(document.querySelector('[data-key="pr:len"]')), 0); } })) }], { list: true });
       case 'prtrack': prUse(d.track); render(); return focus(document.querySelector('.prgrid'));
       case 'prgrid': return prToggle();
     }
@@ -1388,7 +1406,7 @@
     if (g.kind === 'note' || g.kind === 'notes') drawPiano();
     help();
   }
-  function grabHelp() { return grab ? grab.label() + (grab.hold ? ' · let go of LT to drop · ○ put it back' : ' · ✕ drop · ○ put it back') : ''; }
+  function grabHelp() { return grab ? grab.label() + (grab.hold ? ` · let go of ${grab.holdBtn || 'LT'} to drop · ○ put it back` : ' · ✕ drop · ○ put it back') : ''; }
   function clearGrabPaint() {
     document.querySelectorAll('.ghost').forEach(e => e.remove());
     document.querySelectorAll('.lifted, .droptarget').forEach(e => e.classList.remove('lifted', 'droptarget'));
@@ -1600,6 +1618,11 @@
         else clip = patternClip(t, t.edit);
         break;
       }
+      case 'trackmenu': {
+        if (!t || !t.patterns) return toast('Recordings copy as blocks on the timeline.');
+        clip = { kind: 'track', trackKind: t.kind, bars: t.bars, pats: t.patterns.map((p, v) => patternClip(t, v)), label: `whole ${t.name} (A–D)` };
+        break;
+      }
       case 'vol': case 'pan': { const c = chan(d.track); if (!c) return; clip = { kind: 'mix', volume: c.volume, pan: c.pan || 0, label: `mix (${Math.round(c.volume * 100)}%)` }; break; }
       default: return toast('L1 copies a block, a pattern (on a letter or in an editor), a note or a fader — move onto one first.');
     }
@@ -1614,9 +1637,16 @@
       for (let b = 0; b < clip.len; b++) edits.push({ track: t.id, bar: bar + b, v: v });
       return edit('arrange.setCells', { edits: edits }).then(r => r.ok && toast(`Pasted the ${clip.label} at bar ${bar + 1}.`));
     }
+    if (clip.kind === 'track') {
+      if (d.act === 'prgrid') t = prTrack();
+      if (!t || !t.patterns) return toast('A whole instrument pastes onto another instrument (its name, a letter, its lane).');
+      if (t.kind !== clip.trackKind) return toast(clip.trackKind === 'drum' ? 'Those are drum hits — paste them onto a drum lane.' : 'Those are notes — paste them onto an instrument.');
+      return clip.pats.reduce((pr0, pc, v) => pr0.then(() => cmd('pattern.paste', Object.assign({ track: t.id, v: v, bars: pc.bars }, pc.trackKind === 'drum' ? { steps: pc.steps } : { notes: pc.notes }))),
+        Promise.resolve()).then(() => toast(`Pasted the ${clip.label} into ${t.name} — A, B, C and D. Undo puts them back.`));
+    }
     if (clip.kind === 'pattern') {
       if (d.act === 'prgrid') t = prTrack();
-      if (!t || !t.patterns) return toast('A pattern pastes onto a letter, a drum lane or the piano roll.');
+      if (!t || !t.patterns) return toast('A pattern pastes onto a letter, an instrument\'s name or lane, or the piano roll.');
       if (t.kind !== clip.trackKind) return toast(clip.trackKind === 'drum' ? 'Those are drum hits — paste them onto a drum lane.' : 'Those are notes — paste them onto an instrument.');
       const v = d.act === 'letter' ? +d.v : t.edit;
       const body = Object.assign({ track: t.id, v: v, bars: clip.bars }, clip.trackKind === 'drum' ? { steps: clip.steps } : { notes: clip.notes });
@@ -1745,7 +1775,153 @@
   }
 
   // ── the controller guide (▦ Windows → Controller guide): every button, and which one you just pressed ──
-  function controllerGuide() {
+  // ── Your buttons (Brian, 2 Dec 2026: "the button layout editable in the settings, like modern games do with the
+  // controller shown with lines to each button"). Each button (and LT / RT held) does a job; a screen can give a button
+  // a different job than the rest (the piano roll's LT / RT make notes shorter / longer). ✕ and ○ stay put, so a
+  // layout can never lock you out. Saved on the TV. In pop-ups and while arranging windows the buttons keep their own meaning.
+  const CTL_KEY = 'bhs.tv.controls.v1';
+  const CTL_SLOTS = [
+    { id: 'hold-l2', btn: 'hold LT', name: 'LT held', side: 'l', hold: true, at: [372, 86] },
+    { id: 'l2', btn: 'LT', name: 'LT tap', side: 'l', at: [372, 96] },
+    { id: 'l1', btn: 'L1', name: 'L1', side: 'l', at: [372, 124] },
+    { id: 'share', btn: 'Share', name: 'Share', side: 'l', at: [432, 168] },
+    { id: 'move', btn: 'D-pad', name: 'D-pad / left stick', side: 'l', fixed: 'Move one item', at: [372, 234] },
+    { id: 'l3', btn: 'L3', name: 'L3 (press the left stick)', side: 'l', at: [446, 322] },
+    { id: 'hold-r2', btn: 'hold RT', name: 'RT held', side: 'r', hold: true, at: [628, 86] },
+    { id: 'r2', btn: 'RT', name: 'RT tap', side: 'r', at: [628, 96] },
+    { id: 'r1', btn: 'R1', name: 'R1', side: 'r', at: [628, 124] },
+    { id: 'options', btn: 'Options', name: 'Options', side: 'r', at: [568, 168] },
+    { id: 'triangle', btn: '△', name: '△', side: 'r', at: [630, 196] },
+    { id: 'back', btn: '○', name: '○', side: 'r', fixed: 'Back / close / cancel', at: [666, 234] },
+    { id: 'select', btn: '✕', name: '✕', side: 'r', fixed: 'Do it: on / off, open, pick', at: [630, 272] },
+    { id: 'square', btn: '□', name: '□', side: 'r', at: [594, 234] },
+    { id: 'r3', btn: 'R3', name: 'R3 (press the right stick)', side: 'r', at: [554, 322] },
+    { id: 'fast', btn: 'Right stick', name: 'Right stick', side: 'r', fixed: 'Move fast (push further = faster)', at: [554, 322] }
+  ];
+  const CTL_FNS = {
+    triangle: 'Menu for this thing', square: 'Insert / fill / duplicate', l1: 'Copy', r1: 'Paste',
+    l2: 'Jump back (section, letter, beat, note, channel)', r2: 'Jump forward',
+    shorter: 'Shorter / lower (note length, hit, value)', longer: 'Longer / higher',
+    l3: 'Mute', r3: 'Solo', options: 'Play / stop', share: 'Next screen', undo: 'Undo', redo: 'Redo',
+    tup: 'Transpose up a semitone', tdown: 'Transpose down a semitone', oup: 'Transpose up an octave', odown: 'Transpose down an octave',
+    'hold-l2': 'Grab and drag (while held)', 'hold-r2': 'Record: hum / tap (while held)', none: 'Nothing'
+  };
+  const CTL_HOLD_FNS = ['hold-l2', 'hold-r2', 'none'];
+  const CTL_TAP_FNS = ['triangle', 'square', 'l1', 'r1', 'l2', 'r2', 'shorter', 'longer', 'tup', 'tdown', 'oup', 'odown', 'l3', 'r3', 'options', 'share', 'undo', 'redo', 'none'];
+  const CTL_CTXS = [['all', 'Every screen'], ['arrange', 'Arrange'], ['patterns', 'Patterns'], ['drums', 'Drum machine'], ['piano', 'Piano roll'], ['mixer', 'Mixer']];
+  const CTL_DEFAULT = {
+    all: { triangle: 'triangle', square: 'square', l1: 'l1', r1: 'r1', l2: 'l2', r2: 'r2', 'hold-l2': 'hold-l2', 'hold-r2': 'hold-r2',
+           l3: 'l3', r3: 'r3', options: 'options', share: 'share' },
+    piano: { l2: 'shorter', r2: 'longer' }                 // Brian, 2 Dec: not "next note" on the triggers in the piano roll
+  };
+  let ctlUser = (() => { try { return JSON.parse(localStorage.getItem(CTL_KEY)) || {}; } catch (_) { return {}; } })();
+  function ctlSave() { try { localStorage.setItem(CTL_KEY, JSON.stringify(ctlUser)); } catch (_) {} }
+  function ctlCtx() { return ws === 'songs' ? 'all' : ws; }
+  /** The job a button does on a screen: your choice for that screen, else its default, else your choice for every screen, else the default. */
+  function ctlFn(ctx, slot) {
+    const pick = (o) => o && o[ctx] && o[ctx][slot];
+    return pick(ctlUser) || (ctx !== 'all' && CTL_DEFAULT[ctx] && CTL_DEFAULT[ctx][slot]) || (ctlUser.all && ctlUser.all[slot]) || CTL_DEFAULT.all[slot] || 'none';
+  }
+  /** Which button does a job here ("L1", "hold LT"), or '' if none. */
+  function btnFor(fn, ctx) {
+    ctx = ctx || ctlCtx();
+    const sl = CTL_SLOTS.find(x => !x.fixed && ctlFn(ctx, x.id) === fn);
+    return sl ? sl.btn : '';
+  }
+  /** Help text with {job} replaced by the button that does it; a part whose job has no button is left out. */
+  function helpText(str, ctx) {
+    return String(str).split(' · ').map(part => {
+      let missing = false;
+      const out = part.replace(/\{([a-z0-9-]+)\}/g, (_, fn) => { const b = btnFor(fn, ctx); if (!b) missing = true; return b; });
+      return missing ? null : out;
+    }).filter(x => x !== null).join(' · ');
+  }
+  /** A button press as the controller sends it -> the job it does here. Holds and let-gos follow the job of the held button. */
+  function ctlTranslate(action) {
+    const m = /^(hold|release)-(l2|r2)$/.exec(action);
+    if (m) {
+      const fn = ctlFn(ctlCtx(), 'hold-' + m[2]);
+      if (m[1] === 'release') return fn === 'none' ? null : fn.replace('hold-', 'release-');
+      if (fn === 'none') { const tap = ctlFn(ctlCtx(), m[2]); return tap === 'none' ? null : tap; }   // no hold job: holding = tapping
+      return fn;
+    }
+    if (overlay || arranging || grab) return action;
+    if (CTL_SLOTS.some(x => x.id === action && !x.fixed)) { const fn = ctlFn(ctlCtx(), action); return fn === 'none' ? null : fn; }
+    return action;
+  }
+  /** Shorter / longer: whatever "how much" the thing you're on has. */
+  function nudge(sign) {
+    const a = document.activeElement; const d = (a && a.dataset) || {};
+    if (d.act === 'prgrid' || d.act === 'prlen') return prResize(sign);
+    if (d.act === 'step') return adjustStep(d.track, +d.v, +d.i, sign);
+    if (['bpm', 'swing', 'vol', 'master', 'pan'].indexOf(d.act) >= 0) return adjustValue(d.act, d.track, sign);
+    toast('Shorter / longer works on notes, hits, faders, pan, tempo and swing.');
+  }
+
+  // The Controller screen: the DualShock with a line to every button and the job it does on the screen picked above.
+  function controlsScreen(ctx, focusSlot, backKey) {
+    const back = backKey || (overlay && overlay.kind === 'ctl' ? overlay.back : focusKey());
+    overlay = { kind: 'ctl', ctx: ctx || ctlCtx(), back: back, opts: {}, items: [], focusSlot: focusSlot };
+    paintOverlay();
+  }
+  function paintControls() {
+    const o = overlay; const box = $('overlay');
+    const W = 1500, H = 600, OX = 250;            // the controller sits in the middle third; job labels left and right
+    const rows = { l: CTL_SLOTS.filter(x => x.side === 'l'), r: CTL_SLOTS.filter(x => x.side === 'r') };
+    const rowY = (list, i) => 30 + i * ((H - 60) / Math.max(1, list.length - 1));
+    let lines = '', labels = '';
+    ['l', 'r'].forEach(side => rows[side].forEach((sl, i) => {
+      const y = rowY(rows[side], i), x = side === 'l' ? 375 : 1125, px = sl.at[0] + OX, py = sl.at[1];
+      lines += `<path d="M${x} ${y} L${side === 'l' ? 440 : 1060} ${y} L${px} ${py}" class="cl${sl.fixed ? ' fx' : ''}" data-slot="${sl.id}"/>` +
+               `<circle cx="${px}" cy="${py}" r="6" class="cd" data-slot="${sl.id}"/>`;
+      const fn = sl.fixed ? null : ctlFn(o.ctx, sl.id);
+      const mine = !sl.fixed && ((ctlUser[o.ctx] && ctlUser[o.ctx][sl.id]) || (o.ctx !== 'all' && fn !== ctlFn('all', sl.id)));
+      const pos = `top:${(y / H * 100).toFixed(2)}%;${side === 'l' ? 'left:0' : 'right:0'}`;
+      labels += sl.fixed
+        ? `<div class="clab fixed ${side}" style="${pos}" data-slot="${sl.id}"><b>${esc(sl.name)}</b><span>${esc(sl.fixed)}</span></div>`
+        : `<button class="f clab ${side}${mine ? ' mine' : ''}${fn === 'none' ? ' off' : ''}" style="${pos}" data-key="ctl:${sl.id}" data-act="ctlslot" data-slot="${sl.id}" data-help="ov"><b>${esc(sl.name)}</b><span>${esc(CTL_FNS[fn] || fn)}${mine && o.ctx !== 'all' ? ' · this screen' : ''}</span></button>`;
+    }));
+    const pad = `<path class="cbody" d="M380 70 Q500 58 620 70 Q690 80 712 150 L760 400 Q772 470 712 476 Q668 480 628 410 L600 372 L400 372 L372 410 Q332 480 288 476 Q228 470 240 400 L288 150 Q310 80 380 70 Z"/>
+      <rect class="cpad" x="455" y="140" width="90" height="70" rx="10"/>
+      <rect class="cbtn" x="352" y="80" width="40" height="18" rx="6"/><rect class="cbtn" x="608" y="80" width="40" height="18" rx="6"/>
+      <rect class="cbtn" x="350" y="116" width="44" height="14" rx="5"/><rect class="cbtn" x="606" y="116" width="44" height="14" rx="5"/>
+      <path class="cbtn" d="M362 214h20v14h14v20h-14v14h-20v-14h-14v-20h14z"/>
+      <circle class="cbtn" cx="446" cy="322" r="28"/><circle class="cbtn" cx="554" cy="322" r="28"/>
+      <circle class="cbtn" cx="630" cy="196" r="13"/><circle class="cbtn" cx="666" cy="234" r="13"/><circle class="cbtn" cx="630" cy="272" r="13"/><circle class="cbtn" cx="594" cy="234" r="13"/>
+      <text x="630" y="201" class="ct">△</text><text x="666" y="239" class="ct">○</text><text x="630" y="277" class="ct">✕</text><text x="594" y="239" class="ct">□</text>
+      <rect class="cbtn" x="422" y="160" width="20" height="10" rx="4"/><rect class="cbtn" x="558" y="160" width="20" height="10" rx="4"/>`;
+    const padG = `<g transform="translate(${OX} 0)">${pad}</g>`;
+    const tabs = CTL_CTXS.map(([id, name]) => `<button class="f ctab${id === o.ctx ? ' on' : ''}" data-key="ctlctx:${id}" data-act="ctlctx" data-ctx="${id}" data-help="ov">${esc(name)}</button>`).join('');
+    box.innerHTML = `<div class="ov ctl"><h2>Controller</h2>
+      <div class="ctabs">${tabs}</div>
+      <div class="cmap"><svg viewBox="0 0 ${W} ${H}" aria-hidden="true">${padG}${lines}</svg>${labels}</div>
+      <p class="guidelast" id="guideLast">Press any button to find it · ✕ on a job to change it · amber = your choice</p>
+      <div class="cfoot"><button class="f" data-key="ctl:reset" data-act="ctlreset" data-help="ov">Reset ${esc(CTL_CTXS.find(c => c[0] === o.ctx)[1].toLowerCase())}</button>
+      <button class="f" data-key="ctl:resetall" data-act="ctlresetall" data-help="ov">Reset everything</button>
+      <button class="f" data-key="ctl:done" data-act="ctldone" data-help="ov">Done</button></div></div>`;
+    const want = o.focusSlot ? box.querySelector(`[data-key="ctl:${o.focusSlot}"]`) : null;
+    focus(want || box.querySelector('.ctab.on'));
+    o.focusSlot = null;
+  }
+  function ctlLight(slot) {
+    const box = $('overlay'); if (!box) return;
+    box.querySelectorAll('.lit').forEach(e => e.classList.remove('lit'));
+    box.querySelectorAll(`[data-slot="${slot}"]`).forEach(e => e.classList.add('lit'));
+  }
+  function ctlPick(slot) {
+    const o = overlay; const ctx = o.ctx; const sl = CTL_SLOTS.find(x => x.id === slot);
+    const cur = ctlFn(ctx, slot);
+    const ctxName = CTL_CTXS.find(c => c[0] === ctx)[1];
+    const back = o.back;
+    const list = (sl.hold ? CTL_HOLD_FNS : CTL_TAP_FNS).map(fn => ({ label: CTL_FNS[fn], key: fn, on: fn === cur,
+      keep: true, run: () => { (ctlUser[ctx] = ctlUser[ctx] || {})[slot] = fn; ctlSave(); overlay = null; controlsScreen(ctx, slot, back); } }));
+    openMenu(`${sl.name} — ${ctxName}`, [{ items: list }], { list: true,
+      text: ctx === 'all' ? 'What this button does on every screen (a screen can still have its own).' : `What this button does on the ${ctxName.toLowerCase()} only.`,
+      onClose: () => { overlay = { kind: 'ctl', ctx: ctx, back: back, opts: {}, items: [], focusSlot: slot }; paintOverlay(); } });
+  }
+
+  function controllerGuide() { return controlsScreen(); }
+  function oldControllerGuide() {
     const v = (() => { try { return window.StudioViewApp ? String(window.StudioViewApp.version()) : ''; } catch (_) { return ''; } })();
     const old = v && parseFloat(v) < 2;
     const lines = [
@@ -1852,8 +2028,20 @@
   TvInput.on((action, info) => {
     if (action === 'pad-connected') return toast('Controller connected.');
     if (action === 'pad-disconnected') return toast('Controller disconnected — the TV remote still works.', true);
+    if (overlay && overlay.kind === 'ctl') {                            // the Controller screen: a button shows where it is
+      const slot = { 'hold-l2': 'hold-l2', 'hold-r2': 'hold-r2', l2: 'l2', r2: 'r2', l1: 'l1', r1: 'r1', l3: 'l3', r3: 'r3', square: 'square',
+        triangle: 'triangle', options: 'options', share: 'share', select: 'select', back: 'back' }[action] ||
+        (/^(up|down|left|right)$/.test(action) ? 'move' : /^fast-/.test(action) ? 'fast' : null);
+      if (slot) { ctlLight(slot); const el = $('guideLast'); if (el) el.textContent = 'You pressed: ' + CTL_SLOTS.find(x => x.id === slot).name + (action === 'raw' ? '' : ''); }
+      if (action === 'raw') { const el = $('guideLast'); if (el) el.textContent = `Unknown button (code ${(info || {}).code}${(info || {}).info ? ', ' + info.info : ''})`; return; }
+      if (slot && slot !== 'move' && slot !== 'fast' && slot !== 'select' && slot !== 'back' && !/^hold-/.test(action)) {
+        const el = document.querySelector(`[data-key="ctl:${slot}"]`); if (el) focus(el); return;
+      }
+      if (/^(hold|release)-/.test(action)) { if (/^hold-/.test(action)) { const el = document.querySelector(`[data-key="ctl:${action}"]`); if (el) focus(el); } return; }
+    }
     if (overlay && overlay.guide) noteGuide(action, info || {});
     if (action === 'raw') return;
+    if (!(overlay && overlay.kind === 'ctl')) { const t = ctlTranslate(action); if (t === null) return; action = t; }
     if (action === 'release-r2') return recStop();                       // whatever is on screen, letting go stops
     const a = document.activeElement;
     const isF = a && a.classList && a.classList.contains('f');
@@ -1915,7 +2103,15 @@
       case 'r1': return paste();
       case 'l2': return jump(-1);
       case 'r2': return jump(1);
-      case 'hold-l2': return grabStart(true);
+      case 'hold-l2': grabStart(true); if (grab) grab.holdBtn = (btnFor('hold-l2') || 'hold LT').replace('hold ', ''); return;
+      case 'shorter': return nudge(-1);
+      case 'tup': return transposeHere(1);
+      case 'tdown': return transposeHere(-1);
+      case 'oup': return transposeHere(12);
+      case 'odown': return transposeHere(-12);
+      case 'longer': return nudge(1);
+      case 'undo': return cmd('project.undo');
+      case 'redo': return cmd('project.redo');
       case 'hold-r2': return recStart();
       case 'l3': return muteSolo('mute');
       case 'r3': return muteSolo('solo');
