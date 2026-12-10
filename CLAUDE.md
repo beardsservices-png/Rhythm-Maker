@@ -127,6 +127,9 @@ and **BHS Studio** (`public/studio.html`). See `README.md` for the file map.
   `/login.html`, `/api/login|logout|auth-status`, `/css/base.css`, the manifest, `sw.js`, `pwa.js`, `/icons/`.
   Pages redirect to `/login.html?next=`; API answers 401. No lockout, one second's wait on a wrong guess.
   Changing the password signs every device out. A new route is behind the password automatically.
+  **Claude sessions** send the password as an `X-Studio-Key` header instead of signing in (Dec 2026,
+  same as Draft Studio): saved on the cloud environment as a network secret for this host, so a session
+  can read and save his library with curl. A wrong key waits a second.
   `sw.js` never caches a response that was redirected (the sign-in page under a page's name).
 - **Open a song file** (`engine/song-file.js`, start screen): MusicXML (.musicxml/.xml/.mxl, unzipped with
   `DecompressionStream`) or MIDI (.mid) -> a template spec -> `Templates.fromSpec()` -> saved to the library

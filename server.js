@@ -52,8 +52,14 @@ function sameSecret(a, b) {
   const x = Buffer.from(String(a)), y = Buffer.from(String(b));
   return x.length === y.length && crypto.timingSafeEqual(x, y);
 }
+// A Claude session or script sends the same password in an X-Studio-Key header instead of
+// signing in (Draft Studio does the same). It is the password, so it opens exactly what the
+// sign-in page opens; a wrong one waits a second, like a wrong sign-in.
+function studioKey(req) { return String(req.headers['x-studio-key'] || ''); }
 function isAuthed(req) {
   if (!APP_PASSWORD) return true;
+  const k = studioKey(req);
+  if (k && sameSecret(k, APP_PASSWORD)) return true;
   const c = readCookies(req)[AUTH_COOKIE];
   return !!c && sameSecret(c, authToken());
 }
@@ -447,7 +453,8 @@ const server = http.createServer((req, res) => {
   }
   if (!OPEN_PATHS.has(urlObj.pathname) && !urlObj.pathname.startsWith('/icons/')
       && !urlObj.pathname.startsWith('/apps/') && !isAuthed(req)) {
-    loginRequired(req, res, urlObj);
+    if (studioKey(req)) setTimeout(() => loginRequired(req, res, urlObj), 1000);
+    else loginRequired(req, res, urlObj);
     return;
   }
 

@@ -125,6 +125,11 @@ function startServer(port, env) {
     ok('A page sends you to sign in', home.status() === 302 && /\/login\.html\?next=%2Fstudio\.html/.test(home.headers().location), home.headers().location);
     const bad = await r.post(L + '/api/login', { data: { password: 'nope' } });
     ok('Wrong password is refused', bad.status() === 401);
+    ok('The password as an X-Studio-Key header opens saved songs',
+      (await r.get(L + '/api/projects', { headers: { 'X-Studio-Key': 'open sesame' } })).status() === 200);
+    const t0 = Date.now();
+    const badKey = await r.get(L + '/api/projects', { headers: { 'X-Studio-Key': 'nope' } });
+    ok('A wrong key is refused, after a wait', badKey.status() === 401 && Date.now() - t0 >= 900);
 
     const lp = await ctx.newPage();
     await lp.goto(L + '/studio.html');
