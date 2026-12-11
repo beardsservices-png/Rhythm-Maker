@@ -1,0 +1,407 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Note block songs</title>
+<link rel="stylesheet" href="css/base.css">
+<link rel="stylesheet" href="css/tv-more.css">
+<style>
+/* A piano roll for Minecraft note blocks: one row of note blocks per track (one note per step),
+   25 pitches = the 25 clicks a note block has. Violet = this page's colour on the TV. */
+body.mt { --wc: var(--violet); }
+.mt-top { border-bottom-color: var(--wc); }
+.tracks { display: flex; gap: .5rem; padding: .6rem 0 .5rem; align-items: center; flex-wrap: wrap; }
+.trk { font-size: .95rem !important; padding: .35rem .8rem !important; border-left-width: .6rem !important; }
+.trk.cur { background: var(--paper) !important; color: var(--bg2) !important; font-weight: bold; }
+.state { font-size: 1rem; color: var(--paper); white-space: nowrap; }
+.state b { color: var(--amber); font-weight: normal; }
+.roll { flex: 1; min-height: 0; position: relative; }
+.roll canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
+.side { font-size: .95rem; color: var(--paper); min-width: 0; }
+.mt-box.wide { width: min(92vw, 70rem); }
+.menu { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .6rem; }
+.menu button { text-align: left; font-size: 1.05rem !important; padding: .7rem 1rem !important; }
+.menu button small { display: block; color: var(--dim); font-size: .8rem; margin-top: .2rem; }
+.insts { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: .5rem; }
+.insts button { font-size: .95rem !important; text-align: left; }
+.insts button small { display: block; color: var(--dim); font-size: .75rem; }
+.build { display: grid; grid-template-columns: 17rem minmax(0, 1fr); gap: 1.4rem; min-height: 0; }
+.spin { display: flex; align-items: center; gap: .6rem; font-size: 1.1rem; }
+.spin span { min-width: 2.2rem; color: var(--dim); }
+.spin button { min-width: 9rem; font-size: 1.2rem !important; }
+.cmds { overflow: auto; max-height: 64vh; font-size: .95rem; line-height: 1.45; padding-right: .6rem; }
+.cmds h3 { font-family: Georgia, serif; font-weight: normal; color: var(--amber); font-size: 1.2rem; margin: .8rem 0 .3rem; }
+.cmds ol { margin: 0; padding-left: 2.8rem; }
+.cmds li { margin: .25rem 0; }
+.cmds code { color: var(--paper); background: var(--bg2); padding: .1rem .35rem; word-break: break-all; }
+.cmds .why { color: var(--dim); display: block; font-size: .85rem; }
+.cmds .tune { display: flex; flex-wrap: wrap; gap: .3rem .9rem; }
+.cmds .tune span { white-space: nowrap; }
+.cmds .tune b { color: var(--amber); font-weight: normal; }
+.warn { border-left: .3rem solid var(--amber); padding-left: .7rem; }
+</style>
+</head>
+<body class="mt full">
+<header class="mt-top">
+  <div class="mt-brand">BHS <b>StudioView</b></div>
+  <div class="mt-title" id="title">Note block songs</div>
+  <div class="state" id="state"></div>
+</header>
+<div class="tracks" id="tracks"></div>
+<div class="roll" id="rollBox"><canvas id="roll"></canvas></div>
+<footer class="mt-help" id="help"></footer>
+
+<div class="mt-ov" id="ov" hidden><div class="mt-box" id="box"></div></div>
+
+<script src="js/tv/tv-input.js"></script>
+<script src="js/tv/tv-more-ui.js"></script>
+<script>
+{
+// ── Minecraft Bedrock note blocks ──
+// The block under a note block picks its sound; base = the note at 0 clicks (always an F#), 24 clicks above it.
+const INST = [
+  { id: 'harp', name: 'Harp / piano', block: 'dirt', blockName: 'Dirt (or any plain block)', base: 54, color: '#e8c170' },
+  { id: 'bass', name: 'Bass', block: 'oak_planks', blockName: 'Oak planks', base: 30, color: '#ff6b9a' },
+  { id: 'guitar', name: 'Guitar', block: 'white_wool', blockName: 'White wool', base: 42, color: '#d98b5a' },
+  { id: 'flute', name: 'Flute', block: 'clay', blockName: 'Clay', base: 66, color: '#4fd1c5' },
+  { id: 'bell', name: 'Bell', block: 'gold_block', blockName: 'Gold block', base: 78, color: '#ffd84a' },
+  { id: 'chime', name: 'Chime', block: 'packed_ice', blockName: 'Packed ice', base: 78, color: '#9bd4ff' },
+  { id: 'xylo', name: 'Xylophone', block: 'bone_block', blockName: 'Bone block', base: 78, color: '#f2eedd' },
+  { id: 'iron', name: 'Iron xylophone', block: 'iron_block', blockName: 'Iron block', base: 54, color: '#c9cdd2' },
+  { id: 'cowbell', name: 'Cow bell', block: 'soul_sand', blockName: 'Soul sand', base: 66, color: '#a2805f' },
+  { id: 'didg', name: 'Didgeridoo', block: 'pumpkin', blockName: 'Pumpkin', base: 30, color: '#f08a24' },
+  { id: 'bit', name: 'Bit (square synth)', block: 'emerald_block', blockName: 'Emerald block', base: 54, color: '#3ee07a' },
+  { id: 'banjo', name: 'Banjo', block: 'hay_block', blockName: 'Hay bale', base: 54, color: '#e0c34a' },
+  { id: 'pling', name: 'Pling (electric piano)', block: 'glowstone', blockName: 'Glowstone', base: 54, color: '#ffb347' },
+  { id: 'kick', name: 'Bass drum', block: 'stone', blockName: 'Stone', base: 54, drum: 1, color: '#c8b6ff' },
+  { id: 'snare', name: 'Snare', block: 'sand', blockName: 'Sand (on solid ground)', base: 54, drum: 1, color: '#e2d4ff' },
+  { id: 'hat', name: 'Click (hi-hat)', block: 'glass', blockName: 'Glass', base: 54, drum: 1, color: '#9aa6b8' }
+];
+const instOf = id => INST.find(i => i.id === id) || INST[0];
+const NAMES = ['C', 'C#', 'D', 'D#', 'E', 'F', 'F#', 'G', 'G#', 'A', 'A#', 'B'];
+const nname = m => NAMES[m % 12] + (Math.floor(m / 12) - 1);
+const BARS = [1, 2, 4, 8, 16];                // powers of two: the build doubles the line with /clone
+const SPB = 16;
+
+// ── songs (saved on the server, so they're on the phone and the TV) ──
+const KEY = 'nb-songs';
+function ode() {           // Ode to Joy (Beethoven, public domain): melody, bass on the half bars, a click on the beat
+  const m = [64,64,65,67,67,65,64,62,60,60,62,64], d1 = [64,62,62], d2 = [62,60,60];
+  const notes = {}, bass = {}, hat = {}; let s = 0;
+  [d1, d2].forEach(end => { m.forEach(n => { notes[s] = n; s += 2; }); notes[s] = end[0]; s += 3; notes[s] = end[1]; s += 1; notes[s] = end[2]; s += 4; });
+  const roots = [48, 43, 48, 43, 48, 43, 48, 43];
+  roots.forEach((r, b) => { bass[b * 8] = r; bass[b * 8 + 4] = b === 7 ? 48 : r; });
+  for (let i = 0; i < 64; i += 4) hat[i] = 54;
+  return { name: 'Ode to Joy (example)', ticks: 2, bars: 4, tracks: [{ inst: 'harp', notes }, { inst: 'bass', notes: bass }, { inst: 'hat', notes: hat }] };
+}
+let songs = [], si = 0;
+const song = () => songs[si];
+let saveT = 0;
+function save() { clearTimeout(saveT); saveT = setTimeout(() => TvStore.set(KEY, { songs, si }), 600); }
+
+// ── where the cursor is ──
+let ti = 0, step = 0, pitch = 66, view = 0;   // track, step, MIDI note under the cursor, first step on screen
+const trk = () => song().tracks[ti];
+const steps = () => song().bars * SPB;
+function pickPitch() { const t = trk(), i = instOf(t.inst); if (t.notes[step] != null) pitch = t.notes[step]; else if (i.drum) pitch = i.base; else if (pitch < i.base || pitch > i.base + 24) pitch = i.base + 12; }
+function clampPitch() { const i = instOf(trk().inst); if (i.drum) { pitch = i.base; return; } pitch = Math.max(i.base, Math.min(i.base + 24, pitch)); }
+
+// ── sound: a rough stand-in for each note block instrument, so the tune can be heard on the TV ──
+let ac = null, playing = null;
+function ctx() { if (!ac) { ac = new (window.AudioContext || window.webkitAudioContext)(); } if (ac.state === 'suspended') ac.resume(); return ac; }
+const hz = m => 440 * Math.pow(2, (m - 69) / 12);
+function noise(a, t, len) { const b = a.createBuffer(1, a.sampleRate * len, a.sampleRate), d = b.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1; const s = a.createBufferSource(); s.buffer = b; s.start(t); return s; }
+function voice(instId, m, t) {
+  const a = ctx(), inst = instOf(instId), out = a.createGain(); out.connect(a.destination);
+  const env = (peak, att, dec) => { out.gain.setValueAtTime(0.0001, t); out.gain.exponentialRampToValueAtTime(peak, t + att); out.gain.exponentialRampToValueAtTime(0.0001, t + att + dec); };
+  const osc = (type, f, d) => { const o = a.createOscillator(); o.type = type; o.frequency.value = f; o.connect(out); o.start(t); o.stop(t + d); return o; };
+  if (inst.id === 'kick') { env(0.9, 0.003, 0.25); const o = osc('sine', 150, 0.3); o.frequency.exponentialRampToValueAtTime(45, t + 0.2); return; }
+  if (inst.id === 'snare' || inst.id === 'hat') {
+    const f = a.createBiquadFilter(); f.type = inst.id === 'hat' ? 'highpass' : 'bandpass'; f.frequency.value = inst.id === 'hat' ? 7000 : 1800;
+    const n = noise(a, t, 0.25); n.connect(f); f.connect(out); env(inst.id === 'hat' ? 0.35 : 0.6, 0.002, inst.id === 'hat' ? 0.05 : 0.16); return; }
+  const f = hz(m);
+  switch (inst.id) {
+    case 'bass': case 'didg': env(0.6, 0.005, inst.id === 'didg' ? 0.6 : 0.35); osc(inst.id === 'didg' ? 'sawtooth' : 'triangle', f, 0.7); osc('sine', f, 0.7); break;
+    case 'flute': env(0.35, 0.05, 0.45); osc('sine', f, 0.6); break;
+    case 'bell': case 'chime': env(0.3, 0.003, 1.2); osc('sine', f, 1.3); osc('sine', f * 2.76, 0.6); break;
+    case 'xylo': case 'iron': env(0.35, 0.002, 0.3); osc(inst.id === 'iron' ? 'square' : 'sine', f, 0.35); break;
+    case 'bit': env(0.18, 0.003, 0.25); osc('square', f, 0.3); break;
+    case 'guitar': case 'banjo': env(0.3, 0.002, 0.4); osc('sawtooth', f, 0.45); break;
+    case 'cowbell': env(0.25, 0.002, 0.25); osc('square', f, 0.3); osc('square', f * 1.48, 0.3); break;
+    default: env(0.4, 0.003, 0.55); osc('triangle', f, 0.6); osc('sine', f * 2, 0.3);   // harp, pling
+  }
+}
+function play(from) {
+  stop();
+  const a = ctx(), sec = song().ticks * 0.1, t0 = a.currentTime + 0.08, n = steps();
+  for (let s = from; s < n; s++) song().tracks.forEach(t => { const m = t.notes[s]; if (m != null) voice(t.inst, m, t0 + (s - from) * sec); });
+  playing = { t0, from, sec, n };
+  const tick = () => { if (!playing) return; const s = playing.from + Math.floor((ctx().currentTime - playing.t0) / playing.sec); if (s >= playing.n) { stop(); return; } playing.at = s; draw(); playing.raf = setTimeout(tick, 50); };
+  tick(); paintState();
+}
+function stop() { if (playing) { clearTimeout(playing.raf); playing = null; if (ac) { ac.close(); ac = null; } } paintState(); draw(); }
+
+// ── drawing ──
+const cv = document.getElementById('roll'), g = cv.getContext('2d');
+function draw() {
+  if (!songs.length) return;
+  const box = document.getElementById('rollBox').getBoundingClientRect(), dpr = window.devicePixelRatio || 1;
+  cv.width = box.width * dpr; cv.height = box.height * dpr; g.setTransform(dpr, 0, 0, dpr, 0, 0);
+  const W = box.width, H = box.height, inst = instOf(trk().inst), LBL = Math.min(110, W * 0.12), rows = inst.drum ? 1 : 25;
+  const rh = Math.min(H / rows, 40), cols = Math.max(8, Math.floor((W - LBL) / Math.max(18, (W - LBL) / 32))), cw = (W - LBL) / cols;
+  const n = steps();
+  if (step < view) view = step; if (step >= view + cols) view = step - cols + 1; view = Math.max(0, Math.min(Math.max(0, n - cols), view));
+  g.fillStyle = '#141512'; g.fillRect(0, 0, W, H);
+  const yOf = m => inst.drum ? 0 : (24 - (m - inst.base)) * rh;
+  for (let r = 0; r < rows; r++) {                       // rows: note name and the clicks it takes
+    const m = inst.base + 24 - r, y = r * rh, isC = !inst.drum && m % 12 === 0, sharp = !inst.drum && NAMES[m % 12].length > 1;
+    g.fillStyle = sharp ? '#10110e' : '#191a17'; g.fillRect(LBL, y, W - LBL, rh);
+    if (!inst.drum && m === pitch) { g.fillStyle = 'rgba(217,154,58,.12)'; g.fillRect(0, y, W, rh); }
+    g.fillStyle = isC ? '#e9e1cc' : '#9b957f'; g.font = `${Math.min(14, rh * 0.8)}px "Courier New", monospace`; g.textBaseline = 'middle'; g.textAlign = 'left';
+    if (rh >= 9 || isC || m === pitch) g.fillText(inst.drum ? 'hit' : `${nname(m)} ${m - inst.base}`, 4, y + rh / 2);
+    if (isC) { g.strokeStyle = 'rgba(233,225,204,.25)'; g.beginPath(); g.moveTo(LBL, y + rh); g.lineTo(W, y + rh); g.stroke(); }
+  }
+  for (let c = 0; c <= cols; c++) {                       // step lines: heavy every bar, medium every beat
+    const s = view + c, x = LBL + c * cw;
+    g.strokeStyle = s % 16 === 0 ? 'rgba(233,225,204,.5)' : s % 4 === 0 ? 'rgba(233,225,204,.18)' : 'rgba(233,225,204,.06)';
+    g.beginPath(); g.moveTo(x, 0); g.lineTo(x, rows * rh); g.stroke();
+    if (s % 16 === 0 && s < n) { g.fillStyle = '#d99a3a'; g.font = '12px "Courier New", monospace'; g.textAlign = 'left'; g.fillText('bar ' + (s / 16 + 1), x + 3, Math.min(H - 8, rows * rh + 10)); }
+  }
+  song().tracks.forEach((t, k) => {                       // other tracks faintly, this one solid
+    const ii = instOf(t.inst);
+    Object.keys(t.notes).forEach(ks => {
+      const s = +ks, m = t.notes[ks]; if (s < view || s >= view + cols) return;
+      const x = LBL + (s - view) * cw;
+      if (k === ti) { g.fillStyle = ii.color; g.fillRect(x + 1, yOf(m) + 1, cw - 2, rh - 2); }
+      else if (!inst.drum && !ii.drum && m >= inst.base && m <= inst.base + 24) { g.fillStyle = ii.color; g.globalAlpha = .35; g.fillRect(x + cw * .3, yOf(m) + rh * .3, cw * .4, rh * .4); g.globalAlpha = 1; }
+    });
+  });
+  if (playing && playing.at != null && playing.at >= view && playing.at < view + cols) { g.fillStyle = 'rgba(74,155,142,.35)'; g.fillRect(LBL + (playing.at - view) * cw, 0, cw, rows * rh); }
+  g.strokeStyle = '#d99a3a'; g.lineWidth = 3; g.strokeRect(LBL + (step - view) * cw + 1.5, yOf(pitch) + 1.5, cw - 3, rh - 3); g.lineWidth = 1;
+  // the stretch of song that is off screen
+  g.fillStyle = '#75705f'; g.font = '12px "Courier New", monospace'; g.textAlign = 'right';
+  g.fillText(`steps ${view + 1}–${Math.min(n, view + cols)} of ${n}`, W - 4, Math.min(H - 8, rows * rh + 10));
+}
+function paintTracks() {
+  document.getElementById('tracks').innerHTML = song().tracks.map((t, k) => { const i = instOf(t.inst);
+    return `<button class="trk${k === ti ? ' cur' : ''}" style="border-left-color:${i.color}" data-k="${k}">${k + 1}. ${tvEsc(i.name)}</button>`; }).join('')
+    + `<span class="dim" style="margin-left:.6rem">L1 / R1 change row · △ menu</span>`;
+  document.querySelectorAll('.trk').forEach(b => b.onclick = () => { ti = +b.dataset.k; pickPitch(); refresh(); });
+}
+function paintState() {
+  const i = instOf(trk().inst), m = trk().notes[step];
+  document.getElementById('title').textContent = song().name;
+  document.getElementById('state').innerHTML = `${playing ? '<b>▶ playing</b> · ' : ''}step <b>${step + 1}</b> · ${i.drum ? 'hit' : `<b>${nname(pitch)}</b> = ${pitch - i.base} clicks`}${m != null ? ' · note here' : ''} · ${song().ticks} tick${song().ticks > 1 ? 's' : ''} a step`;
+  document.getElementById('help').innerHTML = '<span><b>D-pad</b> move</span><span><b>✕</b> note on / off</span><span><b>□</b> clear step</span><span><b>LT / RT</b> a bar back / on</span><span><b>Options</b> play / stop</span><span><b>△</b> menu: instruments, tempo, build it</span><span><b>○</b> back</span>';
+}
+function refresh() { paintTracks(); paintState(); draw(); }
+
+// ── editing ──
+function toggle() {
+  const t = trk(), i = instOf(t.inst);
+  if (t.notes[step] === pitch || (i.drum && t.notes[step] != null)) delete t.notes[step];
+  else { t.notes[step] = pitch; if (!playing) { voice(t.inst, pitch, ctx().currentTime + 0.01); } }
+  save(); paintState(); draw();
+}
+function moveCursor(ds, dp) {
+  step = Math.max(0, Math.min(steps() - 1, step + ds));
+  if (dp) { pitch += dp; clampPitch(); }
+  paintState(); draw();
+}
+
+// ── menus (△) ──
+const ov = document.getElementById('ov'), box = document.getElementById('box');
+let menuOpen = false;
+function openBox(html, focusSel, wide) {
+  box.innerHTML = html; box.classList.toggle('wide', !!wide); ov.hidden = false; menuOpen = true; TvNav.root = box;
+  TvNav.first(focusSel);
+}
+function closeBox() { ov.hidden = true; menuOpen = false; TvNav.root = null; refresh(); }
+function menu() {
+  const t = trk(), i = instOf(t.inst);
+  openBox(`<h2>${tvEsc(song().name)}</h2><div class="menu">
+    <button class="f" data-m="playhere">▶ Play from this bar<small>Options plays from the start</small></button>
+    <button class="f" data-m="inst">Row ${ti + 1}: ${tvEsc(i.name)}<small>change its sound (the block under it)</small></button>
+    <button class="f" data-m="add">+ Add a row<small>one more line of note blocks</small></button>
+    <button class="f" data-m="del">Remove row ${ti + 1}</button>
+    <button class="f" data-m="tempo">Speed: ${song().ticks} tick${song().ticks > 1 ? 's' : ''} a step<small>1 fastest … 4 slowest (the repeater's setting)</small></button>
+    <button class="f" data-m="bars">Length: ${song().bars} bar${song().bars > 1 ? 's' : ''}<small>16 steps a bar</small></button>
+    <button class="f" data-m="build">⛏ Build it in Minecraft<small>commands, then the clicks for each block</small></button>
+    <button class="f" data-m="songs">Songs: new, open<small>${songs.length} saved</small></button>
+  </div><div class="mt-row"><button class="f" data-m="close">Close (○)</button></div>`, '[data-m="playhere"]');
+  box.querySelectorAll('[data-m]').forEach(b => b.onclick = () => menuPick(b.dataset.m));
+}
+function menuPick(m) {
+  const s = song();
+  if (m === 'close') return closeBox();
+  if (m === 'playhere') { closeBox(); return play(Math.floor(step / 16) * 16); }
+  if (m === 'inst') return instPicker();
+  if (m === 'add') { if (s.tracks.length >= 8) { tvToast('Eight rows is the most (the build gets too wide).', true); return; } s.tracks.push({ inst: 'harp', notes: {} }); ti = s.tracks.length - 1; clampPitch(); save(); return instPicker(); }
+  if (m === 'del') { if (s.tracks.length < 2) { tvToast('A song needs one row.', true); return; } s.tracks.splice(ti, 1); ti = Math.max(0, ti - 1); clampPitch(); save(); return closeBox(); }
+  if (m === 'tempo') { s.ticks = s.ticks % 4 + 1; save(); return menu(); }
+  if (m === 'bars') { const k = BARS.indexOf(s.bars); s.bars = BARS[(k + 1) % BARS.length];
+    const n = s.bars * SPB; s.tracks.forEach(t => Object.keys(t.notes).forEach(k2 => { if (+k2 >= n) delete t.notes[k2]; }));
+    step = Math.min(step, n - 1); save(); menu(); TvNav.first('[data-m="bars"]'); if (s.bars === 1) tvToast('Shorter cuts off notes past the end.'); return; }
+  if (m === 'build') return buildSheet();
+  if (m === 'songs') return songMenu();
+}
+function instPicker() {
+  openBox(`<h2>Row ${ti + 1}: which sound?</h2><p class="dim" style="margin:0">The block under each note block sets its sound.</p><div class="insts">${INST.map(i =>
+    `<button class="f" data-i="${i.id}" style="border-left:.5rem solid ${i.color}">${tvEsc(i.name)}<small>${tvEsc(i.blockName)}${i.drum ? ' · drum' : ' · ' + nname(i.base) + '–' + nname(i.base + 24)}</small></button>`).join('')}</div>`,
+    `[data-i="${trk().inst}"]`, true);
+  box.querySelectorAll('[data-i]').forEach(b => b.onclick = () => {
+    const t = trk(), ni = instOf(b.dataset.i);
+    // notes that fall outside the new sound's range move by octaves into it
+    Object.keys(t.notes).forEach(k => { let m = t.notes[k]; if (ni.drum) m = ni.base; else { while (m < ni.base) m += 12; while (m > ni.base + 24) m -= 12; } t.notes[k] = m; });
+    t.inst = ni.id; clampPitch(); voice(ni.id, ni.drum ? ni.base : ni.base + 12, ctx().currentTime + .01); save(); closeBox();
+  });
+}
+function songMenu() {
+  openBox(`<h2>Songs</h2><div class="menu">${songs.map((s, k) => `<button class="f${k === si ? ' on' : ''}" data-s="${k}">${tvEsc(s.name)}<small>${s.bars} bars · ${s.tracks.length} rows</small></button>`).join('')}
+    <button class="f" data-s="new">+ New song</button><button class="f" data-s="copy">Copy this song</button>${songs.length > 1 ? '<button class="f" data-s="delete">Delete this song</button>' : ''}</div>`, `[data-s="${si}"]`);
+  box.querySelectorAll('[data-s]').forEach(b => b.onclick = () => {
+    const v = b.dataset.s;
+    if (v === 'new') { songs.push({ name: 'Song ' + (songs.length + 1), ticks: 2, bars: 2, tracks: [{ inst: 'harp', notes: {} }] }); si = songs.length - 1; }
+    else if (v === 'copy') { const c = JSON.parse(JSON.stringify(song())); c.name = song().name.replace(/ \(example\)$/, '') + ' copy'; songs.push(c); si = songs.length - 1; }
+    else if (v === 'delete') { return openBox(`<h2>Delete “${tvEsc(song().name)}”?</h2><div class="mt-row"><button class="f" data-y="1">Yes, delete it</button><button class="f" data-y="0">Keep it</button></div>`, '[data-y="0"]'),
+      box.querySelectorAll('[data-y]').forEach(x => x.onclick = () => { if (x.dataset.y === '1') { songs.splice(si, 1); si = 0; ti = 0; step = 0; save(); } closeBox(); }); }
+    else si = +v;
+    ti = 0; step = 0; view = 0; clampPitch(); save(); closeBox();
+  });
+}
+
+// ── the build: commands to lay the note blocks, then the clicks ──
+// Rows run side by side two blocks apart; along each row a note block, then a repeater, then a note block…
+// Every note block starts capped with wool (silent); the sheet says which caps to break and how many clicks.
+const DIRS = { east: { d: [1, 0], r: [0, 1], back: 'west' }, south: { d: [0, 1], r: [-1, 0], back: 'north' },
+  west: { d: [-1, 0], r: [0, -1], back: 'east' }, north: { d: [0, -1], r: [1, 0], back: 'south' } };
+const OPP = { east: 'west', west: 'east', north: 'south', south: 'north' };
+let where = { x: 0, y: 64, z: 0, dir: 'east', flip: false };
+function commands(s, o) {
+  const D = DIRS[o.dir], rep = o.flip ? OPP[D.back] : D.back, L = s.tracks.length * 2 - 2, n = s.bars * SPB, last = n * 2 - 2;
+  const p = (c, l, dy) => [o.x + c * D.d[0] + l * D.r[0], o.y + dy, o.z + c * D.d[1] + l * D.r[1]];
+  const box2 = (c1, c2, l1, l2, y1, y2) => { const a = p(c1, l1, y1), b = p(c2, l2, y2); return { a, b, min: [0, 1, 2].map(i => Math.min(a[i], b[i])) }; };
+  const xyz = v => v.join(' ');
+  const out = [], add = (phase, cmd, why) => out.push({ phase, cmd, why });
+  const repeater = `unpowered_repeater ["minecraft:cardinal_direction"="${rep}","repeater_delay"=${s.ticks - 1}]`;
+  // /fill stops at 32,768 blocks: long songs clear in chunks
+  const fillChunks = (c1, c2, l1, l2, y1, y2, blk, why) => { const per = Math.max(2, Math.floor(32768 / ((l2 - l1 + 1) * (y2 - y1 + 1)))); for (let c = c1; c <= c2; c += per) add(1, `/fill ${xyz(p(c, l1, y1))} ${xyz(p(Math.min(c2, c + per - 1), l2, y2))} ${blk}`, why); };
+  add(1, `/tickingarea add ${xyz(p(-3, 0, -1))} ${xyz(p(last, L, 1))} noteblocks`, 'Keeps the whole song loaded so it plays end to end');
+  fillChunks(-3, last, 0, L, 0, 2, 'air', 'Clears grass and flowers off the path');
+  add(1, `/fill ${xyz(p(-3, 0, -1))} ${xyz(p(0, L, -1))} smooth_stone`, 'Floor for the start');
+  add(1, `/setblock ${xyz(p(-1, 0, 0))} ${repeater}`, 'The first repeater');
+  add(1, `/setblock ${xyz(p(0, 0, 0))} noteblock`, 'The first note block');
+  add(1, `/setblock ${xyz(p(0, 0, -1))} ${instOf(s.tracks[0].inst).block}`, `Row 1's sound block (${instOf(s.tracks[0].inst).blockName})`);
+  add(1, 'CHECK', '');
+  for (let k = 1; k < s.tracks.length; k++) {
+    const src = box2(-1, 0, 0, 0, -1, 0), dst = box2(-1, 0, 2 * k, 2 * k, -1, 0);
+    add(1, `/clone ${xyz(src.a)} ${xyz(src.b)} ${xyz(dst.min)}`, `Copies it to row ${k + 1}`);
+    add(1, `/setblock ${xyz(p(0, 2 * k, -1))} ${instOf(s.tracks[k].inst).block}`, `Row ${k + 1}'s sound block (${instOf(s.tracks[k].inst).blockName})`);
+  }
+  for (let w = 2; w < n * 2; w *= 2) { const src = box2(-1, w - 2, 0, L, -1, 0), dst = box2(w - 1, 2 * w - 2, 0, L, -1, 0);
+    add(1, `/clone ${xyz(src.a)} ${xyz(src.b)} ${xyz(dst.min)}`, `Doubles the line to ${w} steps`); }
+  add(1, `/fill ${xyz(p(-2, 0, 0))} ${xyz(p(-2, L, 0))} redstone_wire`, 'Start wire across every row');
+  const mid = Math.floor(s.tracks.length / 2) * 2;
+  add(1, `/setblock ${xyz(p(-3, mid, -1))} gold_block`, 'Gold block: your lever goes on top of it');
+  fillChunks(0, last, 0, L, 1, 1, 'white_wool', 'Wool caps: every note block starts silent');
+  return out;
+}
+function tuneSheet(s, o) {
+  const D = DIRS[o.dir], p = (c, l, dy) => [o.x + c * D.d[0] + l * D.r[0], o.y + dy, o.z + c * D.d[1] + l * D.r[1]];
+  return s.tracks.map((t, k) => { const i = instOf(t.inst), list = Object.keys(t.notes).map(Number).sort((a, b) => a - b);
+    return `<h3>Row ${k + 1}: ${tvEsc(i.name)} <span class="dim">(${list.length} note${list.length === 1 ? '' : 's'})</span></h3><div class="tune">${list.map(st => {
+      const m = t.notes[st], c = i.drum ? '•' : m - i.base, at = p(st * 2, k * 2, 0);
+      return `<span>step ${st + 1}: <b>${c}</b> <span class="dim">${i.drum ? 'just break the cap' : nname(m)} · ${at.join(' ')}</span></span>`; }).join('') || '<span class="dim">no notes</span>'}</div>`; }).join('');
+}
+function buildSheet() {
+  const s = song(), list = commands(s, where);
+  const spin = (k, lab) => `<div class="spin"><span>${lab}</span><button class="f" data-sp="${k}">${where[k]}</button></div>`;
+  openBox(`<h2>Build “${tvEsc(s.name)}”</h2><div class="build"><div>
+      <p class="dim" style="margin:0 0 .6rem">Stand where the song should start, turn on Show Coordinates, and set these. On a number: ◀ ▶ = 1, LT / RT = 10. R1 = read the list (▲▼ scroll), L1 = back here.</p>
+      ${spin('x', 'X')}${spin('y', 'Y')}${spin('z', 'Z')}
+      <div class="spin"><span>Runs</span><button class="f" data-sp="dir">${where.dir}</button></div>
+      <div class="spin"><span></span><button class="f" data-sp="flip">${where.flip ? '✓ ' : ''}Flip repeaters</button></div>
+      <p class="dim">${s.tracks.length} rows · ${s.bars * SPB} steps · about ${(s.bars * SPB * s.ticks * 0.1).toFixed(0)} seconds · ${list.filter(c => c.cmd !== 'CHECK').length} commands</p>
+      <button class="f" data-sp="close">Close (○)</button>
+    </div><div class="cmds f" id="cmds" tabindex="0">
+      <h3>1. Lay it out (type these in the chat)</h3><ol>${list.map(c => c.cmd === 'CHECK'
+        ? `<li class="warn"><b>Check before copying:</b> look at the one repeater by the first note block. Its arrow should point away from the start, down the song. If it points back at you, tick "Flip repeaters", break it, and run the first-repeater command again. Every copy after this copies it.</li>`
+        : `<li><code>${tvEsc(c.cmd)}</code><span class="why">${tvEsc(c.why)}</span></li>`).join('')}</ol>
+      <h3>2. Tune it</h3><p>Each number below is a note: break the wool cap on that note block, then hit it that many times (each hit = a half step up; 24 is the top, the next hit wraps to 0). A • is a drum: just break the cap. The rest keep their wool and stay silent.</p>
+      ${tuneSheet(s, where)}
+      <h3>3. Play it</h3><p>Put a lever on the gold block at the start and flip it. Fly along beside the song to hear it. Flip it off, wait, and on again to replay.</p>
+    </div></div>`, '[data-sp="x"]', true);
+  box.querySelectorAll('[data-sp]').forEach(b => b.onclick = () => {
+    const k = b.dataset.sp;
+    if (k === 'close') return closeBox();
+    if (k === 'dir') { const d = ['east', 'south', 'west', 'north']; where.dir = d[(d.indexOf(where.dir) + 1) % 4]; }
+    else if (k === 'flip') where.flip = !where.flip;
+    else return;
+    store(); buildSheet(); TvNav.first(`[data-sp="${k}"]`);
+  });
+}
+function store() { TvStore.set('nb-where', where); }
+function spinBy(k, d) { where[k] += d; store(); const keep = k; buildSheet(); TvNav.first(`[data-sp="${keep}"]`); }
+
+// ── the controller ──
+TvNav.handler = (a, info) => {
+  if (menuOpen) {
+    const f = document.activeElement, sp = f && f.dataset && f.dataset.sp;
+    if (sp && 'xyz'.includes(sp) && sp.length === 1) {
+      if (a === 'left' || a === 'right') { spinBy(sp, a === 'left' ? -1 : 1); return true; }
+      if (a === 'l2' || a === 'r2' || a === 'hold-l2' || a === 'hold-r2') { spinBy(sp, a.endsWith('l2') ? -10 : 10); return true; }
+    }
+    if (f && f.id === 'cmds') {
+      if (a === 'up' || a === 'down') { f.scrollBy(0, a === 'up' ? -80 : 80); return true; }
+      if (a.startsWith('fast-')) { f.scrollBy(0, a === 'fast-up' ? -300 : a === 'fast-down' ? 300 : 0); if (a === 'fast-left' || a === 'fast-right') return false; return true; }
+    }
+    if (a === 'r1' && document.getElementById('cmds')) { TvNav.focus(document.getElementById('cmds')); return true; }
+    if (a === 'l1' && document.getElementById('cmds')) { TvNav.first('[data-sp="x"]'); return true; }
+    if (a === 'back' || a === 'triangle') { closeBox(); return true; }
+    return false;                                         // D-pad moves between the menu's buttons, ✕ presses
+  }
+  switch (a) {
+    case 'up': moveCursor(0, 1); return true;
+    case 'down': moveCursor(0, -1); return true;
+    case 'left': moveCursor(-1, 0); return true;
+    case 'right': moveCursor(1, 0); return true;
+    case 'fast-left': moveCursor(-4, 0); return true;
+    case 'fast-right': moveCursor(4, 0); return true;
+    case 'fast-up': moveCursor(0, 12); return true;
+    case 'fast-down': moveCursor(0, -12); return true;
+    case 'l2': case 'hold-l2': moveCursor(-16, 0); return true;
+    case 'r2': case 'hold-r2': moveCursor(16, 0); return true;
+    case 'select': toggle(); return true;
+    case 'square': delete trk().notes[step]; save(); paintState(); draw(); return true;
+    case 'l1': ti = (ti + song().tracks.length - 1) % song().tracks.length; pickPitch(); refresh(); return true;
+    case 'r1': ti = (ti + 1) % song().tracks.length; pickPitch(); refresh(); return true;
+    case 'options': case 'playpause': if (playing) stop(); else play(0); return true;
+    case 'share': if (playing) stop(); else play(Math.floor(step / 16) * 16); return true;
+    case 'triangle': menu(); return true;
+    case 'back': stop(); location.href = 'tv-more.html'; return true;
+  }
+  return true;
+};
+cv.addEventListener('click', e => {                       // a mouse or a tap works too
+  const r = cv.getBoundingClientRect(), inst = instOf(trk().inst), LBL = Math.min(110, r.width * 0.12), rows = inst.drum ? 1 : 25;
+  const rh = Math.min(r.height / rows, 40), cols = Math.max(8, Math.floor((r.width - LBL) / Math.max(18, (r.width - LBL) / 32))), cw = (r.width - LBL) / cols;
+  const c = Math.floor((e.clientX - r.left - LBL) / cw), row = Math.floor((e.clientY - r.top) / rh);
+  if (c < 0 || row < 0 || row >= rows) return;
+  step = Math.min(steps() - 1, view + c); pitch = inst.drum ? inst.base : inst.base + 24 - row; toggle();
+});
+window.addEventListener('resize', draw);
+
+(async () => {
+  const d = await TvStore.get(KEY, null);
+  if (d && d.songs && d.songs.length) { songs = d.songs; si = Math.min(d.si || 0, songs.length - 1); } else { songs = [ode()]; si = 0; save(); }
+  where = Object.assign(where, await TvStore.get('nb-where', {}));
+  clampPitch(); pitch = instOf(trk().inst).drum ? pitch : instOf(trk().inst).base + 12;
+  const first = Object.keys(trk().notes).map(Number).sort((a, b) => a - b)[0];
+  if (first != null) { step = first; pitch = trk().notes[first]; }
+  refresh();
+})();
+}
+</script>
+</body>
+</html>

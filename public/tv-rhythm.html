@@ -1,0 +1,336 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Rhythm game</title>
+<link rel="stylesheet" href="css/base.css">
+<link rel="stylesheet" href="css/tv-more.css">
+<style>
+/* Rhythm game: your song plays through the Studio's own engine, its drum hits fall down four lanes,
+   one per part of the controller. Teal = this page's colour. */
+body.mt { --wc: var(--teal); }
+.mt-top { border-bottom-color: var(--wc); }
+.pick { display: grid; grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr); gap: 1.6rem; height: 100%; min-height: 0; }
+.songs { overflow: auto; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .55rem; align-content: start; padding: .4rem; }
+.songs button { text-align: left; font-size: 1.05rem !important; }
+.songs button small { display: block; color: var(--dim); font-size: .8rem; }
+.songs h3 { grid-column: 1 / -1; margin: .4rem 0 0; font-family: Georgia, serif; font-weight: normal; color: var(--amber); font-size: 1.15rem; }
+.opts { display: flex; flex-direction: column; gap: .6rem; padding: .4rem; }
+.opts .mt-row button { flex: 1; }
+.best { font-size: .95rem; color: var(--paper); line-height: 1.5; }
+.lanesHelp { display: grid; grid-template-columns: repeat(4, 1fr); gap: .4rem; text-align: center; font-size: .9rem; }
+.lanesHelp div { border: 2px solid var(--dim); padding: .4rem .2rem; border-radius: 4px; }
+.lanesHelp b { display: block; font-size: 1.2rem; color: var(--amber); }
+#game { position: fixed; inset: 0; z-index: 10; background: #10110e; }
+#game[hidden] { display: none; }
+#game canvas { width: 100%; height: 100%; display: block; }
+.res { font-size: 1.2rem; line-height: 1.6; }
+.res .big { font-size: 3rem; color: var(--amber); font-family: Georgia, serif; }
+</style>
+</head>
+<body class="mt full">
+<header class="mt-top"><div class="mt-brand">BHS <b>StudioView</b></div><div class="mt-title">Rhythm game</div><div class="dim" id="load"></div></header>
+<main class="mt-main">
+  <div class="pick">
+    <div class="songs" id="songs"><p class="dim">Loading your songs…</p></div>
+    <div class="opts">
+      <div class="mt-row" id="diff"></div>
+      <button class="f" id="mine">You play the drums: off</button>
+      <button class="f" id="cal">Line up my timing (<span id="offv">0</span> ms)</button>
+      <div class="lanesHelp"><div><b>L1</b>cymbals, toms</div><div><b>D-pad</b>kick, 808</div><div><b>✕</b>snare, clap</div><div><b>R1</b>hi-hats</div></div>
+      <div class="best" id="best"></div>
+      <button class="f" id="leave">◀ Back</button>
+    </div>
+  </div>
+</main>
+<footer class="mt-help"><span><b>D-pad</b> pick</span><span><b>✕</b> play it</span><span><b>○</b> back</span><span class="dim">In a song: L1 · D-pad · ✕ · R1 hit the four lanes (L2, □ △, R2 work too) · ○ pause</span></footer>
+<div id="game" hidden><canvas id="cv"></canvas></div>
+<div class="mt-ov" id="ov" hidden><div class="mt-box" id="box"></div></div>
+
+<script src="js/engine/synth-808.js"></script>
+<script src="js/engine/transport.js"></script>
+<script src="js/engine/effects.js"></script>
+<script src="js/engine/master.js"></script>
+<script src="js/engine/character.js"></script>
+<script src="js/engine/mixer.js"></script>
+<script src="js/engine/wav.js"></script>
+<script src="js/engine/sample-manifest.js"></script>
+<script src="js/engine/samples.js"></script>
+<script src="js/engine/drumkits.js"></script>
+<script src="js/engine/instruments.js"></script>
+<script src="js/engine/project-model.js"></script>
+<script src="js/engine/sequencer.js"></script>
+<script src="js/engine/templates.js"></script>
+<script src="js/tv/tv-input.js"></script>
+<script src="js/tv/tv-more-ui.js"></script>
+<script>
+{
+const $ = id => document.getElementById(id);
+// Which lane each drum goes to: left to right as the hands sit on the controller.
+const ROLE_LANE = { crash: 0, tom: 0, perc: 0, cowbell: 0, conga: 0, bongo: 0, tamb: 0,
+  kick: 1, '808': 1, snare: 2, clap: 2, rim: 2, snap: 2, hat: 3, openhat: 3, shaker: 3 };
+const LANES = [{ key: 'L1', col: '#8a6fa8' }, { key: 'D-pad', col: '#d99a3a' }, { key: '✕', col: '#4a9b8e' }, { key: 'R1', col: '#4a7fa3' }];
+const BUTTON_LANE = { l1: 0, l2: 0, up: 1, down: 1, left: 1, right: 1, a: 2, x: 2, y: 2, ok: 2, r1: 3, r2: 3 };
+const DIFF = [['easy', 'Easy', 'kick and snare on the beat'], ['normal', 'Normal', 'every lane, eighth notes'], ['hard', 'Hard', 'every hit']];
+const WIN = { perfect: 0.05, good: 0.1, miss: 0.13 };     // seconds either side of the beat
+
+let opts = { diff: 'normal', mine: false, offset: null };
+let best = {};
+let ac = null;
+
+// ── the menu ──
+async function loadList() {
+  let names = [];
+  try { const r = await fetch('/api/projects', { cache: 'no-store' }); if (r.ok) names = (await r.json()).names || []; } catch (_) { /* offline */ }
+  const tpl = Templates.list();
+  $('songs').innerHTML = (names.length ? `<h3>Your songs</h3>` + names.map(n => `<button class="f" data-lib="${tvEsc(n)}">${tvEsc(n)}<small>${best[n] ? bestLine(n) : 'not played yet'}</small></button>`).join('') : '')
+    + `<h3>Built-in grooves</h3>` + tpl.map(t => `<button class="f" data-tpl="${t.id}">${tvEsc(t.label)}<small>${best['tpl:' + t.id] ? bestLine('tpl:' + t.id) : tvEsc(t.blurb || '')}</small></button>`).join('');
+  $('songs').querySelectorAll('button').forEach(b => {
+    b.onclick = () => start(b.dataset.lib ? { lib: b.dataset.lib } : { tpl: b.dataset.tpl }, b.firstChild.textContent);
+    b.onfocus = () => { const k = b.dataset.lib || 'tpl:' + b.dataset.tpl; $('best').innerHTML = best[k] ? `Best on ${opts.diff}: <b>${bestLine(k)}</b>` : 'Not played on ' + opts.diff + ' yet.'; };
+  });
+  TvNav.first(sessionStorage.getItem('bhs.rg.last') ? `[data-lib="${sessionStorage.getItem('bhs.rg.last')}"]` : '#songs button');
+  if (!TvNav.current()) TvNav.first('#songs button');
+}
+const bestLine = k => { const b = best[k] && best[k][opts.diff]; return b ? `${'★'.repeat(b.stars) || '—'} ${b.acc}% · ${b.score.toLocaleString()}` : 'not played on ' + opts.diff; };
+function paintOpts() {
+  $('diff').innerHTML = DIFF.map(([id, label]) => `<button class="f${opts.diff === id ? ' on' : ''}" data-d="${id}">${label}</button>`).join('');
+  $('diff').querySelectorAll('button').forEach(b => b.onclick = () => { opts.diff = b.dataset.d; TvStore.set('rg-opts', opts); paintOpts(); loadList().then(() => TvNav.first(`[data-d="${opts.diff}"]`)); });
+  $('mine').textContent = 'You play the drums: ' + (opts.mine ? 'on (the song leaves them out)' : 'off (the song plays them)');
+  $('offv').textContent = Math.round(offset() * 1000);
+}
+const offset = () => opts.offset != null ? opts.offset : ((ac && (ac.outputLatency || ac.baseLatency)) || 0.04) + 0.03;
+$('mine').onclick = () => { opts.mine = !opts.mine; TvStore.set('rg-opts', opts); paintOpts(); };
+$('leave').onclick = () => { location.href = 'tv-more.html'; };
+$('cal').onclick = () => calibrate();
+
+// ── loading a song into the engine ──
+async function loadSong(src) {
+  ac = Synth808.ensureContext(); if (ac.state === 'suspended') ac.resume();
+  Sequencer.init();
+  if (Transport.isPlaying) Transport.stop();
+  if (src.tpl) { Project.restore(Templates.build(src.tpl)); return true; }
+  const r = await fetch('/api/projects/' + encodeURIComponent(src.lib));
+  if (!r.ok) throw new Error('That song could not be opened.');
+  const { data } = await r.json();
+  Project.restore(data);
+  if (data.mixer) Mixer.restore(data.mixer);
+  for (const t of Project.tracks().filter(x => x.kind === 'audio')) {
+    try { const a = await fetch(`/api/projects/${encodeURIComponent(src.lib)}/audio/${t.audioId}`); if (a.ok) Project.setAudio(t.audioId, await WavCodec.decode(ac, await a.arrayBuffer())); } catch (_) { /* skip a missing clip */ }
+  }
+  return true;
+}
+// The chart: every drum hit the song plays, as it plays it in song mode (sections, letters, solos).
+function chart(diff) {
+  const SPB = 16, bars = Project.songBars(), seen = new Map();
+  const add = (step, lane, sound, track, vel) => { const k = lane + ':' + step; if (!seen.has(k)) seen.set(k, { step, lane, sound, track, vel, res: null }); };
+  Project.tracks().forEach(t => {
+    if (t.kind === 'audio' || (Mixer.get(t.id) && Mixer.get(t.id).muted)) return;          // a muted track isn't heard, so it isn't played
+    const kitRows = t.kind === 'synth' && Instruments.rowRole(t.instrument, 36);
+    if (t.kind === 'synth' && !kitRows) return;
+    for (let b = 0; b < bars; b++) {
+      const st = Project.songStateAt(t, b); if (st.v == null || st.v < 0) continue;
+      const pat = t.patterns && t.patterns[st.v]; if (!pat) continue;
+      const base = (((st.phase % t.bars) + t.bars) % t.bars) * SPB;
+      if (t.kind === 'drum') {
+        const lane = ROLE_LANE[t.sound && t.sound.kit !== 'lib' ? t.sound.role : '']; if (lane == null) continue;
+        for (let s = 0; s < SPB; s++) { const inf = Project.stepInfo(pat[base + s]); if (inf && inf.level) add(b * SPB + s, lane, t.sound, t.id, inf.vel); }
+      } else {
+        pat.forEach(n => { if (n.s < base || n.s >= base + SPB) return; const role = Instruments.rowRole(t.instrument, n.m), lane = ROLE_LANE[role];
+          if (lane != null) add(b * SPB + (n.s - base), lane, { kit: Project.kit(), role }, t.id, n.vel || 1); });
+      }
+    }
+  });
+  let notes = [...seen.values()].sort((a, b) => a.step - b.step || a.lane - b.lane);
+  if (diff === 'easy') notes = notes.filter(n => (n.lane === 1 || n.lane === 2) && n.step % 4 === 0);
+  if (diff === 'normal') notes = notes.filter(n => n.step % 2 === 0);
+  return { notes, steps: bars * SPB };
+}
+
+// ── playing ──
+let G = null;                    // the game in progress
+const cv = $('cv'), g = cv.getContext('2d');
+function size() { const r = cv.getBoundingClientRect(), d = window.devicePixelRatio || 1; cv.width = r.width * d; cv.height = r.height * d; g.setTransform(d, 0, 0, d, 0, 0); }
+async function start(src, label) {
+  try { sessionStorage.setItem('bhs.rg.last', src.lib || ''); } catch (_) {}
+  $('load').textContent = 'Opening…';
+  try { await loadSong(src); } catch (e) { $('load').textContent = ''; tvToast(e.message, true); return; }
+  $('load').textContent = '';
+  const c = chart(opts.diff);
+  if (!c.notes.length) { tvToast('That song has no drums to play' + (opts.diff === 'easy' ? ' on Easy (no kick or snare on the beat)' : '') + '.', true); return; }
+  Project.setMode && Project.setMode('song');
+  Transport.stop(); Transport.seekTo(0);
+  const muted = [];
+  if (opts.mine) new Set(c.notes.map(n => n.track)).forEach(id => { if (Mixer.get(id) && !Mixer.get(id).muted) { Mixer.setMuted(id, true); muted.push(id); } });
+  const sp = 60 / Project.bpm() / 4, lead = 3;
+  const t0 = ac.currentTime + lead;
+  Transport.play(t0);
+  G = { key: src.lib || 'tpl:' + src.tpl, label: (label || '').trim(), notes: c.notes, sp, t0, end: t0 + c.steps * sp + 0.6, muted,
+    score: 0, combo: 0, maxCombo: 0, counts: { perfect: 0, good: 0, miss: 0 }, flash: [0, 0, 0, 0], word: null, paused: false, next: 0 };
+  $('game').hidden = false; size(); requestAnimationFrame(frame);
+}
+function now() { return ac.currentTime - offset(); }
+function frame() {
+  if (!G) return;
+  if (!G.paused) {
+    const t = now();
+    for (let i = G.next; i < G.notes.length; i++) {          // passed by without a hit = a miss
+      const n = G.notes[i], nt = G.t0 + n.step * G.sp;
+      if (nt > t - WIN.miss) break;
+      if (!n.res) { n.res = 'miss'; G.counts.miss++; G.combo = 0; G.word = { text: 'Miss', at: performance.now(), col: '#b8503e' }; }
+      G.next = i + 1;
+    }
+    if (ac.currentTime > G.end) return finish();
+  }
+  draw(); requestAnimationFrame(frame);
+}
+function hit(lane) {
+  if (!G || G.paused) return;
+  const t = now();
+  G.flash[lane] = performance.now();
+  let best = null, bd = Infinity;
+  for (let i = G.next; i < G.notes.length; i++) {
+    const n = G.notes[i], nt = G.t0 + n.step * G.sp;
+    if (nt - t > WIN.miss) break;
+    if (n.lane !== lane || n.res) continue;
+    const d = Math.abs(nt - t); if (d < bd) { bd = d; best = n; }
+  }
+  const sound = best ? best.sound : null;
+  if (opts.mine) {                                            // you are the drummer: your press makes the sound
+    const s = sound || ({ 0: { kit: Project.kit(), role: 'crash' }, 1: { kit: Project.kit(), role: 'kick' }, 2: { kit: Project.kit(), role: 'snare' }, 3: { kit: Project.kit(), role: 'hat' } })[lane];
+    DrumKits.hit(ac, (Mixer.masterNode && Mixer.masterNode()) || ac.destination, s, ac.currentTime, best ? best.vel : 0.9);
+  }
+  if (!best || bd > WIN.good) { G.combo = 0; G.word = { text: best ? 'Off the beat' : 'Nothing there', at: performance.now(), col: '#75705f' }; return; }
+  best.res = bd <= WIN.perfect ? 'perfect' : 'good';
+  G.counts[best.res]++; G.combo++; G.maxCombo = Math.max(G.maxCombo, G.combo);
+  const mult = Math.min(4, 1 + Math.floor(G.combo / 10) * 0.5);
+  G.score += Math.round((best.res === 'perfect' ? 100 : 50) * mult);
+  G.word = { text: best.res === 'perfect' ? 'Perfect' : 'Good', at: performance.now(), col: best.res === 'perfect' ? '#d99a3a' : '#4a9b8e' };
+}
+function draw() {
+  const W = cv.clientWidth, H = cv.clientHeight, t = G.paused ? G.pausedAt : now();
+  g.fillStyle = '#10110e'; g.fillRect(0, 0, W, H);
+  const lw = Math.min(W * 0.13, 130), x0 = (W - lw * 4) / 2, hitY = H * 0.84, look = opts.diff === 'easy' ? 2.2 : 1.6, pxs = hitY / look;
+  for (let l = 0; l < 4; l++) {
+    const x = x0 + l * lw, fl = Math.max(0, 1 - (performance.now() - G.flash[l]) / 180);
+    g.fillStyle = l % 2 ? '#161713' : '#191a17'; g.fillRect(x, 0, lw, H);
+    if (fl) { g.fillStyle = LANES[l].col; g.globalAlpha = fl * 0.35; g.fillRect(x, 0, lw, H); g.globalAlpha = 1; }
+    g.strokeStyle = LANES[l].col; g.lineWidth = 3; g.strokeRect(x + 6, hitY - 14, lw - 12, 28);
+    g.fillStyle = '#e9e1cc'; g.font = `bold ${Math.round(lw * 0.17)}px "Courier New", monospace`; g.textAlign = 'center'; g.textBaseline = 'middle';
+    g.fillText(LANES[l].key, x + lw / 2, hitY + 40);
+  }
+  // beat lines, so the groove can be read coming
+  const firstBeat = Math.ceil((t - G.t0) / (G.sp * 4)), lastBeat = Math.floor((t + look - G.t0) / (G.sp * 4));
+  for (let b = Math.max(0, firstBeat); b <= lastBeat; b++) { const y = hitY - (G.t0 + b * 4 * G.sp - t) * pxs;
+    g.strokeStyle = b % 4 === 0 ? 'rgba(233,225,204,.3)' : 'rgba(233,225,204,.1)'; g.lineWidth = 1; g.beginPath(); g.moveTo(x0, y); g.lineTo(x0 + lw * 4, y); g.stroke(); }
+  for (let i = Math.max(0, G.next - 8); i < G.notes.length; i++) {
+    const n = G.notes[i], dt = G.t0 + n.step * G.sp - t;
+    if (dt > look) break;
+    if (n.res === 'perfect' || n.res === 'good') continue;
+    const y = hitY - dt * pxs; if (y > H + 20) continue;
+    g.fillStyle = n.res === 'miss' ? '#4a3a33' : LANES[n.lane].col;
+    const x = x0 + n.lane * lw + 10, h = Math.max(10, lw * 0.16);
+    g.fillRect(x, y - h / 2, lw - 20, h);
+  }
+  // score, combo, the last word
+  g.textAlign = 'left'; g.fillStyle = '#e9e1cc'; g.font = 'bold 22px "Courier New", monospace'; g.textBaseline = 'top';
+  g.fillText(G.score.toLocaleString(), 24, 18);
+  g.font = '16px "Courier New", monospace'; g.fillStyle = '#9b957f';
+  g.fillText(G.label.slice(0, 40), 24, 48);
+  if (G.combo > 1) { g.fillStyle = '#d99a3a'; g.font = 'bold 20px "Courier New", monospace'; g.fillText(`${G.combo} in a row · x${Math.min(4, 1 + Math.floor(G.combo / 10) * 0.5)}`, 24, 72); }
+  const done = G.counts.perfect + G.counts.good + G.counts.miss;
+  g.textAlign = 'right'; g.fillStyle = '#9b957f'; g.font = '16px "Courier New", monospace';
+  g.fillText(`${done} of ${G.notes.length}`, W - 24, 18);
+  g.fillText('○ pause', W - 24, 42);
+  if (G.word && performance.now() - G.word.at < 600) { g.textAlign = 'center'; g.fillStyle = G.word.col; g.font = `bold ${Math.round(lw * 0.26)}px Georgia, serif`; g.fillText(G.word.text, W / 2, hitY - lw * 1.4); }
+  if (t < G.t0) { g.textAlign = 'center'; g.fillStyle = '#e9e1cc'; g.font = `bold ${Math.round(H * 0.16)}px Georgia, serif`; g.fillText(String(Math.ceil(G.t0 - t)), W / 2, H * 0.28); }
+  if (G.paused) { g.fillStyle = 'rgba(0,0,0,.5)'; g.fillRect(0, 0, W, H); }
+}
+function pause() {
+  if (!G || G.paused) return;
+  G.paused = true; G.pausedAt = now(); Transport.pause && Transport.pause();
+  box(`<h2>Paused</h2><div class="mt-row"><button class="f" data-p="go">Keep going</button><button class="f" data-p="again">Start again</button><button class="f" data-p="quit">Quit</button></div>`, '[data-p="go"]');
+  $('box').querySelectorAll('[data-p]').forEach(b => b.onclick = () => {
+    const p = b.dataset.p; unbox();
+    if (p === 'go') {                                       // pick up on the next bar, after a one-bar count
+      const stepNow = Math.max(0, Math.floor((G.pausedAt - G.t0) / G.sp)), from = Math.floor(stepNow / 16) * 16, at = ac.currentTime + 1.2;
+      Transport.stop(); Transport.seekTo(from); G.t0 = at - from * G.sp; G.end = G.t0 + Project.songBars() * 16 * G.sp + 0.6;
+      G.notes.forEach(n => { if (n.step >= from) n.res = null; });
+      G.next = G.notes.findIndex(n => n.step >= from); if (G.next < 0) G.next = G.notes.length;
+      G.paused = false; Transport.play(at);
+    } else if (p === 'again') { const k = G.key; quit(); start(k.startsWith('tpl:') ? { tpl: k.slice(4) } : { lib: k }, G && G.label); }
+    else quit();
+  });
+}
+function quit() { Transport.stop(); if (G) G.muted.forEach(id => Mixer.setMuted(id, false)); G = null; $('game').hidden = true; TvNav.first('#songs button'); }
+function finish() {
+  Transport.stop(); G.muted.forEach(id => Mixer.setMuted(id, false));
+  const n = G.notes.length, acc = Math.round(((G.counts.perfect + G.counts.good * 0.5) / n) * 100), stars = acc >= 95 ? 3 : acc >= 80 ? 2 : acc >= 60 ? 1 : 0;
+  const b = (best[G.key] = best[G.key] || {}), prev = b[opts.diff], isBest = !prev || G.score > prev.score;
+  if (isBest) { b[opts.diff] = { score: G.score, acc, stars, combo: G.maxCombo }; TvStore.set('rg-best', best); }
+  const label = G.label, r = G.counts, combo = G.maxCombo, score = G.score;
+  G = null; $('game').hidden = true;
+  box(`<h2>${tvEsc(label)}</h2><div class="res"><div class="big">${'★'.repeat(stars) || 'Keep at it'} ${acc}%</div>
+    Score <b>${score.toLocaleString()}</b>${isBest ? ' · <b>your best</b>' : ` · best ${prev.score.toLocaleString()}`}<br>
+    Perfect ${r.perfect} · Good ${r.good} · Missed ${r.miss} · longest run ${combo}</div>
+    <div class="mt-row"><button class="f" data-r="again">Play it again</button><button class="f" data-r="list">Pick another</button></div>`, '[data-r="again"]');
+  $('box').querySelectorAll('[data-r]').forEach(x => x.onclick = () => { unbox(); loadList(); if (x.dataset.r === 'again') { const btn = document.querySelector(`#songs [data-lib="${CSS.escape(label)}"]`) || [...document.querySelectorAll('#songs button')].find(q => q.textContent.startsWith(label)); if (btn) btn.click(); } });
+}
+
+// ── lining up the timing: tap ✕ on the click 8 times ──
+let CAL = null;
+function calibrate() {
+  ac = Synth808.ensureContext(); if (ac.state === 'suspended') ac.resume();
+  const beat = 0.6, t0 = ac.currentTime + 1.2, taps = [];
+  for (let i = 0; i < 12; i++) { const o = ac.createOscillator(), gg = ac.createGain(); o.frequency.value = i % 4 ? 1175 : 1760;
+    gg.gain.setValueAtTime(0.0001, t0 + i * beat); gg.gain.linearRampToValueAtTime(0.5, t0 + i * beat + 0.002); gg.gain.exponentialRampToValueAtTime(0.0001, t0 + i * beat + 0.06);
+    o.connect(gg).connect(ac.destination); o.start(t0 + i * beat); o.stop(t0 + i * beat + 0.08); }
+  CAL = { t0, beat, taps };
+  box(`<h2>Line up my timing</h2><p>Listen to the clicks and press <b>✕</b> right on each one (12 clicks). The TV's sound comes out a little late; this measures how late.</p><p id="calmsg" class="dim">Get ready…</p>`, null);
+  setTimeout(() => {
+    const cal = CAL; CAL = null; if (!cal) return;
+    const d = cal.taps.map(t => { const k = Math.round((t - cal.t0) / cal.beat); return t - (cal.t0 + k * cal.beat); }).filter(x => Math.abs(x) < 0.3).sort((a, b) => a - b);
+    if (d.length < 5) { $('calmsg').textContent = 'Not enough taps to measure. Try again.'; setTimeout(unbox, 1800); return; }
+    opts.offset = Math.max(0, d[Math.floor(d.length / 2)]); TvStore.set('rg-opts', opts); paintOpts();
+    $('calmsg').textContent = `Done: you hear things ${Math.round(opts.offset * 1000)} ms late. Hits are judged with that in mind.`; setTimeout(() => { unbox(); TvNav.first('#cal'); }, 2200);
+  }, 1200 + 12 * beat * 1000 + 600);
+}
+
+// ── boxes ──
+function box(html, focus) { $('box').innerHTML = html; $('ov').hidden = false; TvNav.root = $('box'); if (focus) TvNav.first(focus); }
+function unbox() { $('ov').hidden = true; TvNav.root = null; }
+
+// ── the controller ──
+// Lanes need the moment a button goes DOWN (tv-input turns LT / RT into taps on release), so the
+// app's own calls are watched here first.
+const origKey = TvInput.key, origAxes = TvInput.axes, trig = { l2: false, r2: false };
+TvInput.key = (name, down) => { if (down && G && !G.paused && BUTTON_LANE[name] != null) hit(BUTTON_LANE[name]); if (down && CAL && (name === 'a' || name === 'ok')) CAL.taps.push(ac.currentTime); origKey(name, down); };
+TvInput.axes = (lx, ly, rx, ry, lt, rt) => {
+  [['l2', +lt], ['r2', +rt]].forEach(([n, v]) => { if (v > 0.55 && !trig[n]) { trig[n] = true; if (G && !G.paused) hit(BUTTON_LANE[n]); } else if (v < 0.3) trig[n] = false; });
+  origAxes(lx, ly, rx, ry, lt, rt);
+};
+window.addEventListener('keydown', e => {                    // a keyboard: D F J K are the four lanes, Space taps the timing
+  const l = { d: 0, f: 1, j: 2, k: 3 }[e.key.toLowerCase()];
+  if (l != null && G && !G.paused && !e.repeat) hit(l);
+  if (CAL && (e.key === ' ' || e.key === 'Enter') && !e.repeat) CAL.taps.push(ac.currentTime);
+});
+TvNav.handler = (a) => {
+  if (CAL) return true;
+  if (G && !G.paused) { if (a === 'back' || a === 'options') pause(); return true; }   // in a song every button is a drum
+  if (!$('ov').hidden && a === 'back') { if (G && G.paused) { $('box').querySelector('[data-p="go"]').click(); } else unbox(); return true; }
+  return false;
+};
+TvNav.onBack = () => { location.href = 'tv-more.html'; };
+window.addEventListener('resize', () => { if (G) size(); });
+window.RhythmGame = { state: () => G, hit, now };          // for checking it from the browser's console
+
+(async () => {
+  opts = Object.assign(opts, await TvStore.get('rg-opts', {}));
+  best = await TvStore.get('rg-best', {}) || {};
+  paintOpts(); loadList();
+})();
+}
+</script>
+</body>
+</html>

@@ -1133,6 +1133,7 @@
     cont: '✕ Reopen what was open before (its autosave)',
     where: '✕ Run the Studio here — the sound plays where the Studio runs',
     windows: '✕ Windows: what the TV shows, layouts, move & resize, controller guide',
+    more: '✕ More on the TV: Minecraft build planner, note block songs, rhythm game, hands',
     recsong: '✕ Record the song from what you play: letters you pick and tracks you mute become the timeline',
     winframe: 'Arranging windows: L1/R1 Move earlier / later · L2/R2 Narrower / wider · □ Hide it · △ Windows menu · ✕ or ○ Done',
     mode: 'Loop parts: each track loops its letter · Play song: the timeline plays',
@@ -1274,6 +1275,7 @@
     const s = S();
     switch (d.act) {
       case 'windows': return windowsMenu();
+      case 'more': location.href = 'tv-more.html'; return;
       case 'where': return switchWhere(d.where);
       case 'winframe': return finishArranging();
       case 'ov': return runItem(+d.i);

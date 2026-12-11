@@ -6,12 +6,14 @@ const path = require('path');
 const crypto = require('crypto');
 const { handleStudioAssist } = require('./studio-assist');
 const { handleTv } = require('./tv-relay');
+const { createTvMore } = require('./tv-more');
 
 const PORT = process.env.PORT || 8080;
 const ROOT = path.join(__dirname, 'public');
 const DATA_DIR = process.env.DATA_DIR || path.join(__dirname, 'data');
 
 if (!fs.existsSync(DATA_DIR)) fs.mkdirSync(DATA_DIR, { recursive: true });
+const tvMore = createTvMore(DATA_DIR);
 
 const MIME = {
   '.html': 'text/html', '.css': 'text/css', '.js': 'application/javascript',
@@ -460,6 +462,8 @@ const server = http.createServer((req, res) => {
 
   // BHS StudioView: the TV screen and the Studio tab on the PC talk through here.
   if (handleTv(req, res, urlObj)) return;
+  // More on the TV: the build planner's and note block maker's saved data, and the phone camera's hands.
+  if (tvMore(req, res, urlObj)) return;
 
   if (req.method === 'POST' && urlObj.pathname === '/api/studio-assist') {
     handleStudioAssist(req, res, readBody);

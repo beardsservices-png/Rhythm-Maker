@@ -154,6 +154,14 @@ and **BHS Studio** (`public/studio.html`). See `README.md` for the file map.
   `[tv-report]`). **▦ Windows**: show/hide screens, presets, saved layouts, move & resize by controller,
   stored in the TV's localStorage. Check every TV screen at 960×540 @2x (what the Hisense reports).
   Tests: `tests/tv.test.js`, `tv-app/check/run.sh`.
+- **More on the TV** (12 Dec 2026, Brian picked these from a brainstorm of TV / controller tools): a **More ▸** button on
+  StudioView's tab row opens `tv-more.html` with four pages, all driven by the DualShock through `js/tv/tv-input.js`
+  (shared helpers `js/tv/tv-more-ui.js`, `css/tv-more.css`): the Minecraft build planner in TV build mode (`mc/index.html`,
+  a COPY of `vrlike/tools/mc-builder/index.html` - edit it there and copy it here), note block songs (`tv-noteblocks.html`),
+  a rhythm game on the Studio's own engine (`tv-rhythm.html`) and hands from the phone's camera (`tv-hands.html` on the TV,
+  `hands-cam.html` on the phone). Server side in `tv-more.js` (`/api/kv` saved data, `/api/hands/:code` relay). Manual:
+  `docs/tv-more.md`. MediaPipe is pinned to 0.10.21: 0.10.22 was never released (404), which had also broken Practice
+  Mode's "watch my hands".
 - **Retired:** Freeplay, Round Robin, and the old Studio page (scenes, per-slot
   looper, sample timeline). `audio-engine.js` is gone. Old saved projects still
   load — `Project.restore()` converts them.

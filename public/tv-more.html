@@ -1,0 +1,43 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>More on the TV</title>
+<link rel="stylesheet" href="css/base.css">
+<link rel="stylesheet" href="css/tv-more.css">
+<style>
+.hub { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1.2rem; }
+.tile { display: flex; gap: 1.2rem; align-items: center; padding: 1.2rem 1.4rem !important; text-align: left; min-height: 7.5rem; border-width: 3px !important; }
+.tile .ic { font-size: 2.8rem; width: 3.6rem; text-align: center; flex: none; }
+.tile b { display: block; font-size: 1.35rem; font-family: Georgia, serif; font-weight: normal; color: var(--amber); }
+.tile span { display: block; font-size: 1rem; line-height: 1.35; margin-top: .3rem; }
+.tile.mc { border-color: #4b8a3a !important; } .tile.nb { border-color: var(--violet) !important; }
+.tile.rg { border-color: var(--teal) !important; } .tile.hd { border-color: var(--blue) !important; }
+.back { margin-top: 1.2rem; }
+</style>
+</head>
+<body class="mt">
+<header class="mt-top"><div class="mt-brand">BHS <b>StudioView</b></div><div class="mt-title">More on the TV</div></header>
+<main class="mt-main">
+  <div class="hub">
+    <a class="btn tile mc f" href="mc/index.html?tv=1"><span class="ic" aria-hidden="true">⛏</span><span><b>Minecraft build planner</b><span>Pick a build, then go row by row: ✕ done, □ back a row, L1 / R1 change layer.</span></span></a>
+    <a class="btn tile nb f" href="tv-noteblocks.html"><span class="ic" aria-hidden="true">♫</span><span><b>Note block songs</b><span>Write a tune with the D-pad, hear it, then get the build and the clicks for each note block.</span></span></a>
+    <a class="btn tile rg f" href="tv-rhythm.html"><span class="ic" aria-hidden="true">🥁</span><span><b>Rhythm game</b><span>Your songs' drums scroll toward you; hit them on the beat with the controller.</span></span></a>
+    <a class="btn tile hd f" href="tv-hands.html"><span class="ic" aria-hidden="true">✋</span><span><b>Hands</b><span>Your phone is the camera: play drum pads and pop balloons with your hands.</span></span></a>
+  </div>
+  <a class="btn back f" href="tv.html">◀ Back to the Studio</a>
+</main>
+<footer class="mt-help"><span><b>D-pad</b> move</span><span><b>✕</b> open</span><span><b>○</b> back to the Studio</span></footer>
+<script src="js/tv/tv-input.js"></script>
+<script src="js/tv/tv-more-ui.js"></script>
+<script>
+{
+  TvNav.onBack = () => { location.href = 'tv.html'; };
+  const last = sessionStorage.getItem('bhs.tvmore.last');
+  TvNav.first(last ? `a[href="${last}"]` : '.tile');
+  document.querySelectorAll('a.f').forEach(a => a.addEventListener('click', () => { try { sessionStorage.setItem('bhs.tvmore.last', a.getAttribute('href')); } catch (_) {} }));
+}
+</script>
+</body>
+</html>

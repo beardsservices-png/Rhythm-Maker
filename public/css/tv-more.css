@@ -1,0 +1,28 @@
+/* tv-more.css — "More on the TV" pages: the StudioView look (dark ground, amber = the highlight),
+   sized for a TV across the room. The Hisense reports 1080p as 960 x 540 at 2x; rem follows the width. */
+html { font-size: clamp(14px, 1.05vw, 44px); }
+@media (min-resolution: 1.5dppx) { html { font-size: clamp(9.33px, 1.05vw, 44px); } }
+@media (min-resolution: 2dppx) { html { font-size: clamp(7px, 1.05vw, 44px); } }
+body.mt { margin: 0; min-height: 100vh; padding: 2.2vh 2.5vw 1.5vh; box-sizing: border-box; display: flex; flex-direction: column; }
+body.mt.full { height: 100vh; overflow: hidden; }
+.mt button, .mt .btn { font-family: inherit; font-size: 1rem; padding: .55rem 1rem; background: var(--bg2); color: var(--paper);
+  border: 2px solid var(--dim); border-radius: 4px; cursor: pointer; text-decoration: none; display: inline-block; }
+.mt button.on { background: var(--amber); border-color: var(--amber); color: var(--bg2); font-weight: bold; }
+.mt .f:focus { outline: .3rem solid var(--paper); outline-offset: .18rem; position: relative; z-index: 3; box-shadow: 0 0 0 .55rem rgba(217,154,58,.45); }
+.mt .f:focus:not(.cell) { transform: scale(1.03); }
+@media (prefers-reduced-motion: reduce) { .mt .f:focus { transform: none !important; } }
+.mt-top { display: flex; align-items: center; gap: 1.2rem; padding-bottom: .8rem; border-bottom: 2px solid var(--paper); flex-wrap: wrap; }
+.mt-brand { font-family: Georgia, serif; font-size: 1.5rem; } .mt-brand b { color: var(--amber); }
+.mt-title { font-size: 1.25rem; color: var(--paper); flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.mt-main { flex: 1; min-height: 0; padding: 1rem 0; }
+.mt-help { border-top: 1px solid var(--dim); padding-top: .6rem; font-size: 1rem; color: var(--paper); opacity: .9; display: flex; gap: .4rem 1.6rem; flex-wrap: wrap; }
+.mt-help b { color: var(--amber); font-weight: normal; }
+.mt-toast { position: fixed; left: 50%; bottom: 4.5rem; transform: translateX(-50%); background: var(--bg2); border: 2px solid var(--teal);
+  padding: .8rem 1.4rem; font-size: 1.1rem; z-index: 20; max-width: 70vw; }
+.mt-toast.bad { border-color: var(--red); }
+.mt .dim { color: var(--dim); }
+.mt h2 { font-family: Georgia, serif; font-weight: normal; font-size: 1.6rem; margin: 0 0 .6rem; }
+.mt-ov { position: fixed; inset: 0; background: rgba(10,10,8,.82); display: flex; align-items: center; justify-content: center; z-index: 15; }
+.mt-ov[hidden] { display: none; }
+.mt-box { background: var(--bg); border: 2px solid var(--amber); padding: 1.4rem 1.8rem; max-width: 80vw; max-height: 86vh; overflow: auto; display: flex; flex-direction: column; gap: .7rem; }
+.mt-row { display: flex; gap: .6rem; flex-wrap: wrap; align-items: center; }
