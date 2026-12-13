@@ -115,6 +115,18 @@ and **BHS Studio** (`public/studio.html`). See `README.md` for the file map.
 - **Tune** (`engine/tune.js`, glue in `studio-voice.js`): `track.tune` on audio
   tracks; the tuned copy lives in memory only (`Project.playbackAudio`), rebuilt
   from the untouched original when tune/key/audio change.
+- **Keep in time** (Dec 2026, `engine/stretch.js` + `stretch-worker.js`, glue in `studio-voice.js`): an audio track with
+  `t.bpm` (the tempo its clip was made at; the editor's *Keep in time* box) plays a copy stretched to the song's tempo,
+  pitch kept, so a loop still covers its bars at any BPM (`Project.setClipTempo`, `clipStretch`; `playbackAudio` only
+  returns a copy of the right length). WSOLA, 1024-sample slices, attacks pinned to their new time (tests: every click on
+  the beat, 0 ms, at 100-200 BPM). Runs on a Worker: on the TV a stretch takes seconds and must not hold up the music.
+  Export waits for the copies (`__bhsTune.pending`). No `t.bpm` = plays as before. Tests: `tests/clip-tempo.test.js`.
+- **Big songs on the TV** (Dec 2026; an 18-track song went late/skipped on the Hisense): inside the TV app
+  (`tvhost-frames.js` sets `BHS_LIGHT` and `BHS_TVHOST`) Characters keep their EQ but skip compressor + saturation, the
+  live reverb tail is capped at 0.8 s and the 808 saturator oversamples 2x (exports and other devices keep the full
+  sound; `BHS_LIGHT = 'all'` forces it offline too, for measuring); the hidden Studio's editor and timeline are never
+  redrawn (they cost seconds per change on the TV). Everywhere: a muted or soloed-out track is unplugged from the graph
+  after its fade (`mixer.js` park/wire), so muting really lightens the load. The TV report carries `light`.
 - **Tour** (`studio-tour.js`): steps point at real elements by selector and advance
   on Project/App/Transport events — if you rename an id or class it uses, update it.
 - **Mastering** (`engine/master.js`): styles clean / deep (default) / loud, then a

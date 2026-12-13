@@ -631,7 +631,7 @@ const TvLink = (() => {
   }
   /** How well the sound keeps up (for the TV's "Sound" badge and the health report). */
   function health() {
-    const out = Object.assign({ lookaheadMs: Math.round(Transport.lookahead() * 1000) }, Transport.health());
+    const out = Object.assign({ lookaheadMs: Math.round(Transport.lookahead() * 1000), light: !!window.BHS_LIGHT }, Transport.health());
     try {
       const ac = typeof Synth808 !== 'undefined' && Synth808.ensureContext ? Synth808.ensureContext() : null;
       if (ac) {

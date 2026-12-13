@@ -925,6 +925,23 @@
     const vl = el('label', 'field inline', 'Clip gain ');
     vl.appendChild(vol);
     head.appendChild(vl);
+    // Keep in time: the clip remembers the tempo it was made at and is stretched (pitch kept) to the song's tempo.
+    const kl = el('label', 'field inline keeptime', 'Keep in time ');
+    const kc = el('input');
+    kc.type = 'checkbox'; kc.checked = !!t.bpm;
+    kc.title = 'Stays on the beat when you change the song\'s tempo: stretched or squeezed, pitch kept. Tick it while the clip sounds in time.';
+    kc.addEventListener('change', () => Project.setClipTempo(t.id, kc.checked ? Project.bpm() : null));
+    kl.appendChild(kc);
+    if (t.bpm) {
+      kl.appendChild(document.createTextNode(' made at '));
+      const kn = el('input', 'num');
+      kn.type = 'number'; kn.min = '20'; kn.max = '400'; kn.step = '0.1'; kn.value = String(t.bpm); kn.style.width = '5em';
+      kn.title = 'The tempo this clip was made at. Change it if the clip came from a song at another tempo.';
+      kn.addEventListener('change', () => { const v = parseFloat(kn.value); if (v >= 20 && v <= 400) Project.setClipTempo(t.id, v); });
+      kl.appendChild(kn);
+      kl.appendChild(document.createTextNode(' BPM'));
+    }
+    head.appendChild(kl);
     head.appendChild(btn('', '▶ Hear it', 'Play the clip once (with its polish and tuning)', () => {
       const ac = App.ensureAudio(); const b = Project.playbackAudio(t); if (!ac || !b) return;
       const s = ac.createBufferSource(); s.buffer = b; s.connect(Mixer.input(t.id)); s.start();
@@ -963,10 +980,13 @@
     if (!buf) { info.textContent = 'This clip\'s audio hasn\'t loaded (or was never saved).'; return; }
     const st = Transport.getState();
     const barSec = st.secondsPerStep * st.stepsPerBar;
-    info.textContent = `${buf.duration.toFixed(1)} seconds of audio · ${(buf.duration / barSec).toFixed(1)} bars at ${st.bpm} BPM. ` +
+    const f = Project.clipStretch(t);
+    info.textContent = `${buf.duration.toFixed(1)} seconds of audio · ${(buf.duration * f / barSec).toFixed(1)} bars at ${st.bpm} BPM. ` +
+      (Math.abs(f - 1) > 0.001 ? `Kept in time: made at ${t.bpm} BPM, played ${f > 1 ? 'stretched' : 'squeezed'} to ${st.bpm} (same pitch). ` : '') +
       'It loops every ' + t.bars + ' bar' + (t.bars === 1 ? '' : 's') + ' from the start of each section. ' +
       'Move, stretch or copy it on the timeline above, like any other instrument.';
-    requestAnimationFrame(() => drawWave(cv, buf, t.bars, barSec));
+    const shown = Project.playbackAudio(t) || buf;     // the stretched copy when Keep in time is on, so bar lines match
+    requestAnimationFrame(() => drawWave(cv, shown, t.bars, barSec));
     audioView = { t, ph, barSec, wrap };
   }
   let audioView = null;
@@ -1037,6 +1057,7 @@
   }
 
   function render() {
+    if (window.BHS_TVHOST) return;            // hidden inside the TV app: never seen, never drawn
     if (dragging) return;
     const kept = lastRendered && current === App.selected() ? saveScroll() : null;
     // Hold the height while rebuilding, so the page doesn't jump either.
@@ -1159,7 +1180,7 @@
   });
 
   Project.on((reason, d) => {
-    if (['pattern', 'live', 'sound', 'tracks', 'load', 'audio', 'mode', 'swing', 'key', 'tune'].includes(reason)) render();
+    if (['pattern', 'live', 'sound', 'tracks', 'load', 'audio', 'mode', 'swing', 'key', 'tune', 'cliptempo'].includes(reason)) render();
     else if (reason === 'character' && !ownChar) render();
   });
   App.on((k) => { if (k === 'select') render(); });

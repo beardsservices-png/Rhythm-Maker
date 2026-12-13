@@ -26,6 +26,8 @@
     // Every recorded instrument and drum the song uses must be in before the
     // render starts, or the file would get the synth stand-ins.
     if (typeof Samples !== 'undefined') await Samples.preloadFor(Project.tracks());
+    // Clips being stretched to the tempo (Keep in time) or tuned: wait for their copies, or the file gets the raw take.
+    for (const t0 = Date.now(); window.__bhsTune && window.__bhsTune.pending() && Date.now() - t0 < 20000;) await new Promise(r => setTimeout(r, 50));
     const songMode = Project.mode() === 'song';
     const totalBars = songMode ? Project.songBars() : requestedBars;
     const live = Sequencer.init();

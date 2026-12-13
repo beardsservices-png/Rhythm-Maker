@@ -710,8 +710,31 @@ const Project = (() => {
   }
   function setProcessed(trackId, buffer) { processed.set(trackId, buffer); emit('audio', { track: trackId, processed: true }); }
   function hasProcessed(trackId) { return processed.has(trackId); }
-  /** What an audio track actually plays: its tuned copy when Tune is on and ready. */
-  function playbackAudio(t) { return (t.tune && processed.get(t.id)) || audio.get(t.audioId) || null; }
+  /**
+   * Keep in time: the tempo an audio clip was made at (a loop cut at 150 BPM). While it is set and differs from
+   * the song's tempo, the clip plays a copy stretched to the song's tempo, pitch kept (engine/stretch.js), so it
+   * still covers the same number of bars. Unset = the clip plays as it is, whatever the tempo (as before).
+   */
+  function setClipTempo(id, bpm) {
+    const t = track(id); if (!t || t.kind !== 'audio') return;
+    const v = Number(bpm);
+    if (v >= 20 && v <= 400) t.bpm = Math.round(v * 100) / 100; else delete t.bpm;
+    processed.delete(id);
+    emit('cliptempo', { track: id });
+  }
+  /** How much longer (>1) or shorter (<1) the clip must play to stay in time; 1 = as it is. */
+  function clipStretch(t) { return t && t.kind === 'audio' && t.bpm ? t.bpm / state.bpm : 1; }
+  /** What an audio track actually plays: its stretched and/or tuned copy when that is ready, else the take itself. */
+  function playbackAudio(t) {
+    const raw = audio.get(t.audioId) || null;
+    const f = clipStretch(t);
+    const needs = t.tune || Math.abs(f - 1) > 0.001;
+    if (!needs || !raw) return raw;
+    const p = processed.get(t.id);
+    // A copy made for another tempo is the wrong length: play the take until the right copy is ready.
+    if (!p || Math.abs(p.duration - raw.duration * f) > 0.02) return raw;
+    return p;
+  }
   function getAudio(id) { return audio.get(id) || null; }
   function newAudioId() { return state.nextAudioId++; }
 
@@ -865,7 +888,7 @@ const Project = (() => {
     noteLocked: (id, n) => { const t = track(id); return !!t && noteLocked(t, n); },
     rowLocked: (id, m) => { const t = track(id); return !!t && rowLocked(t, m); },
     stepLocked: (id, v, i) => { const t = track(id); return !!t && stepLocked(t, v, i); },
-    setAudio, getAudio, newAudioId, setTune, setProcessed, hasProcessed, playbackAudio,
+    setAudio, getAudio, newAudioId, setTune, setProcessed, hasProcessed, playbackAudio, setClipTempo, clipStretch,
     serialize, restore, reset
   };
 })();

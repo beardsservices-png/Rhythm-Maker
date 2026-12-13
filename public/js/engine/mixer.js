@@ -138,8 +138,7 @@ const Mixer = (() => {
     t.duck.disconnect();
     if (t.chain) t.chain.dispose();
     t.chain = Character.build(ctx, pid, amt);
-    if (t.chain) { t.duck.connect(t.chain.input); t.chain.output.connect(t.gain); }
-    else t.duck.connect(t.gain);
+    if (t.parked) park(t); else wire(t);
     t.charId = pid; t.charAmt = amt;
   }
 
@@ -170,17 +169,39 @@ const Mixer = (() => {
     return anySoloed() ? t.soloed : true;
   }
 
+  // A track you can't hear (muted, or another track soloed) is unplugged from the sound chain once it has
+  // faded, so its Character and filters stop processing silence. Muting then really lightens the load, which
+  // is what a slow device (the TV) needs. Plugged back in before it fades up.
+  function wire(t) {
+    try { t.duck.disconnect(); } catch (_) {}
+    if (t.chain) { try { t.chain.output.disconnect(); } catch (_) {} t.duck.connect(t.chain.input); t.chain.output.connect(t.gain); }
+    else t.duck.connect(t.gain);
+  }
+  function park(t) {
+    try { t.duck.disconnect(); } catch (_) {}
+    if (t.chain) { try { t.chain.output.disconnect(); } catch (_) {} }
+  }
+
   /** Recompute every track's real gain — solo is only meaningful in context. */
   function applyGains() {
     const solo = anySoloed();
     tracks.forEach(t => {
       const on = t.muted ? false : (solo ? t.soloed : true);
+      if (on && t.parked) { clearTimeout(t.parkTimer); t.parkTimer = null; wire(t); t.parked = false; }
       // A short ramp instead of a jump: an instant gain change on a sounding
       // voice is a click.
       const target = on ? t.volume : 0;
       const now = ctx ? ctx.currentTime : 0;
       t.gain.gain.cancelScheduledValues(now);
       t.gain.gain.setTargetAtTime(target, now, 0.008);
+      if (on) { clearTimeout(t.parkTimer); t.parkTimer = null; }
+      else if (!t.parked && !t.parkTimer) {
+        t.parkTimer = setTimeout(() => {
+          t.parkTimer = null;
+          const still = t.muted ? true : (anySoloed() ? !t.soloed : false);
+          if (still && tracks.get(t.id) === t) { park(t); t.parked = true; }
+        }, 80);
+      }
     });
   }
 

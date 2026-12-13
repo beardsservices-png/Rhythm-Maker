@@ -81,7 +81,7 @@ const Synth808 = (() => {
       curve[i] = Math.tanh(k * x) / Math.tanh(k);
     }
     shaper.curve = curve;
-    shaper.oversample = '4x';
+    shaper.oversample = (typeof window !== 'undefined' && window.BHS_LIGHT && (window.BHS_LIGHT === 'all' || !/Offline/.test(ac.constructor.name))) ? '2x' : '4x';
     return shaper;
   }
 

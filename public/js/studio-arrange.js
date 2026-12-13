@@ -116,6 +116,7 @@
 
   // ── render ──
   function render() {
+    if (window.BHS_TVHOST) return;            // hidden inside the TV app: never seen, never drawn
     const BAR = bw();
     const total = Project.songBars();
     const span = total + EXTRA;

@@ -60,6 +60,7 @@ body.mt { --wc: var(--teal); }
 <script src="js/engine/drumkits.js"></script>
 <script src="js/engine/instruments.js"></script>
 <script src="js/engine/project-model.js"></script>
+<script src="js/engine/stretch.js"></script>
 <script src="js/engine/sequencer.js"></script>
 <script src="js/engine/templates.js"></script>
 <script src="js/tv/tv-input.js"></script>
@@ -117,7 +118,15 @@ async function loadSong(src) {
   Project.restore(data);
   if (data.mixer) Mixer.restore(data.mixer);
   for (const t of Project.tracks().filter(x => x.kind === 'audio')) {
-    try { const a = await fetch(`/api/projects/${encodeURIComponent(src.lib)}/audio/${t.audioId}`); if (a.ok) Project.setAudio(t.audioId, await WavCodec.decode(ac, await a.arrayBuffer())); } catch (_) { /* skip a missing clip */ }
+    try {
+      const a = await fetch(`/api/projects/${encodeURIComponent(src.lib)}/audio/${t.audioId}`);
+      if (!a.ok) continue;
+      const buf = await WavCodec.decode(ac, await a.arrayBuffer());
+      Project.setAudio(t.audioId, buf);
+      // Keep in time: a loop made at another tempo plays stretched to this song's tempo, as in the Studio.
+      const f = Project.clipStretch(t);
+      if (Math.abs(f - 1) > 0.001) Project.setProcessed(t.id, await Stretch.bufferAsync(ac, buf, f));
+    } catch (_) { /* skip a missing clip */ }
   }
   return true;
 }

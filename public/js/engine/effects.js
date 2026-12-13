@@ -44,6 +44,8 @@ const Effects = (() => {
   /** Exponentially decaying noise — a serviceable room without an IR file. */
   function buildImpulse(seconds, decay, ac) {
     ac = ac || ctx;
+    // Light sound (the TV app): a reverb costs in proportion to its tail, so the live one is capped at 0.8 s there.
+    if (typeof window !== 'undefined' && window.BHS_LIGHT && (window.BHS_LIGHT === 'all' || !/Offline/.test(ac.constructor.name))) seconds = Math.min(seconds, 0.8);
     const len = Math.max(1, Math.floor(ac.sampleRate * seconds));
     const buf = ac.createBuffer(2, len, ac.sampleRate);
     for (let ch = 0; ch < 2; ch++) {

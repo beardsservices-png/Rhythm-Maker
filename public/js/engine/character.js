@@ -92,6 +92,25 @@ const Character = (() => {
     const lp = bq('lowpass', s0.lp, 0.7071);
     input.connect(hp).connect(low).connect(mid).connect(high).connect(lp);
 
+    // Light sound (the TV app): the EQ above is the Character's tone and stays; the compressor, de-esser and
+    // saturation below are most of its processing cost and are left out.
+    if (typeof window !== 'undefined' && window.BHS_LIGHT && (window.BHS_LIGHT === 'all' || !/Offline/.test(ac.constructor.name))) {
+      const output = ac.createGain();
+      lp.connect(output);
+      const applyEq = (s) => {
+        hp.frequency.value = s.hp; lp.frequency.value = s.lp;
+        low.frequency.value = s.low.f; low.gain.value = s.low.g;
+        mid.frequency.value = s.mid.f; mid.gain.value = s.mid.g; mid.Q.value = s.mid.q;
+        high.frequency.value = s.high.f; high.gain.value = s.high.g;
+      };
+      applyEq(s0);
+      return {
+        input, output, id: p.id, light: true,
+        set(amount2) { applyEq(settings(p.id, amount2)); },
+        dispose() { try { input.disconnect(); output.disconnect(); } catch (_) {} }
+      };
+    }
+
     // De-esser: split at the "s" range with a Linkwitz-Riley crossover (the two
     // halves add back up flat), squash only the top half, put them back together.
     let last = lp, de = null;
