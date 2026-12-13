@@ -82,7 +82,9 @@
   }
 
   // ── a little picture of what the clip plays ──
-  function previewSvg(t, v, len, BAR) {
+  // off = the pattern bar the block starts on (a block that remembers its part), 0 = from the top.
+  function previewSvg(t, v, len, BAR, off) {
+    off = ((off || 0) % t.bars + t.bars) % t.bars;
     const W = len * BAR, H = 22;
     const pat = t.patterns && t.patterns[v];
     if (!pat) return '';
@@ -91,7 +93,7 @@
     if (t.kind === 'drum') {
       for (let b = 0; b < Math.min(len, 64); b++) {
         for (let i = 0; i < 16; i++) {
-          const info = Project.stepInfo(pat[((b % t.bars) * 16 + i) % steps]);
+          const info = Project.stepInfo(pat[(((b + off) % t.bars) * 16 + i) % steps]);
           if (!info) continue;
           const h = info.level === 3 ? 18 : info.level === 1 ? 8 : 13;
           rects.push(`<rect x="${(b * 16 + i) * BAR / 16 + 0.5}" y="${H - h}" width="${Math.max(1.5, BAR / 16 - 1)}" height="${h}"/>`);
@@ -101,10 +103,10 @@
       let lo = 127, hi = 0;
       pat.forEach(n => { lo = Math.min(lo, n.m); hi = Math.max(hi, n.m); });
       const span = Math.max(6, hi - lo);
-      for (let rep = 0; rep * t.bars < Math.min(len, 64); rep++) {
+      for (let rep = 0; rep * t.bars < Math.min(len, 64) + off; rep++) {
         pat.forEach(n => {
-          const x = (rep * steps + n.s) * BAR / 16;
-          if (x >= W) return;
+          const x = (rep * steps + n.s - off * 16) * BAR / 16;
+          if (x >= W || x + n.l * BAR / 16 <= 0) return;
           const y = 2 + (1 - (n.m - lo) / span) * (H - 6);
           rects.push(`<rect x="${x + 0.5}" y="${y}" width="${Math.max(2, Math.min(W - x, n.l * BAR / 16) - 1)}" height="3"/>`);
         });
@@ -208,16 +210,19 @@
     c.dataset.start = String(r.start);
     c.dataset.len = String(r.len);
     c.dataset.v = String(r.v);
-    const pv = t.kind === 'audio' ? '' : previewSvg(t, r.v, r.len, BAR);
+    const pv = t.kind === 'audio' ? '' : previewSvg(t, r.v, r.len, BAR, r.from);
     if (pv) c.style.backgroundImage = pv;
-    const label = el('span', 'clip-label', t.kind === 'audio' ? '♪ ' + t.name : NAMES[r.v]);
+    // A block that remembers its part says which bars of the pattern (or of the clip) it plays.
+    const fromBar = r.from == null ? null : ((r.from % t.bars) + t.bars) % t.bars;
+    const partTxt = fromBar == null ? '' : ` · ${fromBar + 1}${r.len > 1 ? '–' + (((fromBar + r.len - 1) % t.bars) + 1) : ''}`;
+    const label = el('span', 'clip-label', (t.kind === 'audio' ? '♪ ' + t.name : NAMES[r.v]) + partTxt);
     c.appendChild(label);
     const loc = Project.locate(r.start);
     if (loc && loc.section.solo.includes(t.id)) c.appendChild(el('span', 'clip-solo', 'S'));
     c.appendChild(el('span', 'clip-edge l'));
     c.appendChild(el('span', 'clip-edge r'));
     c.title = t.kind === 'audio' ? `${t.name}: bars ${r.start + 1}–${r.start + r.len}`
-      : `${t.name} plays pattern ${NAMES[r.v]}, bars ${r.start + 1}–${r.start + r.len}. Click to edit it · drag to move · drag the ends to stretch`;
+      : `${t.name} plays pattern ${NAMES[r.v]}${fromBar == null ? '' : ` from its bar ${fromBar + 1}`}, bars ${r.start + 1}–${r.start + r.len}. Click to edit it · drag to move · drag the ends to stretch (drag the left end in to keep the END of the pattern)`;
     return c;
   }
 
@@ -237,7 +242,8 @@
     if (t.kind !== 'audio') {
       bar.appendChild(el('span', 'dim', ' pattern'));
       NAMES.forEach((L, v) => bar.appendChild(btn('lbtn' + (sel.v === v ? ' on' : ''), L, `Make this block play pattern ${L}`, () => {
-        writeRange(t.id, sel.start, sel.len, v);
+        const pr = partsOf(t.id, sel.start, sel.len);
+        writeRange(t.id, sel.start, sel.len, v, pr.fixed ? pr.parts : null);
         sel.v = v;
         Project.setEdit(t.id, v);
       })));
@@ -256,16 +262,22 @@
   }
 
   // ── editing helpers ──
-  function writeRange(track, start, len, v) {
+  // parts: optional pattern bar for each bar written (a block's remembered part); none = follow the section.
+  function writeRange(track, start, len, v, parts) {
     const edits = [];
-    for (let b = start; b < start + len; b++) edits.push({ track, bar: b, v });
+    for (let b = start; b < start + len; b++) edits.push({ track, bar: b, v, p: parts ? parts[b - start] : null });
     Project.setCells(edits);
+  }
+  function partsOf(track, start, len) {
+    const out = []; let any = false;
+    for (let b = start; b < start + len; b++) { const ph = Project.phaseAt(track, b); out.push(ph.p); any = any || ph.fixed; }
+    return { parts: out, fixed: any };
   }
 
   function copy() {
     if (!sel) return;
     const t = Project.track(sel.track);
-    clipboard = { len: sel.len, v: sel.v, kind: t.kind, from: sel.track };
+    clipboard = { len: sel.len, v: sel.v, kind: t.kind, from: sel.track, parts: partsOf(sel.track, sel.start, sel.len).parts };
     App.msg(`Copied ${t.name} (${sel.len} bar${sel.len === 1 ? '' : 's'}). Click where it should go, then Paste (Ctrl+V).`);
     renderSelBar();
   }
@@ -279,7 +291,7 @@
     const t = Project.track(track);
     if (!t) return;
     const v = t.kind === 'audio' ? 0 : clipboard.v;
-    writeRange(track, bar, clipboard.len, v);
+    writeRange(track, bar, clipboard.len, v, clipboard.parts);
     sel = { track, start: bar, len: clipboard.len, v };
     cursor = { track, bar: bar + clipboard.len };
     render();
@@ -287,7 +299,7 @@
 
   function duplicate() {
     if (!sel) return;
-    writeRange(sel.track, sel.start + sel.len, sel.len, sel.v);
+    writeRange(sel.track, sel.start + sel.len, sel.len, sel.v, partsOf(sel.track, sel.start, sel.len).parts);
     sel = { track: sel.track, start: sel.start + sel.len, len: sel.len, v: sel.v };
     render();
   }
@@ -403,11 +415,21 @@
         render();
         return;
       }
+      // A block remembers which part of its pattern it plays: moved or copied, it plays the same bars of the pattern
+      // wherever it lands; trimmed from the left it keeps its END; stretched, it carries on from where it was.
+      const part = [];
+      for (let b = orig.start; b < orig.start + orig.len; b++) part.push(Project.phaseAt(t.id, b).p);
+      const partAt = (b) => {
+        if (mode === 'move' || mode === 'copy') return part[b - next.start];
+        if (b < orig.start) return part[0] - (orig.start - b);                        // stretched out to the left
+        if (b >= orig.start + orig.len) return part[part.length - 1] + (b - (orig.start + orig.len - 1));
+        return part[b - orig.start];
+      };
       const edits = [];
       if (mode === 'move' || mode === 'left' || mode === 'right') {
         for (let b = orig.start; b < orig.start + orig.len; b++) edits.push({ track: t.id, bar: b, v: OFF });
       }
-      for (let b = next.start; b < next.start + next.len; b++) edits.push({ track: t.id, bar: b, v: orig.v });
+      for (let b = next.start; b < next.start + next.len; b++) edits.push({ track: t.id, bar: b, v: orig.v, p: mode === 'draw' ? null : partAt(b) });
       Project.setCells(edits);
       sel = Object.assign({ track: t.id }, next, { v: orig.v });
       render();
@@ -443,6 +465,17 @@
   });
 
   // ── playhead, follow, and "what's sounding" lights ──
+  // Follow is OFF unless switched on (Brian, 13 Dec 2026: "I need to stay, even if it plays offscreen"): the play
+  // line moves, the view doesn't. Remembered per browser.
+  let follow = false;
+  try { follow = localStorage.getItem('bhs.studio.follow') === '1'; } catch (_) {}
+  const followBtn = document.getElementById('followBtn');
+  const paintFollow = () => { if (followBtn) { followBtn.setAttribute('aria-pressed', String(follow)); followBtn.classList.toggle('on', follow); } };
+  if (followBtn) followBtn.addEventListener('click', () => {
+    follow = !follow; paintFollow();
+    try { localStorage.setItem('bhs.studio.follow', follow ? '1' : '0'); } catch (_) {}
+  });
+  paintFollow();
   Transport.onVisualStep((ev) => {
     const ph = grid.querySelector('.tl-playhead');
     if (!ph) return;
@@ -455,7 +488,7 @@
     ph.hidden = false;
     ph.style.left = x + 'px';
     const sc = document.getElementById('arrangeScroll');
-    if (sc && Transport.isPlaying) {
+    if (sc && Transport.isPlaying && follow) {
       const vis = sc.scrollLeft + sc.clientWidth;
       if (x > vis - 60 || x < sc.scrollLeft + (head ? head.offsetWidth : 0)) sc.scrollLeft = Math.max(0, x - (head ? head.offsetWidth : 0) - 40);
     }

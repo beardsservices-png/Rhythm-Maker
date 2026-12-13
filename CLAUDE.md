@@ -79,6 +79,14 @@ and **BHS Studio** (`public/studio.html`). See `README.md` for the file map.
 - **Timeline** (`studio-arrange.js`) is drawn from `Project.runs()` — the blocks
   are just runs of equal cells, and edits go through `Project.setCells()` (which
   grows the song). Clicking a block selects that track AND that pattern letter.
+  **A block remembers its part** (Dec 2026, Brian: "only the beginning ever plays"): by default a pattern follows
+  the section's bar count, but a block moved, copied, duplicated, stretched or trimmed on the timeline stores the
+  pattern (or clip) bar each of its bars plays in `section.from[trackId][barIn]` (setCells edits carry `p`; an edit
+  without `p` goes back to following the section; `Project.phaseAt`). So trimming the LEFT edge keeps the END and
+  it stays that part wherever it goes; the label reads "A · 3–4". `songStateAt` uses it, so playback, export and the
+  TV's hidden Studio all hear it. The TV's own Arrange edits don't carry `p` yet (they play by position, as before).
+  **Follow** (⇥ button, `bhs.studio.follow`) is off by default: the play line moves, the view stays where he put it.
+  Tests: `tests/timeline-part.test.js`.
 - **What's sounding:** the sequencer calls `onHit(trackId)` on every hit; the
   timeline LED, the drum-lane names and the pads light from `Sequencer.onHit`.
 - **Recorded instruments** (`engine/samples.js`, files in `public/samples/`, map in

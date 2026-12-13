@@ -150,7 +150,7 @@ function sineWav(file) {
     return { x: r.left + (b + 0.5) * BAR, y: r.top + r.height / 2, BAR };
   }, [name, bar]);
   const drag = async (from, to) => { await page.mouse.move(from.x, from.y); await page.mouse.down(); await page.mouse.move(to.x, to.y, { steps: 6 }); await page.mouse.up(); await page.waitForTimeout(60); };
-  const runsOf = (name) => page.evaluate((n) => JSON.stringify(Project.runs(window.__track(n).id)), name);
+  const runsOf = (name) => page.evaluate((n) => JSON.stringify(Project.runs(window.__track(n).id).map(r => ({ start: r.start, len: r.len, v: r.v }))), name);
   ok('clap is silent in the verse to start', await page.evaluate(() => Project.runs(window.__track('Clap').id).every(r => r.start >= 12)));
   await drag(await laneXY('Clap', 4), await laneXY('Clap', 7));
   ok('dragging on an empty row draws a block (bars 5–8)', (await runsOf('Clap')).startsWith('[{"start":4,"len":4,"v":0}'), await runsOf('Clap'));

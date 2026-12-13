@@ -95,7 +95,7 @@ const Project = (() => {
     const i = state.tracks.findIndex(t => t.id === id);
     if (i < 0) return;
     const [t] = state.tracks.splice(i, 1);
-    state.sections.forEach(s => { delete s.cells[id]; s.solo = s.solo.filter(x => x !== id); });
+    state.sections.forEach(s => { delete s.cells[id]; if (s.from) delete s.from[id]; s.solo = s.solo.filter(x => x !== id); });
     if (t.kind === 'audio' && !state.tracks.some(x => x.audioId === t.audioId)) audio.delete(t.audioId);
     emit('tracks', { removed: id });
   }
@@ -441,6 +441,7 @@ const Project = (() => {
       if (bars > c.length) while (c.length < bars) c.push(fill);
       else c.length = bars;
     });
+    if (s.from) Object.keys(s.from).forEach(tid => Object.keys(s.from[tid]).forEach(b => { if (+b >= bars) setFrom(s, tid, +b, null); }));
     s.bars = bars;
     emit('sections');
   }
@@ -450,6 +451,7 @@ const Project = (() => {
     if (bar < 0 || bar >= s.bars) return;
     remember(s, trackId);
     s.cells[trackId][bar] = v;
+    setFrom(s, trackId, bar, null);
     emit('cells', { section: secId, track: trackId });
   }
 
@@ -467,7 +469,7 @@ const Project = (() => {
     const c = s.cells[trackId];
     const anyOn = c.some(x => x >= 0);
     for (let i = 0; i < c.length; i++) {
-      if (v === OFF) c[i] = OFF;
+      if (v === OFF) { c[i] = OFF; setFrom(s, trackId, i, null); }
       else if (!anyOn || c[i] >= 0) c[i] = v;
     }
     emit('cells', { section: secId, track: trackId });
@@ -497,6 +499,8 @@ const Project = (() => {
       state.tracks.forEach(t => {
         const src = (x.cells || {})[t.id];
         s.cells[t.id] = Array.from({ length: bars }, (_, b) => (src && src[b] != null ? src[b] : OFF));
+        const fr = x.from && x.from[t.id];
+        if (fr) Object.keys(fr).forEach(b => { if (+b < bars && fr[b] != null) setFrom(s, t.id, +b, fr[b]); });
       });
       return s;
     });
@@ -533,11 +537,15 @@ const Project = (() => {
     if (!edits || !edits.length) return;
     const maxBar = Math.max(...edits.map(e => e.bar));
     if (maxBar >= songBars()) extendTo(maxBar + 1);
-    edits.forEach(({ track: id, bar, v }) => {
+    edits.forEach((e) => {
+      const { track: id, bar, v } = e;
       if (bar < 0) return;
       let b = bar;
       for (const s of state.sections) {
-        if (b < s.bars) { if (s.cells[id]) s.cells[id][b] = v; break; }
+        if (b < s.bars) {
+          if (s.cells[id]) { s.cells[id][b] = v; setFrom(s, id, b, v >= 0 && e.p != null ? e.p : null); }
+          break;
+        }
         b -= s.bars;
       }
     });
@@ -549,11 +557,15 @@ const Project = (() => {
     const out = [];
     const total = songBars();
     let cur = null;
+    let prev = null;
     for (let b = 0; b < total; b++) {
       const v = cellAt(trackId, b);
-      if (cur && v === cur.v) { cur.len++; continue; }
+      const ph = phaseAt(trackId, b);
+      const joins = cur && v === cur.v && !((ph.fixed || prev.fixed) && ph.p !== prev.p + 1);
+      prev = ph;
+      if (joins) { cur.len++; continue; }
       if (cur) out.push(cur);
-      cur = v >= 0 ? { start: b, len: 1, v } : null;
+      cur = v >= 0 ? (ph.fixed ? { start: b, len: 1, v, from: ph.p } : { start: b, len: 1, v }) : null;
     }
     if (cur) out.push(cur);
     return out;
@@ -593,7 +605,33 @@ const Project = (() => {
     let v = cells ? cells[loc.barIn] : 0;
     if (v == null) v = 0;
     if (s.solo.length && !s.solo.includes(t.id)) v = OFF;
-    return { v, phase: loc.barIn, section: s, sectionIndex: loc.index };
+    return { v, phase: phaseIn(s, t.id, loc.barIn), section: s, sectionIndex: loc.index };
+  }
+
+  // ── which bar of its pattern a block plays ─────────────────────────
+  //
+  // By default a pattern follows the section's bar count: bar 3 of a section plays bar 3 of a 4-bar pattern.
+  // A block that was trimmed from its left edge, moved or copied remembers the part it played instead
+  // (Brian, 13 Dec 2026: "only the beginning ever plays"), in s.from[trackId][barIn] = the pattern bar (or
+  // audio-clip bar) to play there. Missing = follow the section, as every song before this did.
+  function phaseIn(s, trackId, barIn) {
+    const f = s.from && s.from[trackId];
+    return f && f[barIn] != null ? f[barIn] : barIn;
+  }
+  function hasFrom(s, trackId, barIn) { const f = s.from && s.from[trackId]; return !!(f && f[barIn] != null); }
+  function setFrom(s, trackId, barIn, p) {
+    if (p == null) { if (s.from && s.from[trackId]) { delete s.from[trackId][barIn]; if (!Object.keys(s.from[trackId]).length) delete s.from[trackId]; } return; }
+    s.from = s.from || {};
+    (s.from[trackId] = s.from[trackId] || {})[barIn] = p;
+  }
+  /** The pattern bar a track plays at song bar `gbar`, and whether a block remembers it. */
+  function phaseAt(trackId, gbar) {
+    let b = gbar;
+    for (const s of state.sections) {
+      if (b < s.bars) return { p: phaseIn(s, trackId, b), fixed: hasFrom(s, trackId, b) };
+      b -= s.bars;
+    }
+    return { p: gbar, fixed: false };
   }
 
   // ── drum steps: off, soft, normal, accent, and rolls ───────────────
@@ -881,7 +919,7 @@ const Project = (() => {
     setLive, setEdit, setAllLive, applyPending,
     sections, section, addSection, duplicateSection, removeSection, moveSection, renameSection,
     setSectionBars, setCell, setSectionTrack, replaceSections, toggleBarMute, toggleSolo, mainLetter,
-    songBars, sectionStart, locate, songStateAt, cellAt, setCells, runs, extendTo,
+    songBars, sectionStart, locate, songStateAt, cellAt, setCells, runs, extendTo, phaseAt,
     setMode, mode, setBpm, bpm, setSwing, swing, setKey, key, setPump, setCharacter,
     stepInfo, stepCode, codeOf, setStepMix, setNoteMix,
     toggleNoteLock, toggleRowLock, toggleStepLock, toggleLaneLock, hasLocks,
