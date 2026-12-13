@@ -117,7 +117,7 @@ const TvLink = (() => {
       stepsPerBar: Project.STEPS_PER_BAR, patternNames: Project.NAMES,
       key: Project.key(), swing: Project.swing(), kit: Project.kit(),
       tracks: Project.tracks().map(trackDto),
-      sections: Project.sections().map(s => ({ id: s.id, name: s.name, bars: s.bars, cells: s.cells, solo: s.solo || [] })),
+      sections: Project.sections().map(s => ({ id: s.id, name: s.name, bars: s.bars, cells: s.cells, solo: s.solo || [], from: s.from || null })),
       songBars: Project.songBars(),
       mixer: mixerDto(),
       transport: transportDto(),
@@ -510,7 +510,9 @@ const TvLink = (() => {
         if (!isInt(e.bar) || e.bar < 0 || e.bar >= limit) throw new CmdError('BAD_PAYLOAD', 'That bar is outside the song.');
         const v = needCell(e.v);
         if (t.kind === 'audio' && v > 0) throw new CmdError('BAD_PATTERN', 'A recording is on (0) or off (-1).');
-        return { track: t.id, bar: e.bar, v };
+        // p: the bar of the pattern (or clip) this bar plays, for a block that remembers its part; none = follow the section.
+        if (e.p != null && !(isInt(e.p) && e.p > -1000 && e.p < 1000)) throw new CmdError('BAD_PAYLOAD', 'p must be a whole number.');
+        return { track: t.id, bar: e.bar, v, p: e.p == null ? null : e.p };
       });
       Project.setCells(edits);
     },

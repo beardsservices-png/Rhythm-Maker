@@ -152,7 +152,11 @@
     const out = [];
     S().sections.forEach(sec => {
       const c = sec.cells[t.id] || [];
-      for (let b = 0; b < sec.bars; b++) out.push({ v: c[b] == null ? OFF : c[b], sec: sec, barIn: b });
+      const fr = sec.from && sec.from[t.id];
+      for (let b = 0; b < sec.bars; b++) {
+        const p = fr && fr[b] != null ? fr[b] : null;              // a block that remembers its part (moved / copied / trimmed)
+        out.push({ v: c[b] == null ? OFF : c[b], sec: sec, barIn: b, p: p, ph: p == null ? b : p });
+      }
     });
     return out;
   }
@@ -269,8 +273,9 @@
       const cells = songCells(t);
       let btns = '';
       cells.forEach((c, b) => {
-        const start = c.v >= 0 && (b === 0 || cells[b - 1].v !== c.v || c.barIn === 0);
-        btns += `<button class="f cell${c.v >= 0 ? ' on' : ''}${start ? ' start' : ''}" style="left:${b * px}px;width:${px}px" data-key="ar:c:${t.id}:${b}" data-act="cell" data-track="${t.id}" data-bar="${b}" data-v="${c.v}" data-help="${t.kind === 'audio' ? 'cellaudio' : 'cell'}" aria-label="${esc(t.name)} bar ${b + 1}: ${c.v >= 0 ? (t.kind === 'audio' ? 'on' : LET[c.v]) : 'off'}">${start && t.kind !== 'audio' ? LET[c.v] : ''}</button>`;
+        const start = c.v >= 0 && (b === 0 || !joins(cells, b) || c.barIn === 0);
+        const part = start && c.p != null && t.bars ? '·' + ((((c.p % t.bars) + t.bars) % t.bars) + 1) : '';
+        btns += `<button class="f cell${c.v >= 0 ? ' on' : ''}${start ? ' start' : ''}" style="left:${b * px}px;width:${px}px" data-key="ar:c:${t.id}:${b}" data-act="cell" data-track="${t.id}" data-bar="${b}" data-v="${c.v}" data-help="${t.kind === 'audio' ? 'cellaudio' : 'cell'}" aria-label="${esc(t.name)} bar ${b + 1}: ${c.v >= 0 ? (t.kind === 'audio' ? 'on' : LET[c.v]) : 'off'}">${start && t.kind !== 'audio' ? LET[c.v] + part : (start && part ? '♪' + part : '')}</button>`;
       });
       return `<div class="arow${t.id === selTrack ? ' sel' : ''}"><div class="aname">${nameButton(t, 'ar')}${msButtons(t, 'ar')}</div>` +
              `<div class="alane" style="width:${bars * px}px"><canvas class="ticks" data-track="${t.id}" data-px="${px}" style="width:${bars * px}px" width="${bars * px}" height="10"></canvas>${btns}</div></div>`;
@@ -759,6 +764,13 @@
       { label: 'Copy', sub: 'L1', run: () => copy() },
       { label: 'Paste here', sub: clip && clip.kind === 'block' ? 'R1 · ' + clip.label : 'R1 · copy a block first', run: () => paste() }
     ] });
+    // Trim from the left: the block loses its first bar and keeps playing the END of its pattern, wherever it goes later.
+    const run = v >= 0 ? runAt(t, bar) : null;
+    if (run && run.len > 1) groups[0].items.push({ label: 'Cut the first bar (keep the end)', sub: `bars ${run.from + 2}–${run.from + run.len} stay`, run: () => {
+      const edits = [{ track: t.id, bar: run.from, v: OFF }];
+      for (let i = 1; i < run.len; i++) edits.push({ track: t.id, bar: run.from + i, v: run.v, p: run.parts[i] });
+      return edit('arrange.setCells', { edits: edits }).then(r => { if (r.ok) { toast(`${t.name}: the block now starts at bar ${run.from + 2} and keeps the end.`); setTimeout(() => focusCell(t.id, run.from + 1), 0); } });
+    } });
     groups[2].items.push({ label: S().transport.loopSection === sec.id ? 'Stop looping this section' : `Loop "${sec.name}"`, run: () => cmd('transport.loopSection', { section: S().transport.loopSection === sec.id ? null : sec.id }) });
     openMenu(`${t.name} · bar ${bar + 1}`, groups);
   }
@@ -1375,14 +1387,21 @@
     return t.edit || 0;
   }
   /** The block (a run of one letter) a bar belongs to, or null on an empty bar. */
+  function joins(cells, b) {          // does bar b carry on the block of bar b - 1?
+    const x = cells[b - 1], y = cells[b];
+    return !!x && !!y && x.v === y.v && !((x.p != null || y.p != null) && y.ph !== x.ph + 1);
+  }
   function runAt(t, bar) {
     const cells = songCells(t); const c = cells[bar];
     if (!c || c.v < 0) return null;
     let a = bar, b = bar;
-    while (a > 0 && cells[a - 1].v === c.v) a--;
-    while (b < cells.length - 1 && cells[b + 1].v === c.v) b++;
-    return { from: a, len: b - a + 1, v: c.v };
+    while (a > 0 && joins(cells, a)) a--;
+    while (b < cells.length - 1 && joins(cells, b + 1)) b++;
+    const parts = []; for (let i = a; i <= b; i++) parts.push(cells[i].ph);
+    return { from: a, len: b - a + 1, v: c.v, parts: parts, fixed: cells.slice(a, b + 1).some(x => x.p != null) };
   }
+  // The part a bar of a moved / copied block plays: the block's own, carrying on past its end.
+  const partOf = (parts, i) => i < parts.length ? parts[i] : parts[parts.length - 1] + (i - parts.length + 1);
 
   // ── LT / RT tapped: jump to the previous / next big thing ──
   function jump(sign) {
@@ -1500,7 +1519,8 @@
   function grabBlock(t, bar) {
     const run = runAt(t, bar);
     const v = run ? run.v : (t.kind === 'audio' ? 0 : neighbourLetter(t, bar));
-    const g = { kind: 'block', track: t.id, v: v, v0: v, from: run ? run.from : bar, len: run ? run.len : 1, at: run ? run.from : bar, len2: run ? run.len : 1, draw: !run };
+    const g = { kind: 'block', track: t.id, v: v, v0: v, from: run ? run.from : bar, len: run ? run.len : 1, at: run ? run.from : bar, len2: run ? run.len : 1, draw: !run,
+                parts: run ? run.parts : null };
     g.move = (dir) => {
       const total = S().songBars;
       if (dir === 'left') { if (g.draw) g.len2 = Math.max(1, g.len2 - 1); else g.at = Math.max(0, g.at - 1); }
@@ -1516,7 +1536,11 @@
       const keep = {}; for (let b = g.at; b < g.at + g.len2; b++) keep[b] = true;
       const edits = [];
       if (!g.draw) for (let b = g.from; b < g.from + g.len; b++) if (!keep[b]) edits.push({ track: t.id, bar: b, v: OFF });
-      for (let b = g.at; b < g.at + g.len2; b++) edits.push({ track: t.id, bar: b, v: g.v });
+      for (let b = g.at; b < g.at + g.len2; b++) {
+        const e = { track: t.id, bar: b, v: g.v };
+        if (!g.draw && g.parts) e.p = partOf(g.parts, b - g.at);     // it plays the same part wherever it lands
+        edits.push(e);
+      }
       return edit('arrange.setCells', { edits: edits }).then(r => {
         if (!r.ok) return;
         toast(`${t.kind === 'audio' ? 'Recording' : LET[g.v]} on ${t.name}: bars ${g.at + 1}–${g.at + g.len2}.`);
@@ -1678,7 +1702,7 @@
       case 'cell': {
         const run = t && runAt(t, +d.bar);
         if (!run) return toast('Nothing on this bar to copy — move onto a block.');
-        clip = { kind: 'block', v: run.v, len: run.len, label: `block ${t.kind === 'audio' ? '(recording)' : LET[run.v]}, ${run.len} bar${run.len === 1 ? '' : 's'}` };
+        clip = { kind: 'block', v: run.v, len: run.len, parts: run.parts, label: `block ${t.kind === 'audio' ? '(recording)' : LET[run.v]}, ${run.len} bar${run.len === 1 ? '' : 's'}` };
         break;
       }
       case 'letter': case 'step': if (!t || !t.patterns) return; clip = patternClip(t, d.act === 'letter' ? +d.v : +d.v); break;
@@ -1705,7 +1729,7 @@
     if (clip.kind === 'block') {
       if (d.act !== 'cell' || !t) return toast('A block pastes onto a bar in Arrange.');
       const bar = +d.bar; const v = t.kind === 'audio' ? 0 : clip.v; const edits = [];
-      for (let b = 0; b < clip.len; b++) edits.push({ track: t.id, bar: bar + b, v: v });
+      for (let b = 0; b < clip.len; b++) edits.push(clip.parts ? { track: t.id, bar: bar + b, v: v, p: partOf(clip.parts, b) } : { track: t.id, bar: bar + b, v: v });
       return edit('arrange.setCells', { edits: edits }).then(r => r.ok && toast(`Pasted the ${clip.label} at bar ${bar + 1}.`));
     }
     if (clip.kind === 'track') {

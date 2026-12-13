@@ -84,7 +84,9 @@ and **BHS Studio** (`public/studio.html`). See `README.md` for the file map.
   pattern (or clip) bar each of its bars plays in `section.from[trackId][barIn]` (setCells edits carry `p`; an edit
   without `p` goes back to following the section; `Project.phaseAt`). So trimming the LEFT edge keeps the END and
   it stays that part wherever it goes; the label reads "A · 3–4". `songStateAt` uses it, so playback, export and the
-  TV's hidden Studio all hear it. The TV's own Arrange edits don't carry `p` yet (they play by position, as before).
+  TV's hidden Studio all hear it. On the TV (`tv-app.js`): the snapshot carries `from`, cells show the part ("A·2"),
+  hold-LT moves and L1/R1 copy-paste carry it (`runAt` parts, `partOf`), and a block's △ menu has *Cut the first bar
+  (keep the end)* (the controller's way to trim from the left); `arrange.setCells` takes `p` (whole number).
   **Follow** (⇥ button, `bhs.studio.follow`) is off by default: the play line moves, the view stays where he put it.
   Tests: `tests/timeline-part.test.js`.
 - **What's sounding:** the sequencer calls `onHit(trackId)` on every hit; the

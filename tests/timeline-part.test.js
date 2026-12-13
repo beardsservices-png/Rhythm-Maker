@@ -109,6 +109,46 @@ function song(withFrom) {
     ok('Follow is remembered', await page.evaluate(() => localStorage.getItem('bhs.studio.follow') === '1'));
     await page.evaluate(() => Transport.stop());
     ok('No page errors', errors.length === 0, errors.join(' | '));
+
+    console.log('On the TV (its own hidden Studio)');
+    const tvCtx = await browser.newContext({ viewport: { width: 960, height: 540 }, deviceScaleFactor: 2 });
+    const tv = await tvCtx.newPage();
+    tv.on('pageerror', e => errors.push('tv: ' + e.message));
+    await tv.addInitScript(() => { window.StudioViewApp = { version: () => 'test' }; localStorage.setItem('bhs.tv.layout', JSON.stringify([['arrange', 12]])); });
+    await tv.goto(B + '/tv.html');
+    await tv.waitForFunction(() => TvClient.where() === 'tv' && TvClient.status() === 'connected', null, { timeout: 40000 });
+    const opened = await tv.evaluate(async () => { for (let i = 0; i < 60; i++) { const r = await TvClient.send('project.open', { name: 'plain' }, { timeout: 20000 }); if (r.ok || !r.error || r.error.code !== 'BUSY') return r; await new Promise(x => setTimeout(x, 150)); } });
+    ok('The TV opens the song', opened && opened.ok, JSON.stringify(opened));
+    const host = tv.frames().find(f => /studio\.html\?tvhost=1/.test(f.url()));
+    const hostHits = (bar) => host.evaluate((bar) => {
+      const t = Project.tracks()[0], st = Project.songStateAt(t, bar);
+      if (st.v < 0) return 0;
+      const pat = t.patterns[st.v], ph = ((st.phase % t.bars) + t.bars) % t.bars;
+      return pat.slice(ph * 16, ph * 16 + 16).filter(Boolean).length;
+    }, bar);
+    await tv.click('.nav >> text=Arrange');
+    await tv.waitForSelector('[data-key="ar:c:t1:0"]');
+    await tv.evaluate(() => document.querySelector('[data-key="ar:c:t1:0"]').focus());
+    await tv.keyboard.press('y');                                                  // △: the bar menu
+    await tv.waitForSelector('#overlay .ovi');
+    await tv.click('#overlay .ovi >> text=Cut the first bar (keep the end)');
+    await host.waitForFunction(() => Project.runs('t1')[0].start === 1);
+    const tvRuns = await host.evaluate(() => Project.runs('t1'));
+    ok('"Cut the first bar (keep the end)" leaves bars 2-4', tvRuns.length === 1 && tvRuns[0].start === 1 && tvRuns[0].len === 3, JSON.stringify(tvRuns));
+    ok('...still playing the pattern\'s bars 2, 3, 4', (await hostHits(1)) === 2 && (await hostHits(2)) === 3 && (await hostHits(3)) === 4);
+    await tv.waitForFunction(() => /A·2/.test((document.querySelector('[data-key="ar:c:t1:1"]') || {}).textContent || ''));
+    ok('The TV shows which part (A·2)', true);
+    // move it to bar 6 through the TV's own command, carrying its part the way hold-LT does
+    const moved = await tv.evaluate(() => TvClient.send('arrange.setCells', { edits: [
+      { track: 't1', bar: 1, v: -1 }, { track: 't1', bar: 2, v: -1 }, { track: 't1', bar: 3, v: -1 },
+      { track: 't1', bar: 5, v: 0, p: 1 }, { track: 't1', bar: 6, v: 0, p: 2 }, { track: 't1', bar: 7, v: 0, p: 3 }] }, { edit: true }));
+    await host.waitForFunction(() => Project.cellAt('t1', 5) === 0).catch(() => {});
+    ok('Moved on the TV, it keeps playing bars 2, 3, 4', moved.ok && (await hostHits(5)) === 2 && (await hostHits(6)) === 3 && (await hostHits(7)) === 4,
+       JSON.stringify(moved).slice(0, 160) + ' ' + JSON.stringify(await host.evaluate(() => Project.runs('t1'))));
+    const bad = await tv.evaluate(() => TvClient.send('arrange.setCells', { edits: [{ track: 't1', bar: 0, v: 0, p: 'x' }] }, { edit: true }));
+    ok('A bad part is refused', !bad.ok && bad.error && bad.error.code === 'BAD_PAYLOAD', JSON.stringify(bad.error));
+    ok('No TV page errors', !errors.some(e => /^tv:/.test(e)), errors.join(' | '));
+    await tvCtx.close();
   } catch (e) {
     fail++; console.log('  FAIL  crashed: ' + (e.stack || e));
   } finally {
