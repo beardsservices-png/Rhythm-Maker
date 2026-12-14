@@ -12,6 +12,7 @@ let pass = 0, fail = 0;
 const ok = (n, c, extra = '') => { if (c) { pass++; console.log('  PASS  ' + n + (extra ? '  ' + extra : '')); } else { fail++; console.log('  FAIL  ' + n + '  ' + extra); } };
 const wait = ms => new Promise(r => setTimeout(r, ms));
 const FC = require('../public/js/tv/flute-chart.js');
+const FS = require('../public/js/tv/flute-songs.js');
 const PD = require('../public/js/practice/pitch-detector.js');
 
 // ── 1. the chart maker ──
@@ -81,6 +82,19 @@ const PD = require('../public/js/practice/pitch-detector.js');
   ok('the wrong note: missed', J2.settle(2)[0].res === 'miss');
 }
 
+// ── 1b. the songbook: every bar adds up, chords match, the band and the tune are there ──
+{
+  console.log('songbook');
+  FS.SONGS.forEach(song => { const p = FS.check(song); ok(`${song.label}: bars add up`, !p.length, p.join('; ')); });
+  const sp = FS.bookSpec(FS.byId('amazing-grace'));
+  const fl = sp.synths.find(t => t.name === 'Flute');
+  ok('a tie is one long note (Amazing Grace "me")', fl.A.concat(fl.B, fl.C, fl.D).some(n => n[1] === 86 && n[2] === 20));
+  ok('the lead-in ends where bar 1 starts', fl.A[0][0] === 12 - 4 && fl.A[1][0] === 12);
+  ok('chords, bass and click come with it', ['Chords', 'Bass', 'Click'].every(n => sp.synths.concat(sp.drums).some(t => t.name === n)));
+  const long = FS.bookSpec(FS.byId('ode'));
+  ok('past 16 bars: numbered tracks, one part', long.synths.some(t => t.name === 'Flute 2') && long.sections.length === 2);
+}
+
 // ── 2. the pitch finder hears made-up flute notes (breathy: a little noise) ──
 {
   console.log('pitch finder');
@@ -119,7 +133,7 @@ const PD = require('../public/js/practice/pitch-detector.js');
     ok('More menu has Flute Hero', await page.locator('a[href="tv-flute.html"]').count() === 1);
     await page.screenshot({ path: path.join(dir, 'more.png') });
     await page.goto(B + '/tv-flute.html');
-    await page.waitForSelector('#songs button[data-pre="hotcross"]');
+    await page.waitForSelector('#songs button[data-book="hot-cross"]');
     const room = await page.locator('#code').textContent();
     ok('shows a 4-letter code', /^[A-Z0-9]{4}$/.test(room), room);
     await page.screenshot({ path: path.join(dir, 'menu.png') });
@@ -133,7 +147,7 @@ const PD = require('../public/js/practice/pitch-detector.js');
 
     // play Hot Cross Buns along, with a perfect pretend flute: it sends whatever note is due, through the relay
     await page.evaluate(() => { const o = FluteHero.opts(); o.mode = 'along'; o.diff = 'hard'; o.speed = 1; o.delay = 0.18; });
-    await page.click('#songs button[data-pre="hotcross"]');
+    await page.click('#songs button[data-book="hot-cross"]');
     await page.waitForSelector('[data-go="play"]');
     ok('the part picker offers the flute', /Flute/.test(await page.locator('.parts').textContent()));
     await page.click('[data-go="play"]');
@@ -168,7 +182,7 @@ const PD = require('../public/js/practice/pitch-detector.js');
     // wait for me: the notes stop until the note is played (this device's ear, fed directly)
     await page.click('[data-r="list"]');
     await page.evaluate(() => { const o = FluteHero.opts(); o.mode = 'wait'; o.diff = 'easy'; });
-    await page.click('#songs button[data-pre="merrily"]');
+    await page.click('#songs button[data-book="mary"]');
     await page.click('[data-go="play"]');
     await page.waitForFunction(() => FluteHero.state() && FluteHero.state().waiting, null, { timeout: 8000 });
     const first = await page.evaluate(() => FluteHero.state().waiting.pc);

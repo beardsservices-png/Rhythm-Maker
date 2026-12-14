@@ -85,6 +85,7 @@ body.mt { --wc: #c0607a; }
 <script src="js/practice/instruments/mic-instrument.js"></script>
 <script src="js/practice/instruments/flute.js"></script>
 <script src="js/tv/flute-chart.js"></script>
+<script src="js/tv/flute-songs.js"></script>
 <script src="js/tv/tv-input.js"></script>
 <script src="js/tv/tv-more-ui.js"></script>
 <script>
@@ -185,11 +186,10 @@ $('localMic').onclick = async () => {
 
 // ── the menu ──
 function paintOpts() {
-  $('opts').innerHTML = Object.keys(CHOICES).map(k => {
+  $('opts').innerHTML = `<button class="f" id="tuneb">Tune to my flute: <span>${opts.tune ? Object.keys(opts.tune.offs).length + ' notes learned' : 'not yet'}</span></button><button class="f" id="cal">Line up my timing: <span>${Math.round(delay() * 1000)} ms</span></button>` + Object.keys(CHOICES).map(k => {
     const cur = CHOICES[k].find(c => c[0] === opts[k]) || CHOICES[k][0];
     return `<button class="f" data-o="${k}">${LABEL[k]}: <span>${cur[1]}</span></button>`;
-  }).join('') + `<button class="f" id="tuneb">Tune to my flute: <span>${opts.tune ? Object.keys(opts.tune.offs).length + ' notes learned' : 'not yet'}</span></button><button class="f" id="cal">Line up my timing: <span>${Math.round(delay() * 1000)} ms</span></button>
-    <div class="best" id="hint"></div><button class="f" id="leave">◀ Back</button>`;
+  }).join('') + `<div class="best" id="hint"></div><button class="f" id="leave">◀ Back</button>`;
   $('opts').querySelectorAll('[data-o]').forEach(b => {
     b.onclick = () => { const k = b.dataset.o, list = CHOICES[k], i = list.findIndex(c => c[0] === opts[k]); opts[k] = list[(i + 1) % list.length][0]; TvStore.set('fh-opts', opts); paintOpts(); TvNav.first(`[data-o="${k}"]`); };
     b.onfocus = () => { const h = HINT[b.dataset.o]; $('hint').textContent = h ? h[opts[b.dataset.o]] || '' : ''; };
@@ -207,15 +207,16 @@ async function loadList() {
   const BEATS = new Set(['blank', 'trap', 'boombap', 'lofi', 'house', 'rnb']);
   const tpl = Templates.list().filter(t => !BEATS.has(t.id));
   const btn = (attr, label, sub) => `<button class="f" ${attr}>${tvEsc(label)}<small>${tvEsc(sub)}</small></button>`;
-  $('songs').innerHTML = `<h3>First tunes</h3>` + PracticeSongs.PRESETS.map(p => btn(`data-pre="${p.id}"`, p.label, bestFor('pre:' + p.id) || 'level ' + p.level)).join('')
+  const LEVEL = { 1: 'Flute songbook: first songs', 2: 'Flute songbook: level 2', 3: 'Flute songbook: level 3' };
+  $('songs').innerHTML = [1, 2, 3].map(l => `<h3>${LEVEL[l]}</h3>` + FluteSongs.SONGS.filter(x => x.level === l).map(x => btn(`data-book="${x.id}"`, x.label, bestFor('book:' + x.id) || x.sub || 'with piano, bass and a click')).join('')).join('')
     + `<h3>Built-in pieces</h3>` + tpl.map(t => btn(`data-tpl="${t.id}"`, t.label, bestFor('tpl:' + t.id) || t.blurb || '')).join('')
     + (names.length ? `<h3>Your songs</h3>` + names.map(n => btn(`data-lib="${tvEsc(n)}"`, n, bestFor(n) || 'pick the part you play')).join('') : '');
-  $('songs').querySelectorAll('button').forEach(b => b.onclick = () => open(b.dataset.pre ? { pre: b.dataset.pre } : b.dataset.tpl ? { tpl: b.dataset.tpl } : { lib: b.dataset.lib }, b.firstChild.textContent));
+  $('songs').querySelectorAll('button').forEach(b => b.onclick = () => open(b.dataset.book ? { book: b.dataset.book } : b.dataset.pre ? { pre: b.dataset.pre } : b.dataset.tpl ? { tpl: b.dataset.tpl } : { lib: b.dataset.lib }, b.firstChild.textContent));
   const last = sessionStorage.getItem('bhs.fh.last');
   const lastBtn = last && [...$('songs').querySelectorAll('button')].find(b => srcKey(b.dataset) === last);
   if (lastBtn) TvNav.focus(lastBtn); else TvNav.first('#songs button');
 }
-const srcKey = s => s.pre ? 'pre:' + s.pre : s.tpl ? 'tpl:' + s.tpl : s.lib;
+const srcKey = s => s.book ? 'book:' + s.book : s.pre ? 'pre:' + s.pre : s.tpl ? 'tpl:' + s.tpl : s.lib;
 function bestFor(key) {
   const hits = Object.keys(best).filter(k => k.startsWith(key + '|')).map(k => best[k]);
   if (!hits.length) return '';
@@ -229,6 +230,7 @@ async function loadSong(src) {
   ac = Synth808.ensureContext(); if (ac.state === 'suspended') ac.resume();
   Sequencer.init();
   if (Transport.isPlaying) Transport.stop();
+  if (src.book) { Project.restore(Templates.fromSpec(FluteSongs.bookSpec(FluteSongs.byId(src.book)))); return; }
   if (src.pre) { const p = PracticeSongs.PRESETS.find(x => x.id === src.pre); Project.restore(Templates.fromSpec(FluteChart.presetSpec(p, 84))); return; }
   if (src.tpl) { Project.restore(Templates.build(src.tpl)); return; }
   const r = await fetch('/api/projects/' + encodeURIComponent(src.lib));

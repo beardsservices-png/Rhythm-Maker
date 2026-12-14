@@ -184,7 +184,8 @@ and **BHS Studio** (`public/studio.html`). See `README.md` for the file map.
   `hands-cam.html` on the phone). Server side in `tv-more.js` (`/api/kv` saved data, `/api/hands/:code` relay). Manual:
   `docs/tv-more.md`. **Flute Hero** (14 Dec 2026, a fifth tile): `tv-flute.html` + the phone ear `flute-mic.html` (relay
   `/api/ear/:code`) + `js/tv/flute-chart.js` (pure; tests `tests/flute-hero.test.js`); *Tune to my flute* learns each note's
-  sharp/flat (max 45 cents), the mic's clarity (min 0.65) and the room's noise. MediaPipe is pinned to 0.10.21: 0.10.22 was never released (404), which had also broken Practice
+  sharp/flat (max 45 cents), the mic's clarity (min 0.65) and the room's noise. Its songbook `js/tv/flute-songs.js` is PUBLIC DOMAIN ONLY
+  (this repo is public); every bar is checked by the test. MediaPipe is pinned to 0.10.21: 0.10.22 was never released (404), which had also broken Practice
   Mode's "watch my hands".
 - **Retired:** Freeplay, Round Robin, and the old Studio page (scenes, per-slot
   looper, sample timeline). `audio-engine.js` is gone. Old saved projects still

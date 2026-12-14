@@ -130,7 +130,15 @@ note it hears, never the sound.
   to move the head joint), how clear the mic hears it (asks for no less than 65% clarity), and how loud
   the room is (sounds as quiet as the room are ignored). Only sounds within 1½ semitones of the asked
   note are learned from, so a wrong note teaches nothing. *Back to the standard* undoes it.
-- Songs: **First tunes** (Practice Mode's nine, with a click and a flute guide), the built-in pieces
+- **The flute songbook** (`js/tv/flute-songs.js`): 17 well-known tunes written out for a beginner flute with
+  a small band (piano chords, a cello bass, a click), in three levels: Hot Cross Buns, Mary Had a Little Lamb,
+  Au Clair de la Lune, Lightly Row, Canon in D (the famous part) · Twinkle, Frère Jacques, London Bridge, Ode
+  to Joy, Yankee Doodle, Row Your Boat, Happy Birthday, We Wish You a Merry Christmas, Jingle Bells · Amazing
+  Grace, Silent Night, Auld Lang Syne. **Public domain only** (Brian, 14 Dec: "popular songs ... that don't
+  copyright anyone else's"). Written from memory of the standard tunes, checked bar by bar by the tests;
+  if a note looks wrong to him, it's a one-line fix in that file. A modern song (copyrighted) never goes
+  there: it goes into his own password-protected library through the `song-to-studio` skill, from a recording he owns.
+- Also: the built-in pieces
   (Hot Cross Buns, Ode to Joy, Greensleeves, Bach chorale, Beethoven 5's flute part, Für Elise,
   Bach prelude), and any of your songs (pick which part is yours). The beat templates are left out
   (chords and bass lines, no tune).
