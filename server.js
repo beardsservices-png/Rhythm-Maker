@@ -487,6 +487,8 @@ const server = http.createServer((req, res) => {
 
   let reqPath = decodeURIComponent(urlObj.pathname);
   if (reqPath === '/') reqPath = '/index.html';
+  // Browsers and the TV app ask for /favicon.ico on every page; there is none, so hand them the app icon.
+  if (reqPath === '/favicon.ico') reqPath = '/icons/icon-192.png';
   const filePath = path.join(ROOT, reqPath);
 
   if (!filePath.startsWith(ROOT)) {
