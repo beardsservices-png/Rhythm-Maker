@@ -173,5 +173,7 @@ const FluteInstrument = (() => {
               'It counts in any octave — high or low is fine.',
   });
   inst.applyPrefs = applyPrefs;   // shell calls this on load so a saved choice takes effect
+  // Flute Hero on the TV draws the same fingering on its own canvas: the chart in use, read-only.
+  inst.chart = () => FINGERING_CHARTS[chartId];
   return inst;
 })();

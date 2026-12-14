@@ -1,6 +1,6 @@
 # More on the TV: manual
 
-Four things to play on the TV with the PS4 controller, all inside the **StudioView** app
+Five things to play on the TV with the PS4 controller, all inside the **StudioView** app
 (no reinstall needed: they are pages on this site). Built 12 Dec 2026.
 
 **Getting there:** open StudioView on the TV → on the tab row, move right to **More ▸** → ✕.
@@ -96,6 +96,46 @@ video) to the TV.
 There is a short delay (phone → server → TV), so it's for fun more than tight drumming. The code
 stays the same on that TV, so the phone remembers it.
 
+## 5. Flute Hero (play your real flute; added 14 Dec 2026)
+
+Like Guitar Hero, but the controller is your flute. The song's tune falls toward you, one lane per
+note (C red up to B violet, the same colours in every song). Each note is a gem with a tail as long
+as you hold it. On the right is **Now / Next** with the fingering picture, and what the mic hears
+with a flat/sharp needle. The TV has no microphone, so **the phone is the ear**. It only sends the
+note it hears, never the sound.
+
+1. On the TV: More → **Flute Hero**. It shows a 4-letter code and a square to scan.
+2. On the phone: scan it (or open `/flute-mic.html`), check the code, **Start listening**, allow the
+   microphone. Put the phone **close to you** (music stand), not by the TV. Play a note: the TV's
+   left column says *Hearing E*.
+3. First time: **Tune to my flute** (stay quiet 2 s, then hold each of C D E F G A B♭ B) and
+   **Line up my timing** (a short note on each of 8 clicks).
+4. Pick a song, pick the part you play (the likely tune is chosen for you), **▶ Play** or
+   **🎧 Hear it first** (plays it with the tune, no score).
+
+| Option | Choices |
+|---|---|
+| How it plays | **Play along** (the song keeps going) · **Wait for me** (each note waits until you play it; no band) |
+| Level | Easy = notes on the beat (held longer) · Normal = on the eighths · Hard = every note |
+| Speed | 100 / 75 / 50% |
+| TV plays the tune | Off (you are the tune) · Quiet · Loud (for learning; the phone may hear it, so scores aren't fair) |
+| The band | Full · Low (default, keeps the mic clearer) · Off |
+| How close counts | Normal (±60 cents) · Easy-going (±85) · Strict (±40) |
+| Fingering picture, Notes fall | show/hide · slow/normal/fast |
+
+- A note counts **in any octave** (the same rule as Practice Mode's flute). Scoring is how much of each
+  note you held: 70% = Perfect, 30% = Good. The first 0.12 s of a note is free (time to start it).
+- **Tune to my flute** (Brian: "calibrate it by playing our notes and it accept those... to an extent"):
+  learns how sharp/flat this flute plays each note (at most 45 cents moved per note; more than that says
+  to move the head joint), how clear the mic hears it (asks for no less than 65% clarity), and how loud
+  the room is (sounds as quiet as the room are ignored). Only sounds within 1½ semitones of the asked
+  note are learned from, so a wrong note teaches nothing. *Back to the standard* undoes it.
+- Songs: **First tunes** (Practice Mode's nine, with a click and a flute guide), the built-in pieces
+  (Hot Cross Buns, Ode to Joy, Greensleeves, Bach chorale, Beethoven 5's flute part, Für Elise,
+  Bach prelude), and any of your songs (pick which part is yours). The beat templates are left out
+  (chords and bass lines, no tune).
+- Bests are kept per song, part, mode and level.
+
 ## For the next Claude
 
 - Pages: `public/tv-more.html`, `tv-noteblocks.html`, `tv-rhythm.html`, `tv-hands.html`,
@@ -108,5 +148,11 @@ stays the same on that TV, so the phone remembers it.
   frame, the TV listens by Server-Sent Events; nothing stored).
 - The rhythm game watches `TvInput.key` / `TvInput.axes` before tv-input does, because tv-input turns
   LT / RT into taps on release, which is too late for a drum hit.
+- **Flute Hero:** `public/tv-flute.html` (TV), `public/flute-mic.html` (phone ear: Practice Mode's McLeod pitch finder,
+  sends `[time, Hz, level, clarity]` frames ~25 posts/s to `/api/ear/:code`), `public/js/tv/flute-chart.js` (DOM-free:
+  parts, melody (top note, one at a time), Easy/Normal, the judge, `learnTuning`, Practice tunes as songs). Timing: the
+  phone's clock is mapped onto the TV's with the smallest (arrival − sent) seen lately, which takes out the Wi-Fi wobble;
+  *Line up my timing* measures the rest. Tests: `node tests/flute-hero.test.js` (a pretend phone through the real relay).
+  The fingering chart is Practice Mode's (`flute.js`, first-octave, not checked against a method book).
 - Not checked on the real TV and phone yet: the TV's sound delay (use Line up my timing), how fast the
   phone tracks hands, and the TV app's handling of the new pages' buttons.

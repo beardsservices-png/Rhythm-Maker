@@ -182,7 +182,9 @@ and **BHS Studio** (`public/studio.html`). See `README.md` for the file map.
   a COPY of `vrlike/tools/mc-builder/index.html` - edit it there and copy it here), note block songs (`tv-noteblocks.html`),
   a rhythm game on the Studio's own engine (`tv-rhythm.html`) and hands from the phone's camera (`tv-hands.html` on the TV,
   `hands-cam.html` on the phone). Server side in `tv-more.js` (`/api/kv` saved data, `/api/hands/:code` relay). Manual:
-  `docs/tv-more.md`. MediaPipe is pinned to 0.10.21: 0.10.22 was never released (404), which had also broken Practice
+  `docs/tv-more.md`. **Flute Hero** (14 Dec 2026, a fifth tile): `tv-flute.html` + the phone ear `flute-mic.html` (relay
+  `/api/ear/:code`) + `js/tv/flute-chart.js` (pure; tests `tests/flute-hero.test.js`); *Tune to my flute* learns each note's
+  sharp/flat (max 45 cents), the mic's clarity (min 0.65) and the room's noise. MediaPipe is pinned to 0.10.21: 0.10.22 was never released (404), which had also broken Practice
   Mode's "watch my hands".
 - **Retired:** Freeplay, Round Robin, and the old Studio page (scenes, per-slot
   looper, sample timeline). `audio-engine.js` is gone. Old saved projects still

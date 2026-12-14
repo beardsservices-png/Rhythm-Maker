@@ -9,6 +9,9 @@
 //                     POST -> one frame of hands from the phone's camera (small JSON), passed straight on
 //      Nothing is stored: a frame goes to whoever is listening and is gone. The room is the 4-letter code the
 //      TV shows, so the phone talks to that TV.
+//  /api/ear/:room     the same, for Flute Hero (Dec 2026): the phone's microphone hears the flute and sends
+//                     what pitch it hears (a few numbers, ~25 times a second); the TV listens. Its own rooms,
+//                     so a hands phone and a flute phone never cross.
 //
 // Both sit behind the app password like every other /api/ route.
 
@@ -72,10 +75,10 @@ function createTvMore(dataDir) {
       if (req.method === 'DELETE') { delete kv[key]; saveKv(); json(res, 200, { ok: true }); return true; }
       if (req.method === 'GET') { json(res, 200, { value: kv[key] === undefined ? null : kv[key] }); return true; }
     }
-    m = p.match(/^\/api\/hands\/([^/]+)$/);
+    m = p.match(/^\/api\/(hands|ear)\/([^/]+)$/);
     if (m) {
-      const room = m[1].toUpperCase();
-      if (!ROOM.test(room)) { json(res, 400, { error: 'Bad room code' }); return true; }
+      const code = m[2].toUpperCase(), room = (m[1] === 'ear' ? 'ear:' : '') + code;
+      if (!ROOM.test(code)) { json(res, 400, { error: 'Bad room code' }); return true; }
       if (req.method === 'GET') { listen(room, req, res); return true; }
       if (req.method === 'POST') {
         readLimited(req, HANDS_MAX).then(raw => {

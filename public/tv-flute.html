@@ -1,0 +1,601 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Flute Hero</title>
+<link rel="stylesheet" href="css/base.css">
+<link rel="stylesheet" href="css/tv-more.css">
+<style>
+/* Flute Hero (Dec 2026): a song's tune falls down one lane per note; play it on a real flute. The phone
+   (flute-mic.html) is the ear and sends the note it hears; this page scores how long you held each one.
+   Rose = this page's colour. */
+body.mt { --wc: #c0607a; }
+.mt-top { border-bottom-color: var(--wc); }
+.live { font-size: 1rem; } .live.ok { color: var(--teal); } .live.bad { color: var(--amber); }
+.pick { display: grid; grid-template-columns: 19rem minmax(0, 1fr) 19rem; gap: 1.4rem; height: 100%; min-height: 0; }
+.conn { display: flex; flex-direction: column; gap: .5rem; font-size: 1rem; line-height: 1.4; overflow: auto; }
+.conn .code { font-size: 3.6rem; letter-spacing: .4rem; color: var(--amber); font-family: Georgia, serif; line-height: 1; }
+.conn .url { color: var(--paper); background: var(--bg2); padding: .2rem .5rem; word-break: break-all; }
+.qr { background: #fff; padding: .7rem; border-radius: 6px; width: 10rem; height: 10rem; display: grid; place-items: center; }
+.qr svg { width: 100%; height: 100%; }
+.heard { font-size: 1.1rem; border: 2px solid var(--dim); border-radius: 4px; padding: .4rem .6rem; }
+.heard b { font-family: Georgia, serif; font-size: 1.7rem; color: var(--amber); font-weight: normal; }
+.songs { overflow: auto; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .5rem; align-content: start; padding: .4rem; }
+.songs button { text-align: left; font-size: 1rem !important; }
+.songs button small { display: block; color: var(--dim); font-size: .8rem; }
+.songs h3 { grid-column: 1 / -1; margin: .4rem 0 0; font-family: Georgia, serif; font-weight: normal; color: var(--amber); font-size: 1.1rem; }
+.opts { display: flex; flex-direction: column; gap: .45rem; padding: .4rem; overflow: auto; }
+.opts button { text-align: left; }
+.opts button span { color: var(--amber); }
+.best { font-size: .95rem; color: var(--paper); line-height: 1.45; }
+.parts { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .5rem; }
+.parts button { text-align: left; } .parts small { display: block; color: var(--dim); font-size: .8rem; }
+#game { position: fixed; inset: 0; z-index: 10; background: #10110e; }
+#game[hidden] { display: none; }
+#game canvas { width: 100%; height: 100%; display: block; }
+.res { font-size: 1.2rem; line-height: 1.6; }
+.res .big { font-size: 3rem; color: var(--amber); font-family: Georgia, serif; }
+.tune { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: .4rem 1.4rem; align-items: center; min-width: 34rem; }
+.tune .nm { font-family: Georgia, serif; font-size: 5rem; line-height: 1; color: var(--amber); }
+.tune svg { width: 24rem; height: auto; display: block; }
+.bar { height: .8rem; background: var(--bg2); border-radius: .4rem; overflow: hidden; } .bar i { display: block; height: 100%; width: 0; background: var(--teal); }
+.tlist { font-size: 1.05rem; line-height: 1.55; } .tlist b { color: var(--amber); font-weight: normal; }
+</style>
+</head>
+<body class="mt full">
+<header class="mt-top"><div class="mt-brand">BHS <b>StudioView</b></div><div class="mt-title">Flute Hero</div><div class="live" id="live">Phone not listening yet</div></header>
+<main class="mt-main">
+  <div class="pick">
+    <div class="conn">
+      <div class="dim">Your phone is the microphone. On the phone open the address (or scan the square) and type</div>
+      <div class="code" id="code">····</div>
+      <div><span class="url" id="url"></span></div>
+      <div class="qr" id="qr" aria-label="Scan to open the phone microphone page"></div>
+      <div class="heard" id="heard">Play a note: it shows here.</div>
+      <button class="f" id="localMic" hidden>Use this device's microphone instead</button>
+    </div>
+    <div class="songs" id="songs"><p class="dim">Loading songs…</p></div>
+    <div class="opts" id="opts"></div>
+  </div>
+</main>
+<footer class="mt-help"><span><b>D-pad</b> pick</span><span><b>✕</b> choose</span><span><b>○</b> back</span><span class="dim">In a song: play your flute · ○ pause. Put the phone close to you, not by the TV.</span></footer>
+<div id="game" hidden><canvas id="cv"></canvas></div>
+<div class="mt-ov" id="ov" hidden><div class="mt-box" id="box"></div></div>
+
+<script src="https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.js"></script>
+<script src="js/engine/synth-808.js"></script>
+<script src="js/engine/transport.js"></script>
+<script src="js/engine/effects.js"></script>
+<script src="js/engine/master.js"></script>
+<script src="js/engine/character.js"></script>
+<script src="js/engine/mixer.js"></script>
+<script src="js/engine/wav.js"></script>
+<script src="js/engine/sample-manifest.js"></script>
+<script src="js/engine/samples.js"></script>
+<script src="js/engine/drumkits.js"></script>
+<script src="js/engine/instruments.js"></script>
+<script src="js/engine/project-model.js"></script>
+<script src="js/engine/stretch.js"></script>
+<script src="js/engine/sequencer.js"></script>
+<script src="js/engine/templates.js"></script>
+<script src="js/practice/note-utils.js"></script>
+<script src="js/practice/pitch-detector.js"></script>
+<script src="js/practice/songs.js"></script>
+<script src="js/practice/instruments/mic-instrument.js"></script>
+<script src="js/practice/instruments/flute.js"></script>
+<script src="js/tv/flute-chart.js"></script>
+<script src="js/tv/tv-input.js"></script>
+<script src="js/tv/tv-more-ui.js"></script>
+<script>
+{
+const $ = id => document.getElementById(id);
+const NAME = ['C', 'C♯', 'D', 'E♭', 'E', 'F', 'F♯', 'G', 'A♭', 'A', 'B♭', 'B'];
+const SHARP = ['C', 'C#', 'D', 'D#', 'E', 'F', 'F#', 'G', 'G#', 'A', 'A#', 'B'];
+// One colour per note name, the same in every song (red C up to violet B), so a colour comes to mean a note.
+const COL = ['#d0563f', '#d9773a', '#e0943a', '#d9b13a', '#d8c64a', '#6fae4a', '#4a9b6e', '#3fa39b', '#4a8fb0', '#4a7fd0', '#6f6fc8', '#9a6fc8'];
+// How close counts: cents either side of a note (after this flute's own tuning is allowed for).
+const TOL = () => +opts.picky || 60;
+// "Tune to my flute" learned: per note how sharp / flat this flute plays it, how clear the mic must hear it,
+// and how loud a sound must be to be more than the room. Nothing learned = the standard (0 cents, clarity 0.82).
+const tuning = () => opts.tune || { offs: {}, avg: 0, clarity: FluteChart.CLARITY.std, level: 0 };
+const offsetFor = pc => { const t = tuning(); return t.offs[pc] != null ? t.offs[pc] : (t.avg || 0); };
+const isNote = (f, pc) => Math.abs(FluteChart.centsToName(f, pc) - offsetFor(pc)) <= TOL();
+
+// ── options (saved, follow him between devices) ──
+const CHOICES = {
+  mode: [['along', 'Play along'], ['wait', 'Wait for me']],
+  diff: [['easy', 'Easy'], ['normal', 'Normal'], ['hard', 'Hard']],
+  speed: [[1, '100%'], [0.75, '75%'], [0.5, '50%']],
+  guide: [['off', 'Off'], ['quiet', 'Quiet'], ['loud', 'Loud']],
+  backing: [['full', 'Full'], ['low', 'Low'], ['off', 'Off']],
+  fing: [['show', 'Show'], ['hide', 'Hide']],
+  picky: [[60, 'Normal'], [85, 'Easy-going'], [40, 'Strict']],
+  look: [['slow', 'Slow'], ['normal', 'Normal'], ['fast', 'Fast']]
+};
+const LABEL = { mode: 'How it plays', diff: 'Level', speed: 'Speed', guide: 'TV plays the tune', backing: 'The band', fing: 'Fingering picture', look: 'Notes fall', picky: 'How close counts' };
+const HINT = {
+  mode: { along: 'The song keeps going, like Guitar Hero.', wait: 'Each note waits until you play it. No band.' },
+  diff: { easy: 'Notes on the beat only.', normal: 'Notes on the beat and in between.', hard: 'Every note of the tune.' },
+  picky: { 60: 'A note counts within about half a semitone.', 85: 'Counts even when a note is well off: good for a first try.', 40: 'Only a well-tuned note counts.' },
+  guide: { off: 'You are the tune.', quiet: 'Softly, to follow. The phone may hear it: keep it close to you.', loud: 'For learning how it goes. Scores are not fair with this on.' }
+};
+let opts = { mode: 'along', diff: 'easy', speed: 1, guide: 'off', backing: 'low', fing: 'show', look: 'normal', picky: 60, delay: null, tune: null };
+let best = {};
+let ac = null;
+const delay = () => opts.delay != null ? opts.delay : ((ac && (ac.outputLatency || ac.baseLatency)) || 0.04) + 0.15;
+const outLat = () => (ac && (ac.outputLatency || ac.baseLatency)) || 0.03;
+const epoch = () => performance.timeOrigin + performance.now();
+
+// ── the ear: the phone (or this device) sends [time, Hz, level] for every moment it listened ──
+const CH = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+let room = localStorage.getItem('bhs.flute.tvroom');
+if (!room) { room = Array.from({ length: 4 }, () => CH[Math.floor(Math.random() * CH.length)]).join(''); try { localStorage.setItem('bhs.flute.tvroom', room); } catch (_) {} }
+const micUrl = location.origin + '/flute-mic.html?room=' + room;
+$('code').textContent = room; $('url').textContent = location.host + '/flute-mic.html';
+try { const q = qrcode(0, 'M'); q.addData(micUrl); q.make(); $('qr').innerHTML = q.createSvgTag({ cellSize: 6, margin: 0, scalable: true }); } catch (_) { $('qr').hidden = true; }
+
+const EAR = { gaps: [], off: null, f: 0, r: 0, at: 0, src: '', prevJ: null, count: 0, rate: 0, countAt: performance.now() };
+// The phone's clock and the TV's differ, and the network adds a delay that varies. The smallest
+// (arrival - sent) seen lately is the fixed part; using it for every frame takes out the wobble.
+function ingest(frames, src) {
+  const arrive = epoch();
+  frames.forEach(fr => { EAR.gaps.push(arrive - fr[0]); });
+  if (EAR.gaps.length > 400) EAR.gaps.splice(0, EAR.gaps.length - 400);
+  EAR.off = Math.min.apply(null, EAR.gaps);
+  frames.forEach(([t, f, r, c]) => {
+    const when = t + EAR.off;                                  // when the TV would have heard it, on its own clock
+    if (TUNING) tuneHeard(f || 0, r || 0, c);
+    // clear enough and louder than the room (an older phone page sends no clarity: it already checked 0.82)
+    const tn = tuning();
+    if (c != null && (c < tn.clarity || (r || 0) < tn.level)) f = 0;
+    EAR.f = f || 0; EAR.r = r || 0; EAR.at = performance.now() - Math.max(0, epoch() - when); EAR.src = src; EAR.count++;
+    if (ac) heardAt(ac.currentTime - Math.max(0, epoch() - when) / 1000, EAR.f);
+  });
+}
+function earLive() { return performance.now() - EAR.at < 1500; }
+function paintEar() {
+  const now = performance.now();
+  if (now - EAR.countAt > 1000) { EAR.rate = EAR.count; EAR.count = 0; EAR.countAt = now; }
+  const live = earLive();
+  $('live').textContent = live ? `Listening: ${EAR.src === 'local' ? 'this device' : 'your phone'}` : 'Phone not listening yet';
+  $('live').className = 'live ' + (live ? 'ok' : 'bad');
+  if (!G) $('heard').innerHTML = !live ? 'Play a note: it shows here.' : EAR.f ? `Hearing <b>${NAME[FluteChart.nameOf(EAR.f).pc]}</b> ${tuneWord(FluteChart.nameOf(EAR.f).cents)}` : 'Listening… (quiet)';
+}
+const tuneWord = c => Math.abs(c) <= 12 ? 'in tune' : c > 0 ? `a little sharp (+${c})` : `a little flat (${c})`;
+const es = new EventSource('/api/ear/' + room);
+es.onmessage = e => { let d; try { d = JSON.parse(e.data); } catch (_) { return; } if (Array.isArray(d.fr)) ingest(d.fr, 'phone'); };
+setInterval(paintEar, 250);
+
+// This device's own microphone (a laptop, or a phone opening this page): same pitch finder as the phone page.
+let localMic = null;
+if (navigator.mediaDevices && navigator.mediaDevices.getUserMedia && !window.StudioViewApp) $('localMic').hidden = false;
+$('localMic').onclick = async () => {
+  if (localMic) { localMic.stop(); localMic = null; $('localMic').textContent = "Use this device's microphone instead"; return; }
+  const sm = PitchDetector.createSmoother(3);
+  localMic = PitchDetector.createMicSource({ fftSize: 2048, onBuffer: (buf, rate) => {
+    const r = PitchDetector.detectPitch(buf, rate, rate / 2400, rate / 240);
+    const f = r.freq >= 216 && r.freq <= 2550 && r.clarity >= 0.6 ? sm.push(r.freq) : (sm.reset(), 0);
+    ingest([[epoch(), f, Math.min(1, r.rms / 0.14), +r.clarity.toFixed(2)]], 'local');
+  } });
+  const res = await localMic.start();
+  if (!res.ok) { tvToast(res.error, true); localMic = null; return; }
+  $('localMic').textContent = "Stop this device's microphone";
+};
+
+// ── the menu ──
+function paintOpts() {
+  $('opts').innerHTML = Object.keys(CHOICES).map(k => {
+    const cur = CHOICES[k].find(c => c[0] === opts[k]) || CHOICES[k][0];
+    return `<button class="f" data-o="${k}">${LABEL[k]}: <span>${cur[1]}</span></button>`;
+  }).join('') + `<button class="f" id="tuneb">Tune to my flute: <span>${opts.tune ? Object.keys(opts.tune.offs).length + ' notes learned' : 'not yet'}</span></button><button class="f" id="cal">Line up my timing: <span>${Math.round(delay() * 1000)} ms</span></button>
+    <div class="best" id="hint"></div><button class="f" id="leave">◀ Back</button>`;
+  $('opts').querySelectorAll('[data-o]').forEach(b => {
+    b.onclick = () => { const k = b.dataset.o, list = CHOICES[k], i = list.findIndex(c => c[0] === opts[k]); opts[k] = list[(i + 1) % list.length][0]; TvStore.set('fh-opts', opts); paintOpts(); TvNav.first(`[data-o="${k}"]`); };
+    b.onfocus = () => { const h = HINT[b.dataset.o]; $('hint').textContent = h ? h[opts[b.dataset.o]] || '' : ''; };
+  });
+  $('tuneb').onclick = tuneFlute;
+  $('tuneb').onfocus = () => { $('hint').textContent = 'Not taking a note you played right? Stay quiet a moment, then hold each note it asks for. It learns your flute, mic and room (within limits: a wrong note still does not count).'; };
+  $('cal').onclick = calibrate;
+  $('cal').onfocus = () => { $('hint').textContent = 'Play a short note on each of 8 clicks. The TV, the phone and the Wi-Fi each add a little delay; this measures it so notes are judged fairly.'; };
+  $('leave').onclick = () => { location.href = 'tv-more.html'; };
+}
+async function loadList() {
+  let names = [];
+  try { const r = await fetch('/api/projects', { cache: 'no-store' }); if (r.ok) names = (await r.json()).names || []; } catch (_) { /* offline */ }
+  // The beat templates (trap, boom bap…) are chords and bass lines, one or two notes: no tune for a flute.
+  const BEATS = new Set(['blank', 'trap', 'boombap', 'lofi', 'house', 'rnb']);
+  const tpl = Templates.list().filter(t => !BEATS.has(t.id));
+  const btn = (attr, label, sub) => `<button class="f" ${attr}>${tvEsc(label)}<small>${tvEsc(sub)}</small></button>`;
+  $('songs').innerHTML = `<h3>First tunes</h3>` + PracticeSongs.PRESETS.map(p => btn(`data-pre="${p.id}"`, p.label, bestFor('pre:' + p.id) || 'level ' + p.level)).join('')
+    + `<h3>Built-in pieces</h3>` + tpl.map(t => btn(`data-tpl="${t.id}"`, t.label, bestFor('tpl:' + t.id) || t.blurb || '')).join('')
+    + (names.length ? `<h3>Your songs</h3>` + names.map(n => btn(`data-lib="${tvEsc(n)}"`, n, bestFor(n) || 'pick the part you play')).join('') : '');
+  $('songs').querySelectorAll('button').forEach(b => b.onclick = () => open(b.dataset.pre ? { pre: b.dataset.pre } : b.dataset.tpl ? { tpl: b.dataset.tpl } : { lib: b.dataset.lib }, b.firstChild.textContent));
+  const last = sessionStorage.getItem('bhs.fh.last');
+  const lastBtn = last && [...$('songs').querySelectorAll('button')].find(b => srcKey(b.dataset) === last);
+  if (lastBtn) TvNav.focus(lastBtn); else TvNav.first('#songs button');
+}
+const srcKey = s => s.pre ? 'pre:' + s.pre : s.tpl ? 'tpl:' + s.tpl : s.lib;
+function bestFor(key) {
+  const hits = Object.keys(best).filter(k => k.startsWith(key + '|')).map(k => best[k]);
+  if (!hits.length) return '';
+  const b = hits.sort((x, y) => y.acc - x.acc)[0];
+  return `best ${'★'.repeat(b.stars) || '—'} ${b.acc}%`;
+}
+
+// ── loading a song into the Studio's engine (as the rhythm game does) ──
+let SONG = null;                                         // { key, label, bpm, parts, part }
+async function loadSong(src) {
+  ac = Synth808.ensureContext(); if (ac.state === 'suspended') ac.resume();
+  Sequencer.init();
+  if (Transport.isPlaying) Transport.stop();
+  if (src.pre) { const p = PracticeSongs.PRESETS.find(x => x.id === src.pre); Project.restore(Templates.fromSpec(FluteChart.presetSpec(p, 84))); return; }
+  if (src.tpl) { Project.restore(Templates.build(src.tpl)); return; }
+  const r = await fetch('/api/projects/' + encodeURIComponent(src.lib));
+  if (!r.ok) throw new Error('That song could not be opened.');
+  const { data } = await r.json();
+  Project.restore(data);
+  if (data.mixer) Mixer.restore(data.mixer);
+  for (const t of Project.tracks().filter(x => x.kind === 'audio')) {
+    try {
+      const a = await fetch(`/api/projects/${encodeURIComponent(src.lib)}/audio/${t.audioId}`);
+      if (!a.ok) continue;
+      const buf = await WavCodec.decode(ac, await a.arrayBuffer());
+      Project.setAudio(t.audioId, buf);
+      const f = Project.clipStretch(t);
+      if (Math.abs(f - 1) > 0.001) Project.setProcessed(t.id, await Stretch.bufferAsync(ac, buf, f));
+    } catch (_) { /* skip a missing clip */ }
+  }
+}
+const view = () => ({ tracks: Project.tracks(), bars: Project.songBars(), stateAt: (t, b) => Project.songStateAt(t, b), isKit: id => { try { return Instruments.isKit(id); } catch (_) { return false; } } });
+async function open(src, label) {
+  try { sessionStorage.setItem('bhs.fh.last', srcKey(src)); } catch (_) {}
+  tvToast('Opening ' + (label || '').trim() + '…');
+  try { await loadSong(src); } catch (e) { tvToast(e.message, true); return; }
+  const parts = FluteChart.parts(view());
+  if (!parts.length) { tvToast('That song has no tune to play (no notes, only drums or recordings).', true); return; }
+  const prev = best['part:' + srcKey(src)];
+  SONG = { key: srcKey(src), label: (label || '').trim(), bpm: Project.bpm(), parts, part: parts.some(p => p.key === prev) ? prev : FluteChart.defaultPart(parts) };
+  Samples.preloadFor && Samples.preloadFor(Project.tracks());
+  partBox();
+}
+function partBox() {
+  const names = p => { const n = FluteChart.simplify(FluteChart.melody(view(), p.key), opts.diff); return { n: n.length, l: FluteChart.lanes(n).map(pc => NAME[pc]).join(' ') }; };
+  box(`<h2>${tvEsc(SONG.label)}</h2><div class="dim">Which part do you play?</div>
+    <div class="parts">${SONG.parts.map(p => { const x = names(p); return `<button class="f${p.key === SONG.part ? ' on' : ''}" data-part="${tvEsc(p.key)}">${tvEsc(p.label)}<small>${x.n} notes on ${opts.diff}: ${x.l}</small></button>`; }).join('')}</div>
+    <div class="mt-row"><button class="f" data-go="play">▶ Play (${CHOICES.mode.find(c => c[0] === opts.mode)[1]}, ${opts.diff})</button><button class="f" data-go="hear">🎧 Hear it first</button><button class="f" data-go="cancel">Cancel</button></div>`, '[data-go="play"]');
+  $('box').querySelectorAll('[data-part]').forEach(b => b.onclick = () => { SONG.part = b.dataset.part; best['part:' + SONG.key] = SONG.part; TvStore.set('fh-best', best); partBox(); });
+  $('box').querySelectorAll('[data-go]').forEach(b => b.onclick = () => { const g = b.dataset.go; unbox(); if (g === 'cancel') return loadList(); start(g === 'hear'); });
+}
+
+// ── playing ──
+let G = null;
+const cv = $('cv'), g = cv.getContext('2d');
+function size() { const r = cv.getBoundingClientRect(), d = window.devicePixelRatio || 1; cv.width = r.width * d; cv.height = r.height * d; g.setTransform(d, 0, 0, d, 0, 0); }
+function setVol(id, v) { if (!Mixer.get(id)) return; if (v <= 0) Mixer.setMuted(id, true); else { Mixer.setMuted(id, false); Mixer.setVolume(id, v); } }
+function start(listen) {
+  if (Transport.isPlaying) Transport.stop();
+  const wait = opts.mode === 'wait' && !listen;
+  Project.setBpm(SONG.bpm * (listen ? 1 : opts.speed));
+  const raw = FluteChart.melody(view(), SONG.part), notes = listen ? raw.map(n => Object.assign({}, n)) : FluteChart.simplify(raw, opts.diff);
+  if (!notes.length) { tvToast('No notes in that part.', true); return; }
+  const lanes = FluteChart.lanes(notes), sp = 60 / Project.bpm() / 4;
+  const part = SONG.parts.find(p => p.key === SONG.part), mine = new Set(part ? part.ids : []);
+  // the mix: remember it, then set the tune and the band as chosen
+  const restore = Project.tracks().map(t => { const m = Mixer.get(t.id); return m ? { id: t.id, v: m.volume, muted: m.muted } : null; }).filter(Boolean);
+  Project.tracks().forEach(t => {
+    const m = Mixer.get(t.id); if (!m || m.muted) return;                    // a part muted in the song stays muted
+    if (mine.has(t.id)) setVol(t.id, listen ? m.volume : wait ? 0 : { off: 0, quiet: m.volume * 0.35, loud: m.volume }[opts.guide]);
+    else setVol(t.id, wait ? 0 : { full: m.volume, low: m.volume * 0.45, off: 0 }[opts.backing]);
+  });
+  const lead = 3;
+  const t0 = wait ? 0 : ac.currentTime + lead;
+  notes.forEach(n => { n.t = t0 + n.step * sp; n.d = n.len * sp; n.pc = ((n.midi % 12) + 12) % 12; n.lane = lanes.indexOf(n.pc); });
+  Project.setMode && Project.setMode('song');
+  if (!wait) { Transport.stop(); Transport.seekTo(0); Transport.play(t0); }
+  const lastEnd = notes[notes.length - 1].t + notes[notes.length - 1].d;
+  G = { listen, wait, notes, lanes, sp, t0, restore, judge: FluteChart.createJudge(notes, { tolerance: TOL(), offset: offsetFor }),
+    end: wait ? lastEnd + 0.8 : t0 + Project.songBars() * 16 * sp + 0.6, clock: wait ? notes[0].t - lead : 0, waiting: null, last: performance.now(),
+    score: 0, combo: 0, maxCombo: 0, counts: { perfect: 0, good: 0, miss: 0 }, word: null, paused: false, sparks: [] };
+  EAR.prevJ = null;
+  $('game').hidden = false; size(); requestAnimationFrame(frame);
+}
+// a moment the ear heard, on the audio clock: judged against the notes as they sounded
+function heardAt(audioT, f) {
+  if (CAL) return calHeard(audioT, f);
+  if (!G || G.paused || G.wait || G.listen) return;
+  const jt = audioT - delay();                             // back to the moment the note was due (as the clicks measured it)
+  const dt = EAR.prevJ == null ? 0.02 : jt - EAR.prevJ; EAR.prevJ = jt;
+  G.judge.frame(jt, f, dt);
+}
+function rated(n) {
+  if (n.res === 'miss') { G.combo = 0; G.word = { text: 'Missed', at: performance.now(), col: '#b8503e' }; G.counts.miss++; return; }
+  G.counts[n.res]++; G.combo++; G.maxCombo = Math.max(G.maxCombo, G.combo);
+  const mult = Math.min(4, 1 + Math.floor(G.combo / 8) * 0.5);
+  G.score += Math.round((n.res === 'perfect' ? 100 : 50) * mult);
+  G.word = { text: n.res === 'perfect' ? 'Perfect' : 'Good', at: performance.now(), col: n.res === 'perfect' ? '#d99a3a' : '#4a9b8e' };
+  G.sparks.push({ lane: n.lane, at: performance.now() });
+}
+function gameTime() { return G.wait ? G.clock : ac.currentTime - outLat(); }
+function frame() {
+  if (!G) return;
+  const nowMs = performance.now(), dt = Math.min(0.1, (nowMs - G.last) / 1000); G.last = nowMs;
+  if (!G.paused) {
+    if (G.wait) stepWait(dt);
+    else if (!G.listen) G.judge.settle(ac.currentTime - delay() - 0.3).forEach(rated);
+    if ((G.wait ? G.clock : ac.currentTime) > G.end) return finish();
+  }
+  draw(); requestAnimationFrame(frame);
+}
+// Wait for me: the notes stop at the line until you play that note (held a fifth of a second).
+function stepWait(dt) {
+  if (G.waiting) {
+    const n = G.waiting, heard = earLive() && isNote(EAR.f, n.pc);
+    n.on = heard; n.got = heard ? n.got + dt : Math.max(0, n.got - dt * 0.5);
+    if (n.got >= 0.2) { n.res = performance.now() - n.waitAt < 1500 ? 'perfect' : 'good'; n.on = false; rated(n); G.waiting = null; }
+    return;
+  }
+  G.clock += dt;
+  const n = G.notes.find(x => !x.res);
+  if (n && G.clock >= n.t) { G.clock = n.t; G.waiting = n; n.got = 0; n.waitAt = performance.now(); }
+}
+
+// ── drawing ──
+function rr(x, y, w, h, r) { g.beginPath(); g.moveTo(x + r, y); g.arcTo(x + w, y, x + w, y + h, r); g.arcTo(x + w, y + h, x, y + h, r); g.arcTo(x, y + h, x, y, r); g.arcTo(x, y, x + w, y, r); g.closePath(); }
+function drawFlute(x, y, w, pc, small) {
+  const chart = FluteInstrument.chart(), keys = chart && chart.notes[SHARP[pc]];
+  const s = w / 300, cy = y + 48 * s;
+  g.save();
+  rr(x + 14 * s, cy - 11 * s, w - 28 * s, 22 * s, 11 * s); g.fillStyle = 'rgba(233,225,204,0.06)'; g.fill(); g.strokeStyle = '#75705f'; g.lineWidth = 1.5; g.stroke();
+  const layout = [[0, 34, 22, 8, 'T'], [1, 70, 0, 10], [2, 96, 0, 10], [3, 122, 0, 10], [4, 168, 0, 10], [5, 194, 0, 10], [6, 220, 0, 10], [7, 262, 20, 7, 'E♭']];
+  if (!small) { g.fillStyle = '#9b957f'; g.font = `${Math.round(10 * s)}px "Courier New", monospace`; g.textAlign = 'center';
+    g.fillText('left hand', x + 96 * s, cy - 25 * s); g.fillText('right hand', x + 194 * s, cy - 25 * s); }
+  layout.forEach(([k, kx, dy, r, lab]) => {
+    const down = keys && keys[k];
+    g.beginPath(); g.arc(x + kx * s, cy + dy * s, r * s, 0, Math.PI * 2);
+    if (down) { g.fillStyle = '#e9e1cc'; g.fill(); }
+    g.strokeStyle = down ? '#e9e1cc' : '#75705f'; g.lineWidth = 2; g.stroke();
+    if (lab && !small) { g.fillStyle = '#9b957f'; g.font = `${Math.round(9 * s)}px "Courier New", monospace`; g.textAlign = 'center'; g.fillText(lab, x + kx * s, cy + (dy + r + 12) * s); }
+  });
+  g.restore();
+}
+function draw() {
+  const W = cv.clientWidth, H = cv.clientHeight, t = G.paused ? G.pausedAt : gameTime();
+  g.fillStyle = '#10110e'; g.fillRect(0, 0, W, H);
+  const side = opts.fing === 'show' ? W * 0.27 : W * 0.16;
+  const n = G.lanes.length, room = W - side - W * 0.2, lw = Math.min(room / n, W * 0.09), x0 = W * 0.2 + (room - lw * n) / 2;
+  const hitY = H * 0.8, look = { slow: 3.2, normal: 2.4, fast: 1.7 }[opts.look] * (opts.diff === 'easy' ? 1.15 : 1), pxs = hitY / look;
+  const heardPc = earLive() && EAR.f ? FluteChart.nameOf(EAR.f) : null;
+  if (heardPc) heardPc.cents -= offsetFor(heardPc.pc);         // on the ring and the needle, "in tune" = in tune for this flute
+  // lanes
+  for (let l = 0; l < n; l++) {
+    const x = x0 + l * lw, pc = G.lanes[l];
+    g.fillStyle = l % 2 ? '#161713' : '#191a17'; g.fillRect(x, 0, lw, H);
+    g.globalAlpha = 0.1; g.fillStyle = COL[pc]; g.fillRect(x, 0, lw, H); g.globalAlpha = 1;
+    g.strokeStyle = COL[pc]; g.lineWidth = 3; rr(x + 5, hitY - 13, lw - 10, 26, 8); g.stroke();
+    g.fillStyle = '#e9e1cc'; g.font = `bold ${Math.round(Math.min(lw * 0.36, 30))}px Georgia, serif`; g.textAlign = 'center'; g.textBaseline = 'middle';
+    g.fillText(NAME[pc], x + lw / 2, hitY + 42);
+  }
+  // bar lines, so the beat can be read coming
+  const bar = G.sp * 16, b0 = Math.ceil((t - G.t0) / bar), b1 = Math.floor((t + look - G.t0) / bar);
+  for (let b = Math.max(0, b0); b <= b1; b++) { const y = hitY - (G.t0 + b * bar - t) * pxs; g.strokeStyle = 'rgba(233,225,204,.16)'; g.lineWidth = 1; g.beginPath(); g.moveTo(x0, y); g.lineTo(x0 + lw * n, y); g.stroke(); }
+  // notes: a gem where it starts, a tail as long as it is held
+  let focus = null;
+  for (const nt of G.notes) {
+    const dt = nt.t - t; if (dt > look) break;
+    const yTop = hitY - (nt.t + nt.d - t) * pxs, yHead = hitY - dt * pxs;
+    if (yTop > H + 30) continue;
+    if (!focus && !nt.res && nt.t + nt.d > t) focus = nt;
+    const x = x0 + nt.lane * lw, col = COL[nt.pc];
+    const done = nt.res === 'perfect' || nt.res === 'good', miss = nt.res === 'miss';
+    const tw = lw * 0.36;
+    g.globalAlpha = miss ? 0.35 : done ? 0.45 : 0.85;
+    g.fillStyle = miss ? '#4a3a33' : col;
+    const tailBottom = nt.on ? Math.min(yHead, hitY) : yHead;
+    if (tailBottom - yTop > 2) rr(x + (lw - tw) / 2, yTop, tw, tailBottom - yTop, tw / 2), g.fill();
+    g.globalAlpha = 1;
+    if (!(nt.on && yHead > hitY)) {
+      g.fillStyle = miss ? '#4a3a33' : done ? '#2e2f2a' : col; rr(x + 6, yHead - 11, lw - 12, 22, 9); g.fill();
+      if (!miss && !done) { g.fillStyle = '#10110e'; g.font = `bold ${Math.round(Math.min(lw * 0.3, 18))}px Georgia, serif`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(NAME[nt.pc], x + lw / 2, yHead + 1); }
+    }
+    if (nt.on) { g.fillStyle = col; g.globalAlpha = 0.5 + 0.3 * Math.sin(performance.now() / 70); rr(x + 2, hitY - 17, lw - 4, 34, 10); g.fill(); g.globalAlpha = 1; }
+  }
+  // what the ear hears, on the line: a ring in that note's lane, nudged left (flat) or right (sharp)
+  if (heardPc) {
+    const l = G.lanes.indexOf(heardPc.pc);
+    if (l >= 0) { const cx = x0 + l * lw + lw / 2 + (heardPc.cents / 100) * lw * 0.8; g.strokeStyle = '#e9e1cc'; g.lineWidth = 3; g.beginPath(); g.arc(cx, hitY, 15, 0, Math.PI * 2); g.stroke(); }
+    else { g.fillStyle = '#9b957f'; g.font = '16px "Courier New", monospace'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(`hearing ${NAME[heardPc.pc]} (not in this song)`, x0 + lw * n / 2, hitY + 78); }
+  }
+  G.sparks = G.sparks.filter(s => performance.now() - s.at < 400);
+  G.sparks.forEach(s => { const a = 1 - (performance.now() - s.at) / 400, x = x0 + s.lane * lw + lw / 2; g.globalAlpha = a; g.fillStyle = '#f3d27a';
+    for (let i = 0; i < 6; i++) { const ang = i * Math.PI / 3 + s.at, r = (1 - a) * lw * 0.8; g.beginPath(); g.arc(x + Math.cos(ang) * r, hitY + Math.sin(ang) * r * 0.5, 3, 0, 7); g.fill(); } g.globalAlpha = 1; });
+
+  // left: score, run, song
+  g.textAlign = 'left'; g.textBaseline = 'top'; g.fillStyle = '#e9e1cc'; g.font = 'bold 24px "Courier New", monospace';
+  g.fillText(G.listen ? 'Listening' : G.score.toLocaleString(), 22, 18);
+  g.font = '15px "Courier New", monospace'; g.fillStyle = '#9b957f';
+  g.fillText(SONG.label.slice(0, 26), 22, 50); g.fillText((SONG.parts.find(p => p.key === SONG.part) || {}).label || '', 22, 70);
+  if (G.combo > 1) { g.fillStyle = '#d99a3a'; g.font = 'bold 18px "Courier New", monospace'; g.fillText(`${G.combo} in a row`, 22, 98); g.fillText(`x${Math.min(4, 1 + Math.floor(G.combo / 8) * 0.5)}`, 22, 120); }
+  const done = G.counts.perfect + G.counts.good + G.counts.miss;
+  g.fillStyle = '#9b957f'; g.font = '15px "Courier New", monospace';
+  if (!G.listen) g.fillText(`${done} of ${G.notes.length} notes`, 22, H - 60);
+  g.fillText('○ pause', 22, H - 36);
+  // right: the note to play now / next, its fingering, and what is heard
+  const rx = W - side + 10, rw = side - 30;
+  if (focus) {
+    const now = focus.t <= t || G.waiting === focus;
+    g.textAlign = 'left'; g.fillStyle = '#9b957f'; g.font = '15px "Courier New", monospace'; g.fillText(G.waiting ? 'Play' : now ? 'Now' : 'Next', rx, 18);
+    g.fillStyle = COL[focus.pc]; g.font = `${Math.round(Math.min(64, side * 0.28))}px Georgia, serif`; g.fillText(NAME[focus.pc], rx, 38);
+    if (opts.fing === 'show') drawFlute(rx, 120, rw, focus.pc, false);
+    const after = G.notes.find(x => x !== focus && !x.res && x.t > focus.t);
+    if (after && opts.fing === 'show') { g.fillStyle = '#9b957f'; g.font = '14px "Courier New", monospace'; g.fillText('then ' + NAME[after.pc], rx, 120 + rw * 0.36); drawFlute(rx, 140 + rw * 0.36, rw * 0.6, after.pc, true); }
+  }
+  g.textAlign = 'left'; g.fillStyle = '#9b957f'; g.font = '15px "Courier New", monospace';
+  const ty = H * 0.68;
+  if (!earLive()) { g.fillStyle = '#d99a3a'; g.fillText('Not hearing the phone.', rx, ty); g.fillText(`Code ${room} on flute-mic`, rx, ty + 22); }
+  else if (heardPc) { g.fillText('Hearing', rx, ty); g.fillStyle = COL[heardPc.pc]; g.font = '30px Georgia, serif'; g.fillText(NAME[heardPc.pc], rx + 80, ty - 8);
+    const mx = rx + 10, mw = rw - 20, my = ty + 40; g.strokeStyle = '#75705f'; g.lineWidth = 2; g.beginPath(); g.moveTo(mx, my); g.lineTo(mx + mw, my); g.stroke();
+    g.fillStyle = '#4a9b8e'; g.fillRect(mx + mw / 2 - 1, my - 10, 2, 20); g.fillStyle = '#d99a3a'; g.fillRect(mx + mw / 2 + (heardPc.cents / 50) * (mw / 2) - 5, my - 8, 10, 16);
+    g.fillStyle = '#9b957f'; g.font = '13px "Courier New", monospace'; g.fillText('flat', mx, my + 14); g.textAlign = 'right'; g.fillText('sharp', mx + mw, my + 14); }
+  else g.fillText('Listening… (quiet)', rx, ty);
+  if (G.word && performance.now() - G.word.at < 650) { g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillStyle = G.word.col; g.font = `bold ${Math.round(Math.min(lw * 0.5, 40))}px Georgia, serif`; g.fillText(G.word.text, x0 + lw * n / 2, hitY - 120); }
+  if (G.wait && G.waiting && performance.now() - G.waiting.waitAt > 2500) { g.textAlign = 'center'; g.fillStyle = '#e9e1cc'; g.font = '18px "Courier New", monospace'; g.fillText(`Waiting for ${NAME[G.waiting.pc]}`, x0 + lw * n / 2, hitY - 80); }
+  const first = G.notes[0];
+  if (t < first.t && first.t - t <= 3.2 && !G.wait) { g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillStyle = '#e9e1cc'; g.font = `bold ${Math.round(H * 0.14)}px Georgia, serif`; g.fillText(String(Math.ceil(first.t - t)), x0 + lw * n / 2, H * 0.3); }
+  if (G.paused) { g.fillStyle = 'rgba(0,0,0,.5)'; g.fillRect(0, 0, W, H); }
+}
+
+// ── pause, quit, results ──
+function pause() {
+  if (!G || G.paused) return;
+  G.paused = true; G.pausedAt = gameTime(); if (!G.wait) Transport.pause && Transport.pause();
+  box(`<h2>Paused</h2><div class="mt-row"><button class="f" data-p="go">Keep going</button><button class="f" data-p="again">Start again</button><button class="f" data-p="quit">Quit</button></div>`, '[data-p="go"]');
+  $('box').querySelectorAll('[data-p]').forEach(b => b.onclick = () => {
+    const p = b.dataset.p; unbox();
+    if (p === 'go') {
+      if (G.wait) { G.paused = false; G.last = performance.now(); return; }
+      // pick up at the start of that bar, after a moment to get the flute up
+      const stepNow = Math.max(0, Math.floor((G.pausedAt - G.t0) / G.sp)), from = Math.floor(stepNow / 16) * 16, at = ac.currentTime + 1.6;
+      Transport.stop(); Transport.seekTo(from); const shift = (at - from * G.sp) - G.t0; G.t0 += shift; G.end += shift;
+      G.notes.forEach(n => { n.t += shift; });
+      let i = G.notes.findIndex(n => n.step >= from); if (i < 0) i = G.notes.length;
+      G.notes.forEach((n, k) => { if (k >= i && n.res) G.counts[n.res]--; });
+      G.judge.restartFrom(i); EAR.prevJ = null;
+      G.paused = false; G.last = performance.now(); Transport.play(at);
+    } else if (p === 'again') { const l = G.listen; quit(true); start(l); }
+    else quit();
+  });
+}
+function restoreMix() { if (G) G.restore.forEach(r => { Mixer.setVolume(r.id, r.v); Mixer.setMuted(r.id, r.muted); }); Project.setBpm(SONG.bpm); }
+function quit(again) { Transport.stop(); restoreMix(); G = null; $('game').hidden = true; if (!again) loadList(); }
+function finish() {
+  Transport.stop();
+  if (G.listen) { restoreMix(); G = null; $('game').hidden = true; partBox(); return; }
+  if (!G.wait) G.judge.settle(Infinity).forEach(rated);
+  restoreMix();
+  const n = G.notes.length, acc = Math.round(((G.counts.perfect + G.counts.good * 0.5) / n) * 100), stars = acc >= 95 ? 3 : acc >= 80 ? 2 : acc >= 60 ? 1 : 0;
+  const key = [SONG.key, SONG.part, opts.mode, opts.diff].join('|'), prev = best[key], isBest = !prev || G.score > prev.score;
+  if (isBest) { best[key] = { score: G.score, acc, stars, combo: G.maxCombo, speed: opts.speed }; TvStore.set('fh-best', best); }
+  const r = G.counts, combo = G.maxCombo, score = G.score, wait = G.wait;
+  G = null; $('game').hidden = true;
+  const tip = wait ? 'Perfect = played within a second and a half of it arriving.'
+    : acc < 40 && r.miss > n * 0.6 ? 'Lots missed? Try <b>Line up my timing</b>, or <b>Wait for me</b> to learn the notes first.' : '';
+  box(`<h2>${tvEsc(SONG.label)}</h2><div class="res"><div class="big">${'★'.repeat(stars) || 'Keep at it'} ${acc}%</div>
+    Score <b>${score.toLocaleString()}</b>${isBest ? ' · <b>your best</b>' : ` · best ${prev.score.toLocaleString()}`}<br>
+    Perfect ${r.perfect} · Good ${r.good} · Missed ${r.miss} · longest run ${combo}</div>${tip ? `<p class="dim">${tip}</p>` : ''}
+    <div class="mt-row"><button class="f" data-r="again">Play it again</button><button class="f" data-r="part">Change the part or level</button><button class="f" data-r="list">Pick another song</button></div>`, '[data-r="again"]');
+  $('box').querySelectorAll('[data-r]').forEach(x => x.onclick = () => { unbox(); const k = x.dataset.r; if (k === 'again') start(false); else if (k === 'part') partBox(); else loadList(); });
+}
+
+// ── lining up the timing: a short note on each of 8 clicks ──
+let CAL = null;
+function calibrate() {
+  if (!earLive()) { tvToast(`Start the phone microphone first (code ${room}), then play a note to check it hears you.`, true); return; }
+  ac = Synth808.ensureContext(); if (ac.state === 'suspended') ac.resume();
+  const beat = 0.85, t0 = ac.currentTime + 1.5;
+  for (let i = 0; i < 8; i++) { const o = ac.createOscillator(), gg = ac.createGain(); o.frequency.value = i % 4 ? 1175 : 1760;
+    gg.gain.setValueAtTime(0.0001, t0 + i * beat); gg.gain.linearRampToValueAtTime(0.5, t0 + i * beat + 0.002); gg.gain.exponentialRampToValueAtTime(0.0001, t0 + i * beat + 0.06);
+    o.connect(gg).connect(ac.destination); o.start(t0 + i * beat); o.stop(t0 + i * beat + 0.08); }
+  CAL = { t0, beat, onsets: [], quiet: 3 };
+  box(`<h2>Line up my timing</h2><p>Play a short note (any note, tongue it: "tu") right on each click. 8 clicks.</p><p id="calmsg" class="dim">Get ready…</p>`, null);
+  setTimeout(() => {
+    const cal = CAL; CAL = null; if (!cal) return;
+    const d = cal.onsets.map(o => { const k = Math.round((o - cal.t0 - 0.2) / cal.beat); return k >= 0 && k < 8 ? o - (cal.t0 + k * cal.beat) : null; })
+      .filter(x => x != null && x > -0.05 && x < 0.75).sort((a, b) => a - b);
+    if (d.length < 4) { $('calmsg').textContent = `Only heard ${d.length} of the 8. Check the phone hears you (its note lights up) and try again.`; setTimeout(() => { unbox(); TvNav.first('#cal'); }, 2600); return; }
+    opts.delay = Math.max(0, d[Math.floor(d.length / 2)]); TvStore.set('fh-opts', opts); paintOpts();
+    $('calmsg').textContent = `Done: it all adds up to ${Math.round(opts.delay * 1000)} ms. Notes are judged with that in mind.`; setTimeout(() => { unbox(); TvNav.first('#cal'); }, 2400);
+  }, 1500 + 8 * beat * 1000 + 900);
+}
+function calHeard(audioT, f) {
+  if (!f) { CAL.quiet++; return; }
+  if (CAL.quiet >= 2) CAL.onsets.push(audioT);
+  CAL.quiet = 0;
+}
+
+// ── Tune to my flute: 2 seconds quiet, then hold each note it asks for ──
+const TUNE_NOTES = [0, 2, 4, 5, 7, 9, 10, 11];            // C D E F G A B♭ B: the notes of a first flute book
+const TUNE_FRAMES = 45;                                    // about three quarters of a second of a held note
+let TUNING = null;
+function tuneFlute() {
+  if (!earLive()) { tvToast(`Start the phone microphone first (code ${room}), then play a note to check it hears you.`, true); return; }
+  TUNING = { step: 'quiet', quiet: [], notes: {}, i: 0, list: TUNE_NOTES, at: performance.now() };
+  box(`<h2>Tune to my flute</h2><div id="tunebody"></div><div class="mt-row"><button class="f" id="tskip">Skip this note</button><button class="f" id="tstop">Stop</button></div>`, null);
+  $('tskip').onclick = () => { if (TUNING && TUNING.step === 'note') nextTuneNote(); };
+  $('tstop').onclick = stopTuning;
+  paintTune(); TUNING.timer = setInterval(tuneTick, 100);
+}
+function tuneHeard(f, r, c) {
+  if (TUNING.step === 'quiet') { TUNING.quiet.push(r); return; }
+  if (TUNING.step !== 'note') return;
+  const pc = TUNING.list[TUNING.i];
+  if (f > 0 && (c == null || c >= 0.55) && Math.abs(FluteChart.centsToName(f, pc)) <= 150) (TUNING.notes[pc] = TUNING.notes[pc] || []).push([f, r, c]);
+}
+function tuneTick() {
+  if (!TUNING) return;
+  const T = TUNING, el = performance.now() - T.at;
+  if (T.step === 'quiet' && el > 2200) { T.step = 'note'; T.at = performance.now(); paintTune(); TvNav.first('#tskip'); return; }
+  if (T.step === 'note') {
+    const got = (T.notes[T.list[T.i]] || []).length;
+    if (got >= TUNE_FRAMES || el > 12000) return nextTuneNote();
+    const bar = $('tunebar'); if (bar) bar.style.width = Math.min(100, got / TUNE_FRAMES * 100) + '%';
+    const h = $('tuneheard'); if (h) h.textContent = EAR.f || (TUNING.notes[T.list[T.i]] || []).length ? 'Hearing it. Keep holding.' : 'Play and hold it, nice and steady.';
+  }
+}
+function nextTuneNote() {
+  const T = TUNING; T.i++; T.at = performance.now();
+  if (T.i >= T.list.length) return finishTuning();
+  paintTune();
+}
+function paintTune() {
+  const T = TUNING, b = $('tunebody'); if (!b) return;
+  if (T.step === 'quiet') { b.innerHTML = `<p class="res">Stay quiet for 2 seconds: it listens to the room first.</p>`; return; }
+  const pc = T.list[T.i];
+  b.innerHTML = `<div class="tune"><div class="nm">${NAME[pc]}</div><div><div class="dim">Note ${T.i + 1} of ${T.list.length}: play and hold it</div><div id="tfing"></div></div>
+    <div></div><div><div class="bar"><i id="tunebar"></i></div><div class="dim" id="tuneheard">Play and hold it, nice and steady.</div></div></div>`;
+  try { FluteInstrument.renderDiagram($('tfing'), { pc, octave: null, display: NAME[pc] }); } catch (_) { /* the picture is a help, not needed */ }
+}
+function stopTuning() { if (!TUNING) return; clearInterval(TUNING.timer); TUNING = null; unbox(); TvNav.first('#tuneb'); }
+function finishTuning() {
+  const T = TUNING; clearInterval(T.timer); TUNING = null;
+  const res = FluteChart.learnTuning({ quiet: T.quiet, notes: T.notes });
+  const heard = res.report.filter(x => x.heard);
+  if (!heard.length) { box(`<h2>Tune to my flute</h2><p class="res">It did not hear any of the notes, so nothing changed. Check the phone shows the note you play, then try again.</p><div class="mt-row"><button class="f" id="tdone">OK</button></div>`, '#tdone'); $('tdone').onclick = () => { unbox(); TvNav.first('#tuneb'); }; return; }
+  const prev = opts.tune;
+  opts.tune = { offs: res.offs, avg: res.avg, clarity: res.clarity, level: res.level, at: new Date().toISOString().slice(0, 10) };
+  TvStore.set('fh-opts', opts); paintOpts();
+  const line = x => !x.heard ? `${NAME[x.pc]}: not heard, uses your flute's usual (${res.avg > 0 ? '+' : ''}${res.avg})`
+    : Math.abs(x.cents) <= 8 ? `${NAME[x.pc]}: <b>right on</b>`
+    : `${NAME[x.pc]}: <b>${Math.abs(x.cents)} ${x.cents > 0 ? 'sharp' : 'flat'}</b>${x.capped ? ` (it stretches ${FluteChart.MAX_SHIFT} at most: the head joint may need moving ${x.cents > 0 ? 'out' : 'in'} a little)` : ', now accepted'}`;
+  box(`<h2>Your flute is learned</h2><div class="tlist">${res.report.map(line).join('<br>')}</div>
+    <p class="dim">The mic will take notes as clear as ${Math.round(res.clarity * 100)}%${res.level ? ', and ignores sounds as quiet as the room' : ''}. Cents: 100 = a whole semitone.</p>
+    <div class="mt-row"><button class="f" id="tdone">Done</button><button class="f" id="treset">Back to the standard</button>${prev ? '<button class="f" id="tundo">Keep the old one</button>' : ''}</div>`, '#tdone');
+  $('tdone').onclick = () => { unbox(); TvNav.first('#tuneb'); };
+  $('treset').onclick = () => { opts.tune = null; TvStore.set('fh-opts', opts); paintOpts(); unbox(); tvToast('Back to the standard tuning.'); TvNav.first('#tuneb'); };
+  if (prev) $('tundo').onclick = () => { opts.tune = prev; TvStore.set('fh-opts', opts); paintOpts(); unbox(); TvNav.first('#tuneb'); };
+}
+
+// ── boxes and the controller ──
+function box(html, focus) { $('box').innerHTML = html; $('ov').hidden = false; TvNav.root = $('box'); if (focus) TvNav.first(focus); }
+function unbox() { $('ov').hidden = true; TvNav.root = null; }
+TvNav.handler = (a) => {
+  if (CAL) return true;
+  if (TUNING) { if (a === 'back') stopTuning(); return a === 'back'; }
+  if (G && !G.paused) { if (a === 'back' || a === 'options') pause(); return true; }   // in a song the flute does the playing
+  if (!$('ov').hidden && a === 'back') { if (G && G.paused) $('box').querySelector('[data-p="go"]').click(); else { unbox(); loadList(); } return true; }
+  return false;
+};
+TvNav.onBack = () => { location.href = 'tv-more.html'; };
+window.addEventListener('resize', () => { if (G) size(); });
+// For checking from a browser's console or a test: feed it what an ear would hear.
+window.FluteHero = { state: () => G, ingest, opts: () => opts, song: () => SONG, delay, tuning: () => TUNING, tuneFlute };
+
+(async () => {
+  opts = Object.assign(opts, await TvStore.get('fh-opts', {}));
+  best = await TvStore.get('fh-best', {}) || {};
+  paintOpts(); loadList();
+})();
+}
+</script>
+</body>
+</html>
