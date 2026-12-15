@@ -37,6 +37,36 @@ Add it to her phone's home screen from the browser menu so it opens like an app.
 | 1-6 Ode to Joy | | 70% |
 | 1-7 Level 1 test | Every note, phrases, Ode to Joy full speed | 10 of 12, 3 phrases, 75% |
 
+## Chords (Levels 2 and 3, step 3, 15 Dec 2026)
+
+| Lesson | What | Mark |
+|---|---|---|
+| 2-1 What a chord is: easy C | Chord boxes, one-finger C, strumming on the clicks | 70% |
+| 2-2 Easy G and G7 | One finger on the high E | 5 of 6 chords |
+| 2-3 Changing chords: C and G | One-minute changes, Hot Cross Buns strummed | 12 changes, 70% |
+| 2-4 E minor | First full chord, steady strumming | 75%, 5 of 6 |
+| 2-5 A minor and E | Same shape moved; a jam | 10 changes, 65% |
+| 2-6 D and A | The triangle and the squeeze; a jam | 10 changes, 65% |
+| 2-7 Level 2 test | All eight chords, Em ↔ Am, Mary strummed | 8 of 10, 12 changes, 75% |
+| 3-1 Keep it steady | Quarter notes, then down-up | 80%, 70% |
+| 3-2 The famous pattern | Down, down-up, up-down-up | 65-70% |
+| 3-3 Faster changes | The finger that stays | 18-20 changes |
+| 3-4 Songs with chords | Mary, Lightly Row, Ode to Joy | 70-75% |
+| 3-5 Rock jam | Em C G D with a rock beat | 70-75% |
+| 3-6 Level 3 test | D ↔ A, the pattern, the jam, Frère Jacques | 20 changes, 70-75% |
+
+- **Chord box:** the neck standing up, thick low E on the left, dots with finger numbers, **o** open, **×** don't play.
+- **How it hears a chord:** all 12 note names at once (not one note). It knows the 8 shapes and says what's wrong in plain
+  words: *"The B string rang open instead of fret 1: finger 1 isn't pressing hard enough"*, or *"The low E is ringing but
+  shouldn't: strum only the 4 thinnest strings."* Those go to the coach panel too.
+- **One-minute changes:** the minute starts with her first chord; every clean switch counts.
+- **Strumming:** arrows slide to the line (↓ down, ↑ up) over soft clicks. In time and on the right chord counts fully.
+- **Chord songs:** the chords slide in as coloured blocks; the tune plays softly; the chord now and next are shown as boxes.
+- **Jams:** backing tracks with a rock beat (A minor/E, D/A, E minor/D, and Em C G D). Original: chord progressions belong
+  to nobody.
+- **Family band:** *Guitar plays: the chords* — she strums, you play the tune on flute. Songs list which chords she knows.
+- Headphones or the adapter matter more for chords: the phone should hear only her guitar.
+
 ## On the TV, with you beside her (step 2, 15 Dec 2026)
 
 StudioView on the TV → **More ▸** → **Guitar lessons**. Same lessons, same progress as her phone.
@@ -84,5 +114,11 @@ Name · left-handed (mirrors the drawings) · how close counts in songs · **Lin
   controller through `tv-input.js` + `tv-more-ui.js` (loaded only in TV mode). Coach notes: `coach` on each lesson and
   `STEP_COACH` in `lessons.js`, live tips from `GuitarCore.coachCue(want, got)`. Family band: songs the guitar plays in the
   flute's key (moved by whole octaves); a second judge for the flute frames. Flute Hero ignores guitar-tagged frames.
-- Next in the plan (see ai-context `personal/rhythm-shop.md`, *Guitar lessons*): 3 chords (Levels 2-3); 4 Claude coach +
-  weekly report; 5 rock levels + her own songs.
+- Chords: `GuitarCore.createChromaEar` (FFT of 8192 samples folded onto the 12 note names; flux for strums, skipping the
+  strum lesson's click pitches), `chordMatches` / `chordHints` / `createStrumDetector` (a strum = a sudden rise; one strum,
+  one count) / `createChordJudge` / `scoreStrums`; shapes in `GuitarCore.CHORDS`, song chord names mapped by `SHAPE_FOR`.
+  The phone page sends the chroma and flux in guitar mode so the TV can judge chords. Lessons list `chords` they teach; the
+  test checks no step asks for a chord before it's taught. Jams are in `GuitarLessons.JAMS` (songbook shape, rests for a tune,
+  `beat: 'rock'`); `FluteSongs.bookSpec` takes `beat` and `chordTimeline(song)` gives the chord blocks.
+- Next in the plan (see ai-context `personal/rhythm-shop.md`, *Guitar lessons*): 4 Claude coach + weekly report; 5 rock
+  levels (power chords, palm muting, riffs) + her own songs.

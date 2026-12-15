@@ -63,7 +63,8 @@ const qs = new URLSearchParams(location.search);
 let INST = qs.get('inst') || localStorage.getItem('bhs.ear.inst') || 'flute';
 const SET = {
   flute: { min: 240, max: 2400, clarity: 0.6, fft: 2048 },  // sent with its clarity: the TV decides (0.82 unless "Tune to my flute" learned otherwise)
-  guitar: { min: 70, max: 1450, clarity: 0.85, fft: 4096 }   // low E (82 Hz) up the neck; GuitarCore.detect slows a copy down so it fits
+  guitar: { min: 70, max: 1450, clarity: 0.85, fft: 8192 }   // low E (82 Hz) up the neck; GuitarCore.detect slows a copy down so it fits;
+                                                             // the whole 8192 also gives the chord (12 note names) and the strums
 };
 let BAND = SET[INST], CLARITY = BAND.clarity;
 const roomKey = () => INST === 'guitar' ? 'bhs.guitar.room' : 'bhs.flute.room';
@@ -75,15 +76,20 @@ paintInst();
 
 let mic = null, lock = null, pending = [], sending = false, lastTvs = -1, sentAt = 0, perSec = 0, countAt = performance.now();
 const smooth = PitchDetector.createSmoother(3);
+const chromaEar = GuitarCore.createChromaEar();
 const room = () => $('room').value.trim().toUpperCase();
 const epoch = () => performance.timeOrigin + performance.now();
 
 function onBuffer(buf, rate) {
-  const r = INST === 'guitar' ? GuitarCore.detect(buf, rate) : PitchDetector.detectPitch(buf, rate, rate / BAND.max, rate / BAND.min);
+  const g = INST === 'guitar';
+  const r = g ? GuitarCore.detect(buf.length > 4096 ? buf.subarray(buf.length - 4096) : buf, rate) : PitchDetector.detectPitch(buf, rate, rate / BAND.max, rate / BAND.min);
+  const ch = g ? chromaEar(buf, rate) : null;
   const clear = r.freq >= BAND.min * 0.9 && r.freq <= BAND.max * 1.06 && r.clarity >= CLARITY;
   const f = clear ? smooth.push(r.freq) : (smooth.reset(), 0);
   const level = Math.min(1, r.rms / 0.14);
-  pending.push([Math.round(epoch()), +f.toFixed(1), +level.toFixed(2), +r.clarity.toFixed(2)]);
+  const fr = [Math.round(epoch()), +f.toFixed(1), +level.toFixed(2), +r.clarity.toFixed(2)];
+  if (ch) fr.push(ch.chroma.map(v => +v.toFixed(2)), +ch.flux.toFixed(1));   // guitar: the chord heard, and the strum signal
+  pending.push(fr);
   if (pending.length > 40) pending.splice(0, pending.length - 40);
   show(r.clarity >= 0.75 ? f : 0, level);
   const now = performance.now();

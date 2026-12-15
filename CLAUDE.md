@@ -191,7 +191,8 @@ and **BHS Studio** (`public/studio.html`). See `README.md` for the file map.
   `js/guitar/lessons.js` (pure data), the ear in `js/guitar/guitar-core.js` (McLeod on a 4x slowed copy so the low E fits),
   songbook tunes moved into first position, Flute Hero's judge. Progress in `/api/kv` key `guitar-progress` (numbers only,
   never sound). Rule checked by `tests/guitar.test.js`: no step asks for a note before a lesson teaches it. TV mode
-  `guitar.html?tv=1` (More tile; phone ear `flute-mic.html?inst=guitar` via `/api/ear`, coach panel, family band). Manual + next
+  `guitar.html?tv=1` (More tile; phone ear `flute-mic.html?inst=guitar` via `/api/ear`, coach panel, family band). Levels 2-3 =
+  chords: `GuitarCore.createChromaEar` (12 note names from an FFT), chord shapes + hints, strum detector, chord-song judge. Manual + next
   steps: `docs/guitar-lessons.md`.
 - **Retired:** Freeplay, Round Robin, and the old Studio page (scenes, per-slot
   looper, sample timeline). `audio-engine.js` is gone. Old saved projects still

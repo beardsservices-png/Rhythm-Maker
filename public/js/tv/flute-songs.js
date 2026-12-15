@@ -147,28 +147,44 @@ const FluteSongs = (() => {
       events.forEach(([st, m, l]) => { if (st >= g * GROUP && st < (g + 1) * GROUP) { const k = Math.floor((st - g * GROUP) / BLOCK); t[L[k]].push([st - g * GROUP - k * BLOCK, m, l]); } });
       return t;
     });
-    const drums = Array.from({ length: groups }, (_, g) => {
-      const t = { name: nm('Click', g), role: 'rim', bars: 4 };
+    const lane = (base, role, hits) => Array.from({ length: groups }, (_, g) => {
+      const t = { name: nm(base, g), role, bars: 4 };
       for (let k = 0; k < 4; k++) {
         const arr = new Array(BLOCK).fill('.');
-        clicks.forEach(([st, lv]) => { const o = st - g * GROUP - k * BLOCK; if (o >= 0 && o < BLOCK) arr[o] = lv === 3 ? 'X' : 'x'; });
+        hits.forEach(([st, lv]) => { const o = st - g * GROUP - k * BLOCK; if (o >= 0 && o < BLOCK) arr[o] = lv === 3 ? 'X' : lv === 1 ? 'o' : 'x'; });
         t[L[k]] = arr.join('');
       }
       return t;
     });
+    let drums = lane('Click', 'rim', clicks);
+    const drumNames = ['Click'];
+    if (o.beat === 'rock' && barLen === 16) {
+      // a plain rock beat under the count-in and the song (guitar jams): kick on 1 and 3, snare on 2 and 4, hats on the eighths
+      const kick = [], snare = [], hat = [];
+      for (let t = barLen; t < end; t += 4) { const b = (t - barLen) % 16; if (b === 0 || b === 8) kick.push([t, 2]); else snare.push([t, 2]); }
+      for (let t = barLen; t < end; t += 2) hat.push([t, (t - barLen) % 4 ? 1 : 2]);
+      drums = drums.concat(lane('Kick', 'kick', kick), lane('Snare', 'snare', snare), lane('Hat', 'hat', hat));
+      drumNames.push('Kick', 'Snare', 'Hat');
+    }
     const synths = [].concat(synth(part.name, part.instrument, mel.map(n => [n.s, n.midi, n.l])), synth('Chords', 'real-piano', chords), synth('Bass', 'real-cello', bass));
     const sections = Array.from({ length: groups }, (_, g) => {
       const nb = Math.min(16, Math.ceil((end - g * GROUP) / 16));
       const letters = Array.from({ length: nb }, (_, b) => L[Math.floor(b / 4)]).join('');
-      const play = {}; [part.name, 'Chords', 'Bass', 'Click'].forEach(base => { play[nm(base, g)] = letters; });
+      const play = {}; [part.name, 'Chords', 'Bass'].concat(drumNames).forEach(base => { play[nm(base, g)] = letters; });
       return { name: groups > 1 ? `Part ${g + 1}` : song.label, bars: nb, play };
     });
     return { id: 'book-' + song.id, label: song.label, bpm: song.bpm, kit: 'acoustic', swing: 0, key: null, drums, synths, sections };
   }
 
+  /** The chords as they fall in bookSpec's song (after its one-bar count-in): [{ s, len, chord }] in sixteenths. */
+  function chordTimeline(song) {
+    let cs = song.bar; const out = [];
+    chordBars(song.chords, song.bar).forEach(b => b.forEach(c => { out.push({ s: cs, len: c.len, chord: c.root + c.q }); cs += c.len; }));
+    return out;
+  }
   /** Every note of the tune, as written (for fitting it to another instrument's range). */
   const tuneMidis = song => bars(song.notes).flat().filter(x => x.midi != null).map(x => x.midi);
-  return { SONGS, bars, check, bookSpec, tuneMidis, midiOf, byId: id => SONGS.find(s => s.id === id) || null };
+  return { SONGS, bars, check, bookSpec, chordTimeline, tuneMidis, midiOf, byId: id => SONGS.find(s => s.id === id) || null };
 })();
 
 if (typeof module !== 'undefined' && module.exports) module.exports = FluteSongs;

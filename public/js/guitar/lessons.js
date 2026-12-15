@@ -10,6 +10,12 @@
 //   echo   { phrases, pass }                     "I play, you play": it plays a short phrase, she plays it back
 //                                                (3 tries each); pass = how many phrases she gets
 //   song   { song, mode: wait|along, speed, pass }  a songbook tune as guitar tab; along = with the band, pass = % score
+//   chord      { chord }                         strum that chord until every note of it rings
+//   chordDrill { pool, count, pass }             the app shows a chord, she strums it once
+//   changes    { a, b, seconds, goal }           one-minute changes: clean switches between two chords
+//   strum      { chord, pattern, bpm, bars, pass }  strum on the clicks (pattern: 16 per bar, D down, U up)
+//   chordSong  { song, mode, speed, pass }       a songbook tune or a jam: the chords slide to the line, she strums them
+// chords = the shapes a lesson adds (see GuitarCore.CHORDS); a step never asks for a chord before it is taught.
 // coach = notes for whoever sits with her (what to watch, what to say), shown in the coach panel (TV, or a setting on the phone).
 // teaches = the notes a lesson adds (a song on the shelf unlocks once she knows all of its notes).
 // MIDI: 40 low E, 45 A, 50 D, 55 G, 59 B, 64 high E (open strings); +1 per fret.
@@ -20,7 +26,19 @@ const GuitarLessons = (() => {
   const LEVELS = [
     { id: 0, title: 'Meet your guitar', blurb: 'Hold it, name the strings, tune it, and pick your first notes.' },
     { id: 1, title: 'First notes', blurb: 'Press your first frets and play your first songs, on the three thinnest strings.' },
-    { id: 2, title: 'First chords', blurb: 'Coming next: easy chords, then real ones. Finish Level 1 first.', soon: true }
+    { id: 2, title: 'First chords', blurb: 'One-finger chords, then real ones: E minor, A minor, E, D and A.' },
+    { id: 3, title: 'Strumming and songs', blurb: 'Keep a steady strum, the down-up pattern, quicker changes, songs and a rock jam.' },
+    { id: 4, title: 'Rock guitar', blurb: 'Coming next: power chords, palm muting and riffs. Finish Level 3 first.', soon: true }
+  ];
+
+  // Strum patterns: one bar of sixteenths, D = down, U = up, . = nothing.
+  const PAT = { quarters: 'D...D...D...D...', eighths: 'D.U.D.U.D.U.D.U.', famous: 'D...D.U...U.D.U.' };
+  // Jams: backing tracks for chord practice (chords and a rock beat, no tune). Chord progressions belong to nobody.
+  const JAMS = [
+    { id: 'jam-am-e', label: 'Jam: A minor and E', bpm: 84, bar: 16, beat: 'rock', notes: 'r:16 | r:16 | r:16 | r:16 | r:16 | r:16 | r:16 | r:16', chords: 'Am | E | Am | E | Am | E | Am | Am' },
+    { id: 'jam-d-a', label: 'Jam: D and A', bpm: 88, bar: 16, beat: 'rock', notes: 'r:16 | r:16 | r:16 | r:16 | r:16 | r:16 | r:16 | r:16', chords: 'D | A | D | A | D | A | D | D' },
+    { id: 'jam-em-d', label: 'Jam: E minor and D', bpm: 92, bar: 16, beat: 'rock', notes: 'r:16 | r:16 | r:16 | r:16 | r:16 | r:16 | r:16 | r:16', chords: 'Em | D | Em | D | Em | D | Em | Em' },
+    { id: 'jam-four', label: 'Rock jam: Em C G D', bpm: 88, bar: 16, beat: 'rock', notes: 'r:16 | r:16 | r:16 | r:16 | r:16 | r:16 | r:16 | r:16 | r:16 | r:16 | r:16 | r:16', chords: 'Em | C | G | D | Em | C | G | D | Em | C | G | D' }
   ];
 
   const L = [
@@ -144,6 +162,129 @@ const GuitarLessons = (() => {
       { type: 'drill', pool: [40, 45, 50, 55, 57, 59, 60, 62, 64, 65, 67], count: 12, pass: 10, say: 'Every note so far, open strings too. Get 10 of 12.' },
       { type: 'echo', pass: 3, phrases: [[64, 62, 60, 62], [55, 57, 59, 60], [67, 65, 64, 62, 60], [40, 45, 50, 55]] },
       { type: 'song', song: 'ode', mode: 'along', speed: 1, pass: 75 }
+    ] },
+
+    // ── Level 2: chords ──
+    { id: '2-1', coach: { watch: ['Fingertip pressing just behind fret 1, the other fingers out of the way.', 'The pick brushes only the 3 thinnest strings: small and smooth from the wrist.'], say: ['It\'s the C note she already knows: now two more strings ring with it.', 'A chord box is a picture of the neck standing up: the thick string on the left.'] },
+      level: 2, title: 'What a chord is: easy C', minutes: 10, teaches: [], chords: ['easyC'], steps: [
+      { type: 'read', title: 'Several notes at once', pic: { chord: 'easyC' }, text: `
+        <p>A <b>chord</b> is several notes ringing together. You already know <b>C</b>: the B string, fret 1. Press it, then brush the pick
+        across the <b>3 thinnest strings</b> in one smooth move. G, C and E ring together: that's a <b>C chord</b>.</p>
+        <p><b>Reading a chord box:</b> it's the neck standing up. The 6 lines are the strings, with the <b>thick low E on the left</b>.
+        Dots show where to press; the number is the finger. <b>o</b> = play it open, <b>x</b> = don't play that string.</p>` },
+      { type: 'chord', chord: 'easyC' },
+      { type: 'read', title: 'Strumming', text: `
+        <p>Strumming is one smooth brush across the strings, <b>down</b>, from the wrist. Aim at just the strings the chord uses.</p>
+        <p>Next, strum on the clicks: one strum every click. The arrows slide to the line, strum as each one gets there.</p>` },
+      { type: 'strum', chord: 'easyC', pattern: PAT.quarters, bpm: 70, bars: 4, pass: 70 }
+    ] },
+    { id: '2-2', coach: { watch: ['Finger 3 on the high E for G (the G note she knows), finger 1 for G7.', 'Only the 4 thinnest strings ringing.'], say: ['G7 is G with one note changed: listen how it wants to go back to C.'] },
+      level: 2, title: 'Easy G and G7', minutes: 10, teaches: [], chords: ['easyG', 'easyG7'], steps: [
+      { type: 'read', title: 'Easy G', pic: { chord: 'easyG' }, text: `<p>Finger 3 on the <b>high E, fret 3</b> (that's the G note you know). Strum the <b>4 thinnest strings</b>.</p>` },
+      { type: 'chord', chord: 'easyG' },
+      { type: 'read', title: 'Easy G7', pic: { chord: 'easyG7' }, text: `<p>The same, but finger 1 on the <b>high E, fret 1</b> (F). It sounds like it wants to go home to C.</p>` },
+      { type: 'chord', chord: 'easyG7' },
+      { type: 'chordDrill', pool: ['easyC', 'easyG', 'easyG7'], count: 6, pass: 5, say: 'Play the chord I show. Get 5 of 6.' }
+    ] },
+    { id: '2-3', coach: { watch: ['She starts moving her finger on the last beat before the change, not after.'], say: ['Every clean change counts. Slow and clean beats fast and messy.', 'Count the changes with her out loud.'] },
+      level: 2, title: 'Changing chords: C and G', minutes: 12, teaches: [], steps: [
+      { type: 'read', title: 'One-minute changes', text: `
+        <p>Guitar players practise changes like this: switch between two chords as many times as you can in <b>one minute</b>.
+        Each clean switch counts. Do it every day and the number climbs fast.</p>
+        <p>The trick: start moving on the <b>last beat</b> before the change.</p>` },
+      { type: 'changes', a: 'easyC', b: 'easyG', seconds: 60, goal: 12 },
+      { type: 'chordSong', song: 'hot-cross', mode: 'wait' },
+      { type: 'chordSong', song: 'hot-cross', mode: 'along', speed: 0.75, pass: 70 }
+    ] },
+    { id: '2-4', coach: { watch: ['Fingers on their tips, arched, so the open strings ring.', 'All six strings strummed.'], say: ['E minor is the first full chord: all six strings!'] },
+      level: 2, title: 'E minor: a full chord', minutes: 10, teaches: [], chords: ['Em'], steps: [
+      { type: 'read', title: 'Two fingers, six strings', pic: { chord: 'Em' }, text: `
+        <p><b>Finger 2</b> on the A string, fret 2. <b>Finger 3</b> on the D string, fret 2. Strum <b>all six strings</b>.</p>
+        <p>Stand your fingers up on their tips, so they don't touch the open strings next to them.</p>` },
+      { type: 'chord', chord: 'Em' },
+      { type: 'strum', chord: 'Em', pattern: PAT.quarters, bpm: 80, bars: 4, pass: 75 },
+      { type: 'chordDrill', pool: ['Em', 'easyC', 'easyG'], count: 6, pass: 5, say: 'Mix them up. Get 5 of 6.' }
+    ] },
+    { id: '2-5', coach: { watch: ['A minor: the low E string not strummed.', 'E major is the same shape one string thicker: the hand moves as one.'], say: ['Am and E are the same shape, just moved: that\'s why this change gets easy.'] },
+      level: 2, title: 'A minor and E', minutes: 12, teaches: [], chords: ['Am', 'E'], steps: [
+      { type: 'read', title: 'A minor', pic: { chord: 'Am' }, text: `
+        <p>Finger 1 on the B string fret 1 (the C you know), finger 2 on the D string fret 2, finger 3 on the G string fret 2.
+        Strum <b>five strings</b>: start on the A string, not the low E.</p>` },
+      { type: 'chord', chord: 'Am' },
+      { type: 'read', title: 'E major: the same shape, moved', pic: { chord: 'E' }, text: `
+        <p>Take the A minor shape and move it <b>one string thicker</b>: finger 1 on the G string fret 1, finger 2 on the A string fret 2,
+        finger 3 on the D string fret 2. Now strum <b>all six</b>.</p>` },
+      { type: 'chord', chord: 'E' },
+      { type: 'changes', a: 'Am', b: 'E', seconds: 60, goal: 10 },
+      { type: 'chordSong', song: 'jam-am-e', mode: 'along', speed: 0.75, pass: 65 }
+    ] },
+    { id: '2-6', coach: { watch: ['D: a little triangle of fingers; only the 4 thinnest strings.', 'A: three fingers squeezed into fret 2; the high E must still ring.'], say: ['If the high E won\'t ring on A, roll the fingers a little or try 2-1-3.'] },
+      level: 2, title: 'D and A', minutes: 12, teaches: [], chords: ['D', 'A'], steps: [
+      { type: 'read', title: 'D major', pic: { chord: 'D' }, text: `
+        <p>A triangle: finger 1 on the G string fret 2, finger 3 on the B string fret 3, finger 2 on the high E fret 2.
+        Strum the <b>4 thinnest strings</b>.</p>` },
+      { type: 'chord', chord: 'D' },
+      { type: 'read', title: 'A major', pic: { chord: 'A' }, text: `
+        <p>Three fingers side by side on <b>fret 2</b>: D string (finger 1), G string (finger 2), B string (finger 3). The high E stays open.
+        Strum <b>five strings</b>. It's a squeeze: that's normal.</p>` },
+      { type: 'chord', chord: 'A' },
+      { type: 'changes', a: 'D', b: 'A', seconds: 60, goal: 10 },
+      { type: 'chordSong', song: 'jam-d-a', mode: 'along', speed: 0.75, pass: 65 }
+    ] },
+    { id: '2-7', coach: { watch: ['Nerves: every part can be retried.'], say: ['Eight chords already: most beginner songs use only these.'] },
+      level: 2, title: 'Level 2 test', minutes: 12, teaches: [], test: true, steps: [
+      { type: 'read', title: 'Show what you know', text: `<p>Name-that-chord with all eight, one minute of E minor to A minor, and Mary Had a Little Lamb strummed with the band.</p>` },
+      { type: 'chordDrill', pool: ['easyC', 'easyG', 'easyG7', 'Em', 'Am', 'E', 'D', 'A'], count: 10, pass: 8, say: 'All eight chords. Get 8 of 10.' },
+      { type: 'changes', a: 'Em', b: 'Am', seconds: 60, goal: 12 },
+      { type: 'chordSong', song: 'mary', mode: 'along', speed: 1, pass: 75 }
+    ] },
+
+    // ── Level 3: strumming and songs ──
+    { id: '3-1', coach: { watch: ['The strumming hand keeps moving like a pendulum, even when it misses the strings.'], say: ['Count out loud: 1, 2, 3, 4. Then 1 and 2 and…'] },
+      level: 3, title: 'Keep it steady', minutes: 12, teaches: [], steps: [
+      { type: 'read', title: 'The beat', text: `<p>Count <b>1, 2, 3, 4</b> with the clicks and strum on every number. Keep your arm moving even between strums.</p>` },
+      { type: 'strum', chord: 'Em', pattern: PAT.quarters, bpm: 90, bars: 8, pass: 80 },
+      { type: 'read', title: 'Down and up', text: `
+        <p>Now strum <b>down on the numbers</b> and <b>up on the "and"s</b>: 1 and 2 and 3 and 4 and.</p>
+        <p>Up-strums are lighter and only catch the thinner strings. That's how it should sound.</p>` },
+      { type: 'strum', chord: 'Em', pattern: PAT.eighths, bpm: 70, bars: 4, pass: 70 },
+      { type: 'chordSong', song: 'jam-em-d', mode: 'along', speed: 0.75, pass: 70 }
+    ] },
+    { id: '3-2', coach: { watch: ['On the missing strum (beat 3) the hand still swings down, just misses the strings.'], say: ['Down, down-up, up-down-up: say it while she plays.'] },
+      level: 3, title: 'The famous pattern', minutes: 12, teaches: [], steps: [
+      { type: 'read', title: 'Down, down-up, up-down-up', text: `
+        <p>This one is in thousands of songs: <b>down, down-up, up-down-up</b>. On beat 3 the hand swings down <b>without</b> hitting the strings,
+        so the next up-strum lands in time.</p>` },
+      { type: 'strum', chord: 'Am', pattern: PAT.famous, bpm: 70, bars: 4, pass: 65 },
+      { type: 'strum', chord: 'easyG', pattern: PAT.famous, bpm: 75, bars: 4, pass: 70 }
+    ] },
+    { id: '3-3', coach: { watch: ['C to A minor: finger 1 stays put on the B string, the other two drop in.'], say: ['Look for the finger that stays: it makes the change easy.'] },
+      level: 3, title: 'Faster changes', minutes: 12, teaches: [], steps: [
+      { type: 'read', title: 'The finger that stays', text: `<p>Easy C to A minor: <b>finger 1 stays</b> on the B string, fret 1; the other two just drop in. Look for a finger that can stay put in every change.</p>` },
+      { type: 'changes', a: 'easyC', b: 'Am', seconds: 60, goal: 20 },
+      { type: 'changes', a: 'Em', b: 'easyG', seconds: 60, goal: 18 },
+      { type: 'changes', a: 'D', b: 'A', seconds: 60, goal: 18 }
+    ] },
+    { id: '3-4', coach: { watch: ['She keeps strumming through a fumbled change instead of stopping.'], say: ['Songs are where it all comes together.'] },
+      level: 3, title: 'Songs with chords', minutes: 12, teaches: [], steps: [
+      { type: 'chordSong', song: 'mary', mode: 'along', speed: 1, pass: 75 },
+      { type: 'chordSong', song: 'lightly-row', mode: 'along', speed: 0.75, pass: 70 },
+      { type: 'chordSong', song: 'ode', mode: 'along', speed: 0.75, pass: 70 }
+    ] },
+    { id: '3-5', coach: { watch: ['Rock feel: steady down-strums, a bit louder.'], say: ['These four chords (in different keys) are in a huge number of rock and pop songs.'] },
+      level: 3, title: 'Rock jam: four chords', minutes: 12, teaches: [], steps: [
+      { type: 'read', title: 'Four famous chords', text: `<p><b>E minor, C, G, D</b>, round and round, with a rock beat. Change on each bar. Easy C and easy G are fine here.</p>` },
+      { type: 'chordSong', song: 'jam-four', mode: 'wait' },
+      { type: 'chordSong', song: 'jam-four', mode: 'along', speed: 0.75, pass: 70 },
+      { type: 'chordSong', song: 'jam-four', mode: 'along', speed: 1, pass: 75 }
+    ] },
+    { id: '3-6', coach: { watch: ['Whatever happens: this is the end of the chord course so far. Celebrate it.'], say: ['Real songs from here on.'] },
+      level: 3, title: 'Level 3 test', minutes: 12, teaches: [], test: true, steps: [
+      { type: 'read', title: 'Show what you know', text: `<p>D to A changes, the famous strumming pattern, and the rock jam at full speed.</p>` },
+      { type: 'changes', a: 'D', b: 'A', seconds: 60, goal: 20 },
+      { type: 'strum', chord: 'Em', pattern: PAT.famous, bpm: 75, bars: 4, pass: 70 },
+      { type: 'chordSong', song: 'jam-four', mode: 'along', speed: 1, pass: 75 },
+      { type: 'chordSong', song: 'frere-jacques', mode: 'along', speed: 1, pass: 75 }
     ] }
   ];
 
@@ -155,7 +296,12 @@ const GuitarLessons = (() => {
     find: 'Let her hold the note a moment: the bar fills while it rings in tune.',
     drill: 'Find it first, then play: speed comes later. A miss shows the right spot.',
     echo: 'Let her listen all the way through before she starts. Three tries per phrase.',
-    song: 'Wait for me: the notes stop until she plays them. Play along: keep going after a miss.'
+    song: 'Wait for me: the notes stop until she plays them. Play along: keep going after a miss.',
+    chord: 'Strum it and let it ring: the bar fills when every string of the chord is heard. A hint says which string is the problem.',
+    chordDrill: 'One strum per chord: it is judged right after the strum. Getting the shape ready first is the skill.',
+    changes: 'Count the changes with her. Clean counts, so slow is fine.',
+    strum: 'Strum on the line, in time with the clicks. The hand keeps moving even on a missed beat.',
+    chordSong: 'Change chords as the block reaches the line. Keep strumming through a fumbled change.'
   };
   const byId = id => L.find(l => l.id === id) || null;
   const ofLevel = lv => L.filter(l => l.level === lv);
@@ -165,7 +311,9 @@ const GuitarLessons = (() => {
     return L.map(l => { const s = done[l.id] ? 'done' : open ? 'next' : 'locked'; if (!done[l.id]) open = false; return { lesson: l, state: s }; });
   }
   function known(done) { const s = new Set(); L.forEach(l => { if (done[l.id]) l.teaches.forEach(m => s.add(m)); }); return s; }
-  return { LEVELS, LESSONS: L, STEP_COACH, byId, ofLevel, status, known };
+  function knownChords(done) { const s = new Set(); L.forEach(l => { if (done[l.id]) (l.chords || []).forEach(c => s.add(c)); }); return s; }
+  const jamById = id => JAMS.find(j => j.id === id) || null;
+  return { LEVELS, LESSONS: L, STEP_COACH, JAMS, PAT, byId, ofLevel, status, known, knownChords, jamById };
 })();
 
 if (typeof module !== 'undefined' && module.exports) module.exports = GuitarLessons;

@@ -37,15 +37,58 @@ const FS = require('../public/js/tv/flute-songs.js');
   ok('note events: pluck, same note again, new note', evs.length === 3 && evs[0].midi === 64 && evs[1].midi === 64 && evs[2].midi === 67, JSON.stringify(evs));
 }
 
+// ── 1b. chords: the 12 note names heard, which shape, what's wrong, each strum ──
+{
+  console.log('chords');
+  const rate = 48000, N = 8192;
+  const strumBuf = (midis) => { const b = new Float32Array(N); midis.forEach((m, i) => { const f = G.freqOf(m), d = i * 0.008; for (let k = 0; k < N; k++) { const x = k / rate - d; if (x < 0) continue; let v = 0; for (let h = 1; h <= 7; h++) v += Math.sin(2 * Math.PI * f * h * x + h) / (h * 1.1); b[k] += 0.06 * v * Math.exp(-x * 2); } }); for (let k = 0; k < N; k++) b[k] += 0.003 * (Math.random() * 2 - 1); return b; };
+  const ids = Object.keys(G.CHORDS);
+  ids.forEach(id => { const r = G.createChromaEar()(strumBuf(G.chordMidis(id)), rate); ok(`hears the ${G.CHORDS[id].label} chord`, G.chordMatches(r.chroma, id, ids) && !G.chordHints(id, r.chroma).length, G.classifyChord(r.chroma, ids).best); });
+  const am = G.chordMidis('Am'); am[3] = 59;
+  let r = G.createChromaEar()(strumBuf(am), rate);
+  ok('A minor with the B string open: not A minor, and says why', !G.chordMatches(r.chroma, 'Am', ids) && /B rang open instead of fret 1/.test(G.chordHints('Am', r.chroma)[0]));
+  r = G.createChromaEar()(strumBuf([40, 45, 50].concat(G.chordMidis('easyC'))), rate);
+  ok('easy C with the thick strings strummed too: says strum only the thin ones', /strum only the 3 thinnest/.test(G.chordHints('easyC', r.chroma).join(' ')));
+  // strums: a down-up pattern at 90 bpm, audio cut into phone-sized frames
+  const L = rate * 4, sig = new Float32Array(L), beat = 60 / 90 / 2, times = [];
+  for (let i = 0; 0.3 + i * beat < 3.6; i++) { const t0 = 0.3 + i * beat; times.push(t0); const ms = i % 2 ? G.chordMidis('Em').reverse() : G.chordMidis('Em');
+    ms.forEach((m, j) => { const f = G.freqOf(m), d = t0 + j * 0.007; for (let k = Math.floor(d * rate); k < L; k++) { const x = k / rate - d; let v = 0; for (let h = 1; h <= 6; h++) v += Math.sin(2 * Math.PI * f * h * x + h) / h; sig[k] += (i % 2 ? 0.035 : 0.06) * v * Math.exp(-x * 3); } }); }
+  const ear = G.createChromaEar(), det = G.createStrumDetector(), found = [];
+  for (let end = N; end < L; end += 800) { const rr = ear(sig.subarray(end - N, end), rate); let rms = 0; for (let i = end - 2048; i < end; i++) rms += sig[i] * sig[i]; if (det.push(end / rate * 1000, rr.flux, Math.sqrt(rms / 2048))) found.push(end / rate); }
+  const got = times.filter(t => found.some(x => x >= t - 0.01 && x <= t + 0.12)).length;
+  ok('every strum is caught, down and up (and nothing extra)', got === times.length && found.length === times.length, `${got} of ${times.length}, ${found.length} found`);
+  const sc = G.scoreStrums([1, 2, 3, 4], [{ t: 1.05, clean: true }, { t: 3.01, clean: false }, { t: 3.5, clean: true }]);
+  ok('strum score: in time and clean counts most', sc.hits === 2 && sc.clean === 1 && sc.score === 38);
+  const bl = G.chordBlocks(FS.chordTimeline(FS.byId('hot-cross')));
+  ok('a song\'s chords become blocks (C C C joined)', bl.length === 5 && bl[0].len === 40 && bl[0].shape === 'easyC' && bl[1].shape === 'easyG');
+  const blocks = [{ t: 0, d: 2, shape: 'Em' }, { t: 2, d: 2, shape: 'D' }], J = G.createChordJudge(blocks, ids), em = new Array(12).fill(0.05);
+  [4, 7, 11].forEach(p => { em[p] = 1; });
+  for (let t = 0.1; t < 1.9; t += 0.016) J.frame(t, em, true, 0.016);
+  for (let t = 2; t < 4; t += 0.016) J.frame(t, em, true, 0.016);
+  const jd = J.settle(10);
+  ok('chord judge: right chord held = perfect, wrong chord = miss', jd[0].res === 'perfect' && jd[1].res === 'miss');
+}
+
 // ── 2. the course: never asks for what has not been taught; every song fits and exists ──
 {
   console.log('course');
-  const known = new Set();
+  const known = new Set(), kc = new Set();
   let bad = [];
   LS.LESSONS.forEach(l => {
-    const now = new Set([...known, ...l.teaches]);
+    const now = new Set([...known, ...l.teaches]), nowC = new Set([...kc, ...(l.chords || [])]);
     l.steps.forEach((s, i) => {
-      if (!['read', 'any', 'tune', 'find', 'drill', 'echo', 'song'].includes(s.type)) bad.push(`${l.id}#${i} unknown type ${s.type}`);
+      const wantsC = s.type === 'chord' || s.type === 'strum' ? [s.chord] : s.type === 'chordDrill' ? s.pool : s.type === 'changes' ? [s.a, s.b] : [];
+      wantsC.forEach(c => { if (!G.CHORDS[c]) bad.push(`${l.id}#${i} no chord ${c}`); else if (!nowC.has(c)) bad.push(`${l.id}#${i} asks for ${c} before it is taught`); });
+      if (s.type === 'chordSong') {
+        const so = FS.byId(s.song) || LS.jamById(s.song);
+        if (!so) bad.push(`${l.id}#${i} no song ${s.song}`);
+        else { if (FS.check(so).length) bad.push(`${l.id}#${i} ${s.song}: ${FS.check(so).join('; ')}`);
+          G.chordBlocks(FS.chordTimeline(so)).forEach(b => { if (!b.shape) bad.push(`${l.id}#${i} ${s.song} has ${b.chord}, no shape`); else if (!nowC.has(b.shape)) bad.push(`${l.id}#${i} ${s.song} needs ${b.shape} before it is taught`); }); }
+        if (s.mode === 'along' && !(s.pass > 0)) bad.push(`${l.id}#${i} play-along with no mark`);
+      }
+      if (s.type === 'strum' && !(/^[DU.]{16}$/.test(s.pattern) && s.pass > 0)) bad.push(`${l.id}#${i} bad strum pattern`);
+      if (s.type === 'changes' && !(s.goal > 0 && s.seconds > 0)) bad.push(`${l.id}#${i} changes with no goal`);
+      if (!['read', 'any', 'tune', 'find', 'drill', 'echo', 'song', 'chord', 'chordDrill', 'changes', 'strum', 'chordSong'].includes(s.type)) bad.push(`${l.id}#${i} unknown type ${s.type}`);
       const asks = s.type === 'find' ? [s.midi] : s.type === 'drill' ? s.pool : s.type === 'echo' ? s.phrases.flat() : [];
       asks.forEach(m => { if (!now.has(m)) bad.push(`${l.id}#${i} asks for ${G.nameOf(m)} (${m}) before it is taught`); });
       if (s.type === 'drill' && !(s.pass <= s.count)) bad.push(`${l.id}#${i} pass > count`);
@@ -57,11 +100,12 @@ const FS = require('../public/js/tv/flute-songs.js');
         if (s.mode === 'along' && !(s.pass > 0)) bad.push(`${l.id}#${i} play-along with no mark`);
       }
     });
-    l.teaches.forEach(m => known.add(m));
+    l.teaches.forEach(m => known.add(m)); (l.chords || []).forEach(c => kc.add(c));
   });
-  ok('every step only asks for notes already taught, songs included', !bad.length, bad.join(' | '));
+  ok('every step only asks for notes and chords already taught, songs and jams included', !bad.length, bad.join(' | '));
+  ok('every chord shape is taught somewhere', Object.keys(G.CHORDS).every(c => kc.has(c)));
   ok('lessons open in order', JSON.stringify(LS.status({ '0-1': {} }).slice(0, 3).map(x => x.state)) === '["done","next","locked"]');
-  ok('Level 0 + 1 = 11 lessons', LS.LESSONS.length === 11);
+  ok('Levels 0-3 = 24 lessons', LS.LESSONS.length === 24);
 }
 
 // ── 3. the page, phone-sized, with a pretend guitar ──
@@ -177,6 +221,59 @@ const FS = require('../public/js/tv/flute-songs.js');
     await wait(900);
     const saved = await (await fetch(B + '/api/kv/guitar-progress')).json();
     ok('progress saved on the server', saved.value && saved.value.name === 'Sam' && saved.value.done['0-2'] && saved.value.log.length > 5);
+    // ── chords on the phone: a chord, strumming on the clicks, one-minute changes (shortened), a chord song ──
+    console.log('chords on the phone');
+    await page.evaluate(() => {
+      window.__tmpl = id => { const c = new Array(12).fill(0.06); GuitarCore.CHORDS[id].tones.forEach(p => { c[p] = 1; }); return c; };
+      window.__chordHold = (id, ms, firstFlux) => new Promise(r => { const t0 = performance.now(); let first = true; const iv = setInterval(() => { GuitarApp.feedChroma(id ? __tmpl(id) : new Array(12).fill(0.05), id ? 0.2 : 0.002, first && firstFlux ? 60 : 1); first = false; if (performance.now() - t0 > ms) { clearInterval(iv); r(); } }, 16); });
+    });
+    await page.evaluate(() => GuitarApp.openLesson('2-1'));
+    await page.waitForSelector('svg.cbx');
+    await page.screenshot({ path: path.join(dir, 'chord-read.png') });
+    await page.click('#ok');
+    await page.waitForSelector('#hearit');
+    const amBad = await page.evaluate(() => { const c = __tmpl('easyC'); c[0] = 0.05; c[11] = 1; return c; });   // C missing, B open instead
+    await page.evaluate(c => new Promise(r => { const t0 = performance.now(); const iv = setInterval(() => { GuitarApp.feedChroma(c, 0.2, 1); if (performance.now() - t0 > 1800) { clearInterval(iv); r(); } }, 16); }), amBad);
+    ok('a chord with the fretted string open: the hint names it', /B rang open instead of fret 1/.test(await page.locator('#m').textContent()), await page.locator('#m').textContent());
+    await page.screenshot({ path: path.join(dir, 'chord-hint.png') });
+    await page.evaluate(() => __chordHold('easyC', 900, true));
+    await page.waitForSelector('#ok', { timeout: 5000 });
+    ok('easy C held: the chord step passes', /What a chord is/.test(await page.locator('#main').textContent()));
+    await page.click('#ok');                                              // strumming text
+    await page.waitForSelector('#sgo'); await page.click('#sgo');
+    await page.waitForFunction(() => GuitarApp.strumPlan() && GuitarApp.strumPlan().length);
+    await page.evaluate(() => {                                           // strum on every arrow: a flux spike right on time, the chord ringing between
+      const ac = Synth808.ensureContext(), plan = GuitarApp.strumPlan().slice(); let k = 0;
+      window.__sp = setInterval(() => { const at = ac.currentTime - GuitarApp.delay(); let spike = false; while (k < plan.length && plan[k].t <= at) { spike = true; k++; }
+        GuitarApp.feedChroma(__tmpl('easyC'), 0.2, spike ? 60 : 1); }, 16);
+    });
+    await wait(2500); await page.screenshot({ path: path.join(dir, 'strum.png') });
+    await page.waitForFunction(() => GuitarApp.P().log.some(x => x.type === 'strum'), null, { timeout: 30000 });
+    await page.evaluate(() => clearInterval(window.__sp));
+    const strumLog = await page.evaluate(() => GuitarApp.P().log.filter(x => x.type === 'strum').pop());
+    ok('strumming on every click, the right chord: passes', strumLog.ok && strumLog.score >= 90, JSON.stringify(strumLog));
+    // one-minute changes, shortened to 8 seconds for the test
+    await page.evaluate(() => { const st = GuitarLessons.byId('2-3').steps[1]; st.seconds = 8; st.goal = 4; GuitarApp.openLesson('2-3', 1); });
+    await page.waitForSelector('#cc');
+    await page.evaluate(async () => { for (let i = 0; i < 7; i++) await __chordHold(i % 2 ? 'easyG' : 'easyC', 1200, true); });
+    await page.waitForFunction(() => /changes/.test(document.getElementById('m').textContent), null, { timeout: 12000 });
+    const chg = await page.locator('#m').textContent();
+    ok('one-minute changes: each clean switch counts', /^[4-7] changes\. Goal reached/.test(chg), chg);
+    await page.screenshot({ path: path.join(dir, 'changes.png') });
+    await wait(2200);                                                     // let the step move itself on first
+    // a chord song, play along, a strummer who always has the right chord
+    await page.evaluate(() => GuitarApp.openLesson('2-3', 3));
+    await page.click('#sg');
+    await page.waitForFunction(() => GuitarApp.game() && GuitarApp.game().chordMode, null, { timeout: 15000 });
+    await page.evaluate(() => { const ac = Synth808.ensureContext(); window.__cs = setInterval(() => { const S = GuitarApp.game(); if (!S) return; const at = ac.currentTime - GuitarApp.delay();
+      const b = S.notes.find(x => x.t <= at && at < x.t + x.d); GuitarApp.feedChroma(b && b.shape ? __tmpl(b.shape) : new Array(12).fill(0.05), b ? 0.2 : 0.002, 1); }, 16); });
+    await wait(6000); await page.screenshot({ path: path.join(dir, 'chord-song.png') });
+    await page.waitForFunction(() => !GuitarApp.game(), null, { timeout: 90000 });
+    await page.evaluate(() => clearInterval(window.__cs));
+    const cst = (await page.locator('#sc').textContent()).replace(/\s+/g, ' ');
+    ok('a chord song with the right chords all the way: passes', /(9\d|100)%/.test(cst) && await page.locator('#ok').count() === 1, cst.slice(0, 120));
+    ok('chord screens fit a phone', await fits());
+
     // ── TV mode: the same progress, the phone through the server, coach notes, the controller, the family band ──
     console.log('TV');
     const tv = await browser.newPage({ viewport: { width: 960, height: 540 }, deviceScaleFactor: 1 });
@@ -232,6 +329,30 @@ const FS = require('../public/js/tv/flute-songs.js');
     const pcts = (bandTxt.match(/(\d+)%/g) || []).map(x => parseInt(x));
     ok('family band: both players scored, both near perfect', pcts.length >= 2 && pcts[0] >= 85 && pcts[1] >= 85, bandTxt.slice(0, 140));
     await tv.screenshot({ path: path.join(dir, 'tv-band-result.png') });
+    // the family band again, guitar on the chords: chord frames through the relay, the flute on the tune
+    await tv.evaluate(() => GuitarApp.bandList());
+    await tv.waitForSelector('#bpart'); await tv.click('#bpart');
+    await tv.waitForSelector('[data-bs="hot-cross"]');
+    ok('family band: guitar can play the chords', /Guitar plays: the chords/.test(await tv.locator('#bpart').textContent()));
+    await tv.click('[data-bs="hot-cross"]');
+    await tv.waitForFunction(() => GuitarApp.game() && GuitarApp.game().chordMode && GuitarApp.game().fl, null, { timeout: 15000 });
+    await tv.evaluate(room => {
+      const ac = Synth808.ensureContext(), f = m => 440 * Math.pow(2, (m - 69) / 12);
+      const tm = id => { const c = new Array(12).fill(0.06); GuitarCore.CHORDS[id].tones.forEach(p => { c[p] = 1; }); return c; };
+      const post = (inst, fr) => fetch('/api/ear/' + room, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ v: 1, inst, fr }) });
+      let gb = [], fb = [];
+      window.__cg = setInterval(() => { const S = GuitarApp.game(); if (!S) return; const at = ac.currentTime - GuitarApp.delay(), now = Math.round(performance.timeOrigin + performance.now());
+        const b = S.notes.find(x => x.t <= at && at < x.t + x.d); gb.push([now, 0, b ? 0.5 : 0.01, 0.3, b && b.shape ? tm(b.shape) : new Array(12).fill(0.05), 1]);
+        const n = S.fl.notes.find(x => x.t <= at && at < x.t + x.d - 0.03); fb.push([now, n ? +(f(n.midi)).toFixed(1) : 0, n ? 0.5 : 0.01, n ? 0.95 : 0.2]); }, 16);
+      window.__cp = setInterval(() => { if (gb.length) { post('guitar', gb); gb = []; } if (fb.length) { post('flute', fb); fb = []; } }, 40);
+    }, room);
+    await wait(7000); await tv.screenshot({ path: path.join(dir, 'tv-band-chords.png') });
+    await tv.waitForSelector('#bagain', { timeout: 90000 });
+    await tv.evaluate(() => { clearInterval(window.__cg); clearInterval(window.__cp); });
+    const bc = (await tv.locator('#main').textContent()).replace(/\s+/g, ' ');
+    const bp = (bc.match(/(\d+)%/g) || []).map(x => parseInt(x));
+    ok('family band, chords + flute through the server: both near perfect', bp.length >= 2 && bp[0] >= 85 && bp[1] >= 85 && /chords/.test(bc), bc.slice(0, 160));
+
     // the phone page in guitar mode; Flute Hero ignores a guitar phone
     const ph = await browser.newPage({ viewport: { width: 390, height: 800 } });
     await ph.goto(B + '/flute-mic.html?room=' + room + '&inst=guitar');

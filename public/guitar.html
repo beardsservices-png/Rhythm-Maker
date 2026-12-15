@@ -48,6 +48,7 @@ input[type=text] { font: inherit; font-size: 18px; padding: 10px 12px; backgroun
 .boxes div b { display: block; font-size: 22px; font-weight: normal; font-family: Georgia, serif; }
 .boxes div.lit { border-color: var(--gc); background: rgba(217,119,58,.18); } .boxes div.yes { border-color: var(--teal); } .boxes div.no { border-color: var(--red); opacity: .7; }
 svg.pic { width: 100%; height: auto; display: block; }
+svg.cbx { display: block; margin: 0 auto; max-width: 100%; height: auto; }
 .tuner .nt { font-family: Georgia, serif; font-size: 70px; line-height: 1; text-align: center; }
 .needle { position: relative; height: 34px; border-bottom: 2px solid var(--dim); margin: 6px 4px; }
 .needle i { position: absolute; left: 50%; top: 0; width: 3px; height: 100%; margin-left: -1px; background: var(--teal); }
@@ -145,22 +146,29 @@ const EAR = { on: TV, f: 0, midi: null, rms: 0, at: 0, mutedUntil: 0 };
 const FL = { f: 0, at: 0, prevJ: null };              // the flute phone (family band, TV only)
 const smooth = PitchDetector.createSmoother(3);
 const tracker = G.createNoteTracker();
-let mic = null, step = null;                    // step = the running step's handlers { frame(now,f,dt), note(ev) }
-function hear(now, f, rms) {
-  if (now < EAR.mutedUntil) f = 0;              // the phone's own demo notes are not her playing
+let mic = null, step = null;                    // step = the running step's handlers { frame(now,f,dt), note(ev), strum(now) }
+// Chords (Level 2+): the 12 note names heard and each strum. The strum lesson's click beeps are left out of the strum finder.
+const chromaEar = G.createChromaEar({ skipHz: [[1120, 1230], [1700, 1820]] });
+const strumDet = G.createStrumDetector();
+const ALL_SHAPES = Object.keys(G.CHORDS);
+function hear(now, f, rms, ch) {
+  if (now < EAR.mutedUntil) { f = 0; ch = null; }   // the phone's own demo notes are not her playing
   const dt = EAR.at ? Math.min(0.1, (now - EAR.at) / 1000) : 0.016;
   EAR.f = f; EAR.midi = f ? G.midiOfFreq(f) : null; EAR.rms = rms; EAR.at = now;
+  EAR.chroma = ch ? ch.chroma : null; EAR.loud = !!ch && rms >= 0.01;
+  const strum = !!ch && strumDet.push(now, ch.flux, rms);
   $('lvl').style.width = Math.min(100, rms / 0.14 * 100) + '%';
   const ev = tracker.push(now, f, rms);
   if (step && step.frame) step.frame(now, f, dt);
   if (ev && step && step.note) step.note(ev);
+  if (strum && step && step.strum) step.strum(now);
   if (GAME) gameHeard(f, dt, now);
   paintEar();
 }
 function onBuffer(buf, rate, now) {
-  const r = G.detect(buf, rate);
+  const r = G.detect(buf.length > 4096 ? buf.subarray(buf.length - 4096) : buf, rate);   // notes: the newest 4096 samples
   const clear = r.freq >= 70 && r.freq <= 1450 && r.clarity >= 0.85 && r.rms >= 0.006;
-  hear(now, clear ? smooth.push(r.freq) : (smooth.reset(), 0), r.rms);
+  hear(now, clear ? smooth.push(r.freq) : (smooth.reset(), 0), r.rms, chromaEar(buf, rate));   // chords: all 8192
 }
 let paintAt = 0;
 const earLive = () => EAR.at > 0 && performance.now() - EAR.at < 2000;
@@ -180,7 +188,7 @@ function paintEar() {
 }
 async function startEar() {
   if (TV || EAR.on) return true;
-  mic = PitchDetector.createMicSource({ fftSize: 4096, onBuffer });
+  mic = PitchDetector.createMicSource({ fftSize: 8192, onBuffer });
   const res = await mic.start();
   if (!res.ok) { mic = null; $('ear').innerHTML = '🎤 <b>' + esc(res.error) + '</b>'; return false; }
   EAR.on = true; paintEar(); return true;
@@ -198,9 +206,9 @@ function relayIn(frames, inst) {
   const R = RELAY[inst], arrive = performance.timeOrigin + performance.now();
   frames.forEach(fr => R.gaps.push(arrive - fr[0])); if (R.gaps.length > 400) R.gaps.splice(0, R.gaps.length - 400);
   const off = Math.min.apply(null, R.gaps);
-  frames.forEach(([t, f, r, c]) => {
+  frames.forEach(([t, f, r, c, chroma, flux]) => {
     const when = Math.min(performance.now(), t + off - performance.timeOrigin);   // on this page's clock
-    if (inst === 'guitar') hear(when, c != null && c < 0.85 ? 0 : (f || 0), (r || 0) * 0.14);
+    if (inst === 'guitar') hear(when, c != null && c < 0.85 ? 0 : (f || 0), (r || 0) * 0.14, Array.isArray(chroma) ? { chroma, flux: flux || 0 } : null);
     else fluteHeard(when, c != null && c < 0.82 ? 0 : (f || 0));
   });
 }
@@ -284,8 +292,33 @@ function tabSvg() {
   notes.forEach(([s, f], i) => { const y = 16 + (5 - s) * 22, x = 90 + i * 80; h += `<rect x="${x - 11}" y="${y - 11}" width="22" height="22" rx="5" fill="${SCOL[s]}"/><text x="${x}" y="${y + 5}" fill="#10110e" font-size="15" text-anchor="middle" font-weight="bold">${f}</text>`; });
   return h + `</svg><p class="dim" style="font-size:13px">The start of Hot Cross Buns: high E open, B string fret 3, B string fret 1.</p>`;
 }
+// A chord box: the neck standing up, thick low E on the left (mirrored for left-handed), dots with finger numbers, o / x on top.
+function chordSvg(id, w) {
+  const ch = G.CHORDS[id], W = w || 170, H = Math.round(W * 1.22), x0 = W * 0.16, x1 = W * 0.86, y0 = H * 0.27, fh = (H * 0.93 - y0) / 4, sx = (x1 - x0) / 5;
+  const X = s2 => P.lefty ? x1 - s2 * sx : x0 + s2 * sx;
+  let h = `<svg class="cbx" viewBox="0 0 ${W} ${H}" width="${W}" height="${H}" role="img" aria-label="${esc(ch.label)} chord box">`;
+  h += `<text x="${W / 2}" y="${H * 0.11}" text-anchor="middle" fill="#e9e1cc" font-family="Georgia" font-size="${Math.round(W * 0.12)}">${esc(ch.label)}</text>`;
+  h += `<line x1="${x0}" y1="${y0}" x2="${x1}" y2="${y0}" stroke="#e9e1cc" stroke-width="${Math.max(3, W * 0.03)}"/>`;
+  for (let f = 1; f <= 4; f++) h += `<line x1="${x0}" y1="${y0 + f * fh}" x2="${x1}" y2="${y0 + f * fh}" stroke="#9b957f" stroke-width="1.5"/>`;
+  for (let s2 = 0; s2 < 6; s2++) {
+    const x = X(s2), f = ch.frets[s2];
+    h += `<line x1="${x}" y1="${y0}" x2="${x}" y2="${y0 + 4 * fh}" stroke="#d8cfb6" stroke-width="${1 + (5 - s2) * 0.35}"/>`;
+    if (f < 0) h += `<text x="${x}" y="${y0 - W * 0.04}" text-anchor="middle" fill="#b8503e" font-size="${Math.round(W * 0.1)}" font-weight="bold">×</text>`;
+    else if (f === 0) h += `<circle cx="${x}" cy="${y0 - W * 0.07}" r="${W * 0.035}" fill="none" stroke="#e9e1cc" stroke-width="2"/>`;
+    else { const cy = y0 + (f - 0.5) * fh; h += `<circle cx="${x}" cy="${cy}" r="${W * 0.055}" fill="${SCOL[s2]}"/><text x="${x}" y="${cy + W * 0.035}" text-anchor="middle" fill="#10110e" font-size="${Math.round(W * 0.085)}" font-weight="bold">${ch.fingers[s2]}</text>`; }
+  }
+  return h + '</svg>';
+}
+const shapeLabel = id => id && G.CHORDS[id] ? G.CHORDS[id].label : String(id || '');
+const songOf = id => FluteSongs.byId(id) || LS.jamById(id);
+function demoChord(id) {
+  const a = audio(), t0 = a.currentTime + 0.1, out = a.createGain(); out.gain.value = 0.8; out.connect(a.destination);
+  G.chordMidis(id).forEach((m, i) => { const h = Instruments.noteOn(a, out, GUITAR, m, 0.75, t0 + i * 0.03); if (h && h.release) h.release(t0 + 1.6); });
+  EAR.mutedUntil = performance.now() + 1900 + (TV ? ((a.outputLatency || a.baseLatency || 0.1) * 1000 + 250) : 0);
+}
 function pic(p) {
   if (!p) return '';
+  if (p.chord) return chordSvg(p.chord);
   if (p === 'parts') return partsSvg();
   if (p === 'strings') return stringsSvg();
   if (p === 'tab') return tabSvg();
@@ -303,9 +336,10 @@ function missedMost() {
   P.log.forEach(r => {
     if (r.type === 'drill') (r.misses || []).forEach(m => { n[m.want] = (n[m.want] || 0) + 1; });
     else if (r.type === 'find' && r.wrong) n[r.midi] = (n[r.midi] || 0) + r.wrong;
-    else if (r.type === 'song') (r.misses || []).forEach(m => { n[m] = (n[m] || 0) + 1; });
+    else if (r.type === 'song' || r.type === 'chordSong') (r.misses || []).forEach(m => { n[m] = (n[m] || 0) + 1; });
+    else if (r.type === 'chordDrill') (r.chordMisses || []).forEach(m => { n[m.want] = (n[m.want] || 0) + 1; });
   });
-  return Object.entries(n).sort((a, b) => b[1] - a[1]).slice(0, 3).map(([m, k]) => `${G.nameOf(+m)} (${G.where(+m)}) ×${k}`);
+  return Object.entries(n).sort((a, b) => b[1] - a[1]).slice(0, 3).map(([m, k]) => G.CHORDS[m] ? `${shapeLabel(m)} ×${k}` : `${G.nameOf(+m)} (${G.where(+m)}) ×${k}`);
 }
 function renderCoach() {
   if (!showCoach()) { coachEl.hidden = true; return; }
@@ -360,34 +394,39 @@ function home() {
   main.querySelectorAll('[data-song]').forEach(b => b.onclick = () => freePlay(b.dataset.song));
 }
 // ── the family band (TV): flute and guitar, the same song, each phone listening to its own player ──
-let BAND_SPEED = 0.75;
+let BAND_SPEED = 0.75, BAND_PART = 'tune';
 function bandList() {
   stopStep(); SCREEN = 'band'; renderCoach(); window.scrollTo(0, 0);
   const known = LS.known(P.done);
   // only songs the guitar plays in the flute's key (moved by whole octaves), so the two sound together
-  const songs = FluteSongs.SONGS.filter(x => G.fitTransposition(FluteSongs.tuneMidis(x)) % 12 === 0);
+  const chordsOk = c => G.chordBlocks(FluteSongs.chordTimeline(c)).every(b => b.shape);
+  const songs = BAND_PART === 'chords' ? FluteSongs.SONGS.filter(chordsOk) : FluteSongs.SONGS.filter(x => G.fitTransposition(FluteSongs.tuneMidis(x)) % 12 === 0);
+  const kc = LS.knownChords(P.done);
   const flLive = FL.at > 0 && performance.now() - FL.at < 2000;
   main.innerHTML = `<div class="card"><h2>🎶 Family band</h2>
     <div class="conn"><div class="qr">${qrSvg(micUrl('flute'))}</div><div><p>On the phone by the <b>flute</b>, scan this square (or open the phone page, pick <b>Flute</b>), code <b>${ROOM}</b>.</p>
       <p class="dim">${flLive ? '✓ Flute phone listening.' : 'Flute phone not connected yet.'} ${earLive() ? '✓ Guitar phone listening.' : 'Guitar phone not connected yet (see the home screen).'}</p></div></div>
     <p class="dim" style="font-size:14px">Both play the tune. Keep each phone close to its own player (headphones or the adapter for the guitar), so each one hears its own instrument.</p>
-    <button class="alt" id="bspeed">Speed: ${Math.round(BAND_SPEED * 100)}%</button>
-    ${songs.map(x => { const T = G.fitTransposition(FluteSongs.tuneMidis(x)), ok = FluteSongs.tuneMidis(x).every(m => known.has(m + T));
-      return `<button class="lesson" data-bs="${x.id}"><span class="st">${ok ? '♪' : '…'}</span><span class="nm">${esc(x.label)}<small>${ok ? 'the guitar knows every note' : 'has guitar notes not learned yet'}</small></span></button>`; }).join('')}
+    <div class="row"><button class="alt" id="bpart">Guitar plays: ${BAND_PART === 'chords' ? 'the chords' : 'the tune'}</button><button class="alt" id="bspeed">Speed: ${Math.round(BAND_SPEED * 100)}%</button></div>
+    ${songs.map(x => { let ok;
+      if (BAND_PART === 'chords') ok = G.chordBlocks(FluteSongs.chordTimeline(x)).every(b => kc.has(b.shape));
+      else { const T = G.fitTransposition(FluteSongs.tuneMidis(x)); ok = FluteSongs.tuneMidis(x).every(m => known.has(m + T)); }
+      return `<button class="lesson" data-bs="${x.id}"><span class="st">${ok ? '♪' : '…'}</span><span class="nm">${esc(x.label)}<small>${ok ? (BAND_PART === 'chords' ? 'the guitar knows every chord' : 'the guitar knows every note') : (BAND_PART === 'chords' ? 'has chords not learned yet' : 'has guitar notes not learned yet')}</small></span></button>`; }).join('')}
     <button class="alt" id="bback">◀ Back</button></div>`;
   $('bspeed').onclick = () => { BAND_SPEED = BAND_SPEED === 0.75 ? 1 : BAND_SPEED === 1 ? 0.5 : 0.75; bandList(); };
+  $('bpart').onclick = () => { BAND_PART = BAND_PART === 'tune' ? 'chords' : 'tune'; bandList(); };
   $('bback').onclick = home;
-  main.querySelectorAll('[data-bs]').forEach(b => b.onclick = () => playSong({ song: b.dataset.bs, mode: 'along', speed: BAND_SPEED, band: true }, r => bandResult(b.dataset.bs, r)));
+  main.querySelectorAll('[data-bs]').forEach(b => b.onclick = () => playSong({ song: b.dataset.bs, mode: 'along', speed: BAND_SPEED, band: true, chords: BAND_PART === 'chords' }, r => bandResult(b.dataset.bs, r)));
 }
 function bandResult(id, r) {
   const fl = r.fl || { score: 0, counts: { perfect: 0, good: 0, miss: 0 } };
   logResult({ type: 'band', song: id, score: r.score, flute: fl.score, quit: !!r.quit });
-  main.innerHTML = `<div class="card"><h2>${esc(FluteSongs.byId(id).label)}</h2>${r.quit ? '<p>Stopped.</p>' : `
-    <div class="row" style="text-align:center"><div><div class="dim">🎸 ${esc(P.name || 'Guitar')}</div><div class="stars">${r.score}%</div><div class="dim">hit ${r.counts.perfect + r.counts.good} of ${r.notes}</div></div>
-    <div><div class="dim">🎶 Flute</div><div class="stars">${fl.score}%</div><div class="dim">hit ${fl.counts.perfect + fl.counts.good} of ${r.notes}</div></div></div>
+  main.innerHTML = `<div class="card"><h2>${esc(songOf(id).label)}</h2>${r.quit ? '<p>Stopped.</p>' : `
+    <div class="row" style="text-align:center"><div><div class="dim">🎸 ${esc(P.name || 'Guitar')}</div><div class="stars">${r.score}%</div><div class="dim">hit ${r.counts.perfect + r.counts.good} of ${r.notes}${r.chords ? ' chords' : ''}</div></div>
+    <div><div class="dim">🎶 Flute</div><div class="stars">${fl.score}%</div><div class="dim">hit ${fl.counts.perfect + fl.counts.good} notes</div></div></div>
     <p style="text-align:center">${r.score >= 80 && fl.score >= 80 ? 'What a band!' : 'Nice. Another go?'}</p>`}
     <button class="go" id="bagain">Play it again</button><button class="alt" id="bl">Pick another song</button></div>`;
-  $('bagain').onclick = () => playSong({ song: id, mode: 'along', speed: BAND_SPEED, band: true }, rr2 => bandResult(id, rr2));
+  $('bagain').onclick = () => playSong({ song: id, mode: 'along', speed: BAND_SPEED, band: true, chords: BAND_PART === 'chords' }, rr2 => bandResult(id, rr2));
   $('bl').onclick = bandList;
 }
 function connCard() {
@@ -575,13 +614,163 @@ const RUN = {
       renderStepResult(el, s, r, ok);
     }); };
     $('hear').onclick = () => playSong(Object.assign({}, s, { mode: 'along', speed: 1, listen: true }), () => renderStep());
+  },
+
+  // ── chords ──
+  chord(s, el) {
+    const id = s.chord, ch = G.CHORDS[id];
+    el.innerHTML = `<div class="target"><div class="nt" style="font-size:44px">${esc(ch.label)}</div></div>${chordSvg(id)}
+      <p class="say">Press the shape, then strum ${esc(ch.strum)}. Let it ring.</p>${need()}<div class="ring"><i id="ring"></i></div><div class="msg" id="m"></div>
+      <button class="alt" id="hearit">🎧 What does it sound like?</button>`;
+    wireListen(); $('hearit').onclick = () => demoChord(id);
+    let hold = 0, off = 0, hintAt = 0; const hints = [];
+    step = { frame(now, f, dt) {
+      if (!EAR.loud || !EAR.chroma) { hold = Math.max(0, hold - dt * 0.3); off = 0; }
+      else if (G.chordMatches(EAR.chroma, id, ALL_SHAPES)) { hold += dt; off = 0; }
+      else { off += dt; hold = Math.max(0, hold - dt * 0.5);
+        if (off > 1.2 && now - hintAt > 3500) { hintAt = now; const h = G.chordHints(id, EAR.chroma)[0] || 'Not quite yet: check each finger against the picture.'; hints.push(h); $('m').className = 'msg bad'; $('m').textContent = h; cue(h); } }
+      $('ring').style.width = Math.min(100, hold / 0.5 * 100) + '%';
+      if (hold >= 0.5) { step = null; $('m').className = 'msg ok'; $('m').textContent = `That's ${ch.label}!`; setTimeout(() => next(true, { chord: id, hints: hints.length }), 1000); }
+    } };
+  },
+  chordDrill(s, el) {
+    let k = 0, right = 0, cur = null, last = null, startAt = 0, wait = false, judgeAt = 0, votes = [0, 0], lastChroma = null;
+    const misses = [];
+    el.innerHTML = `<p class="say">${esc(s.say || '')}</p>${need()}<div class="target"><div class="nt" id="dn" style="font-size:44px"></div></div><div id="dbox"></div>
+      <div class="msg" id="m"></div><div class="dim" style="text-align:center" id="dc"></div>`;
+    wireListen(() => setTimeout(pick, 300));
+    function pick() {
+      if (k >= s.count) return finish();
+      do { cur = s.pool[Math.floor(Math.random() * s.pool.length)]; } while (s.pool.length > 1 && cur === last);
+      last = cur; startAt = performance.now(); wait = false; judgeAt = 0; votes = [0, 0]; lastChroma = null;
+      $('dn').textContent = shapeLabel(cur); $('dbox').innerHTML = chordSvg(cur, 140);
+      $('dc').textContent = `${k + 1} of ${s.count} · ${right} right`; $('m').className = 'msg'; $('m').textContent = 'Get the shape ready, then one strum.';
+    }
+    function mark(ok) {
+      wait = true; k++;
+      if (ok) right++;
+      else {
+        const guess = lastChroma ? G.classifyChord(lastChroma, ALL_SHAPES).best : null, h = lastChroma ? (G.chordHints(cur, lastChroma)[0] || '') : '';
+        misses.push({ want: cur, got: guess }); if (h) cue(h);
+        $('m').className = 'msg bad'; $('m').textContent = lastChroma ? `✗ That sounded like ${shapeLabel(guess)}. ${h}` : '✗ Too slow: get the shape ready, then one strum.';
+      }
+      if (ok) { $('m').className = 'msg ok'; $('m').textContent = '✓'; }
+      $('dc').textContent = `${k} of ${s.count} · ${right} right`;
+      setTimeout(pick, ok ? 700 : 2200);
+    }
+    function finish() {
+      step = null; const ok = right >= s.pass;
+      $('dn').textContent = ok ? '✓' : '…'; $('dbox').innerHTML = '';
+      $('m').className = 'msg ' + (ok ? 'ok' : 'bad'); $('m').textContent = `${right} of ${s.count} right. ${ok ? 'Passed!' : `You need ${s.pass}. Have another go.`}`;
+      if (ok) setTimeout(() => next(true, { right, count: s.count, chordMisses: misses }), 1300); else next(false, { right, count: s.count, chordMisses: misses });
+    }
+    step = {
+      strum(t) { if (wait || cur == null || judgeAt || t < startAt + 300) return; judgeAt = t; },
+      frame(now) {
+        if (wait || cur == null) return;
+        if (judgeAt) {
+          if (now >= judgeAt + 80 && EAR.loud && EAR.chroma) { lastChroma = EAR.chroma; votes[G.chordMatches(EAR.chroma, cur, ALL_SHAPES) ? 0 : 1]++; }
+          if (now >= judgeAt + 500) mark(votes[0] > 0 && votes[0] >= votes[1] * 0.6);
+        } else if (EAR.on && now - startAt > 15000) mark(false);
+      }
+    };
+    if (EAR.on) setTimeout(pick, 300);
+  },
+  changes(s, el) {
+    const A = s.a, B = s.b, pair = [A, B];
+    let count = 0, cur = null, cand = null, candT = 0, startAt = 0, endAt = 0, done = false;
+    el.innerHTML = `<h2>One-minute changes</h2><p class="say">${esc(shapeLabel(A))} ↔ ${esc(shapeLabel(B))}: switch back and forth. Every clean change counts. Goal: <b>${s.goal}</b>.</p>${need()}
+      <div class="row" style="justify-content:center;flex-wrap:nowrap"><div id="ca" style="flex:none">${chordSvg(A, 130)}</div><div id="cb" style="flex:none">${chordSvg(B, 130)}</div></div>
+      <div class="target"><div class="nt" id="cc">0</div><div class="wh" id="ct">Start with either chord: the minute starts with it.</div></div><div class="msg" id="m"></div>`;
+    wireListen();
+    const paint = () => { $('ca').style.opacity = cur === A ? 1 : 0.45; $('cb').style.opacity = cur === B ? 1 : 0.45; };
+    paint();
+    function finish() {
+      const ok = count >= s.goal;
+      $('ct').textContent = 'Time!'; $('m').className = 'msg ' + (ok ? 'ok' : 'bad');
+      $('m').textContent = `${count} changes. ${ok ? 'Goal reached!' : `The goal is ${s.goal}: do this every day and it climbs.`}`;
+      if (!ok) cue(`${count} of ${s.goal} changes between ${shapeLabel(A)} and ${shapeLabel(B)}. A daily minute of this is the fastest way up.`);
+      if (ok) setTimeout(() => next(true, { a: A, b: B, count, goal: s.goal }), 1500); else next(false, { a: A, b: B, count, goal: s.goal });
+    }
+    step = { frame(now) {
+      if (done) return;
+      if (startAt && now >= endAt) { done = true; step = null; finish(); return; }
+      if (startAt) $('ct').textContent = `${Math.ceil((endAt - now) / 1000)} seconds left`;
+      if (!EAR.loud || !EAR.chroma) return;
+      const r = G.classifyChord(EAR.chroma, pair), which = r.sims[r.best] >= 0.78 ? r.best : null;
+      if (!which) { cand = null; return; }
+      if (which !== cand) { cand = which; candT = now; return; }
+      if (now - candT >= 200 && which !== cur) {
+        if (cur) { count++; $('cc').textContent = count; } else { startAt = now; endAt = now + s.seconds * 1000; }
+        cur = which; paint();
+      }
+    } };
+  },
+  strum(s, el) {
+    const id = s.chord, ch = G.CHORDS[id];
+    el.innerHTML = `<h2>Strum ${esc(ch.label)}</h2><div class="row" style="flex-wrap:nowrap;align-items:center"><div style="flex:none">${chordSvg(id, 104)}</div>
+      <p style="flex:1">Strum on each arrow as it reaches the line: <b>↓</b> down, <b>↑</b> up. One bar of clicks first, then ${s.bars} bars. You need <b>${s.pass}%</b>.</p></div>${need()}
+      <canvas id="sl" style="width:100%;height:120px;display:block;background:#10110e;border-radius:6px"></canvas><div class="msg" id="m"></div><button class="go" id="sgo">▶ Start</button>`;
+    wireListen();
+    $('sgo').onclick = async () => { if (!(await startEar())) return; $('sgo').remove(); run(); };
+    function run() {
+      const a = audio(), beat = 60 / s.bpm, six = beat / 4, barDur = beat * 4, t0 = a.currentTime + 0.6, start = t0 + barDur;
+      // soft sine clicks with a gentle start: the strum finder ignores their pitch, so the phone doesn't count them as strums
+      for (let i = 0; i < (s.bars + 1) * 4; i++) { const o = a.createOscillator(), gg = a.createGain(), tt = t0 + i * beat; o.frequency.value = i % 4 ? 1175 : 1760;
+        gg.gain.setValueAtTime(0.0001, tt); gg.gain.linearRampToValueAtTime(0.18, tt + 0.012); gg.gain.exponentialRampToValueAtTime(0.0001, tt + 0.09);
+        o.connect(gg).connect(a.destination); o.start(tt); o.stop(tt + 0.1); }
+      const exp = []; STRUM_PLAN = exp;
+      for (let b = 0; b < s.bars; b++) for (let i = 0; i < 16; i++) { const c = s.pattern[i]; if (c === 'D' || c === 'U') exp.push({ t: start + b * barDur + i * six, dir: c }); }
+      const heard = [], cvs = $('sl'), gx = cvs.getContext('2d');
+      const fit = () => { const r = cvs.getBoundingClientRect(), d = window.devicePixelRatio || 1; cvs.width = r.width * d; cvs.height = r.height * d; gx.setTransform(d, 0, 0, d, 0, 0); };
+      fit();
+      let fin = false;
+      step = {
+        strum(now) { heard.push({ t: a.currentTime - (performance.now() - now) / 1000 - delay(), clean: false, checkAt: now + 120 }); },
+        frame(now) { heard.forEach(h => { if (h.checkAt && now >= h.checkAt) { h.checkAt = 0; h.clean = !!(EAR.loud && EAR.chroma && G.chordMatches(EAR.chroma, id, ALL_SHAPES)); if (!h.clean && EAR.chroma) h.hint = G.chordHints(id, EAR.chroma)[0]; } }); },
+        stop() { fin = true; }
+      };
+      const end = start + s.bars * barDur + 0.4;
+      (function loop() {
+        if (fin) return;
+        const W = cvs.clientWidth, Hh = cvs.clientHeight, t = a.currentTime - ((a.outputLatency || a.baseLatency) || 0.03), hitX = 54, pxs = (W - hitX) / 2.4;
+        gx.fillStyle = '#10110e'; gx.fillRect(0, 0, W, Hh);
+        gx.strokeStyle = '#d9773a'; gx.lineWidth = 4; gx.beginPath(); gx.moveTo(hitX, 8); gx.lineTo(hitX, Hh - 8); gx.stroke();
+        for (let i = 0; i < (s.bars + 1) * 4; i++) { const x = hitX + (t0 + i * beat - t) * pxs; if (x < 0 || x > W) continue; gx.strokeStyle = i % 4 ? 'rgba(233,225,204,.12)' : 'rgba(233,225,204,.3)'; gx.lineWidth = 1; gx.beginPath(); gx.moveTo(x, 10); gx.lineTo(x, Hh - 10); gx.stroke(); }
+        exp.forEach(e => { const x = hitX + (e.t - t) * pxs; if (x < -20 || x > W + 20) return;
+          const got = heard.some(h => Math.abs(h.t - e.t) <= 0.13), past = e.t < t - 0.15;
+          gx.fillStyle = got ? '#4a9b8e' : past ? '#b8503e' : '#e9e1cc'; gx.font = `bold ${e.dir === 'D' ? 34 : 28}px Georgia, serif`; gx.textAlign = 'center'; gx.textBaseline = 'middle';
+          gx.fillText(e.dir === 'D' ? '↓' : '↑', x, Hh / 2); });
+        if (t < start) { gx.fillStyle = '#d9773a'; gx.font = 'bold 22px Georgia, serif'; gx.textAlign = 'right'; gx.fillText(String(Math.min(4, Math.max(1, Math.floor((t - t0) / beat) + 1))), W - 12, 22); }
+        if (a.currentTime > end) return done();
+        requestAnimationFrame(loop);
+      })();
+      function done() {
+        fin = true; step = null;
+        const r = G.scoreStrums(exp.map(e => e.t), heard, 0.13), ok = r.score >= s.pass;
+        const hint = heard.map(h => h.hint).filter(Boolean)[0];
+        $('m').className = 'msg ' + (ok ? 'ok' : 'bad');
+        $('m').textContent = `${r.score}%: ${r.hits} of ${exp.length} strums in time${r.hits > r.clean ? `, ${r.hits - r.clean} of them not quite ${ch.label}` : ''}. ${ok ? 'Passed!' : `You need ${s.pass}%.`}`;
+        if (!ok) cue(r.hits < exp.length * 0.6 ? 'Strums are missing the beat: count out loud with the clicks and keep the arm swinging.' : (hint || `The strums are in time; the ${ch.label} shape needs to ring cleaner.`));
+        if (ok) setTimeout(() => next(true, { chord: id, score: r.score, hits: r.hits, of: exp.length }), 1400); else next(false, { chord: id, score: r.score, hits: r.hits, of: exp.length });
+      }
+    }
+  },
+  chordSong(s, el) {
+    const so = songOf(s.song), shapes = Array.from(new Set(G.chordBlocks(FluteSongs.chordTimeline(so)).map(b => b.shape).filter(Boolean)));
+    el.innerHTML = `<h2>${esc(so.label)}</h2><div class="row" style="justify-content:center">${shapes.map(x => `<div style="flex:none">${chordSvg(x, 96)}</div>`).join('')}</div>
+      <p>${s.mode === 'wait' ? '<b>Wait for me:</b> each chord waits until you play it.' : `<b>Play along</b>${s.speed < 1 ? ', a bit slower' : ''}: change chords as each block reaches the line, and keep strumming. You need <b>${s.pass}%</b>.`}</p>${need()}
+      <button class="go" id="sg">▶ Start</button><button class="alt" id="hear">🎧 Hear it first</button>`;
+    wireListen();
+    $('sg').onclick = async () => { if (!EAR.on && !(await startEar())) return; playSong(Object.assign({ chords: true }, s), r => renderStepResult(el, s, r, s.mode === 'wait' ? r.finished : r.score >= s.pass)); };
+    $('hear').onclick = () => playSong(Object.assign({ chords: true }, s, { mode: 'along', speed: 1, listen: true }), () => renderStep());
   }
 };
 function renderStepResult(el, s, r, ok) {
-  el.innerHTML = `<h2>${esc(FluteSongs.byId(s.song).label)}</h2><div class="stars">${r.quit ? '' : ok ? '✓' : ''}</div>
-    <p style="text-align:center;font-size:20px">${r.quit ? 'Stopped.' : s.mode === 'wait' ? `Played all ${r.notes} notes.` : `${r.score}%`}</p>
+  el.innerHTML = `<h2>${esc(songOf(s.song).label)}</h2><div class="stars">${r.quit ? '' : ok ? '✓' : ''}</div>
+    <p style="text-align:center;font-size:20px">${r.quit ? 'Stopped.' : s.mode === 'wait' ? `Played all ${r.notes} ${r.chords ? 'chords' : 'notes'}.` : `${r.score}%`}</p>
     ${s.mode !== 'wait' && !r.quit ? `<p style="text-align:center" class="dim">Perfect ${r.counts.perfect} · Good ${r.counts.good} · Missed ${r.counts.miss}</p>` : ''}`;
-  if (r.misses && r.misses.length) { const n = {}; r.misses.forEach(m => { n[m] = (n[m] || 0) + 1; }); const [m, k] = Object.entries(n).sort((a, b) => b[1] - a[1])[0]; if (k > 1) cue(`In the song, ${G.nameOf(+m)} (${G.where(+m)}) was missed ${k} times: practise just that note a few times.`); }
+  if (r.misses && r.misses.length) { const n = {}; r.misses.forEach(m => { n[m] = (n[m] || 0) + 1; }); const [m, k] = Object.entries(n).sort((a, b) => b[1] - a[1])[0]; if (k > 1) cue(G.CHORDS[m] ? `In the song, ${shapeLabel(m)} was missed ${k} times: practise changing into it on its own.` : `In the song, ${G.nameOf(+m)} (${G.where(+m)}) was missed ${k} times: practise just that note a few times.`); }
   if (ok && !r.quit) { el.insertAdjacentHTML('beforeend', `<button class="go" id="ok">Next</button>`); $('ok').onclick = () => next(true, { song: s.song, mode: s.mode, score: r.score, misses: r.misses }); }
   else next(false, { song: s.song, mode: s.mode, score: r.score, quit: !!r.quit, misses: r.misses });
 }
@@ -651,11 +840,12 @@ async function calibrate() {
 }
 
 // ── songs: the tune as guitar tab, sliding toward the line ──
-let GAME = null;
+let GAME = null, STRUM_PLAN = null;
 const cv = $('cv'), g = cv.getContext('2d');
 function size() { const r = cv.getBoundingClientRect(), d = window.devicePixelRatio || 1; cv.width = r.width * d; cv.height = r.height * d; g.setTransform(d, 0, 0, d, 0, 0); }
 const view = () => ({ tracks: Project.tracks(), bars: Project.songBars(), stateAt: (t, b) => Project.songStateAt(t, b), isKit: () => false });
 async function playSong(s, done) {
+  if (s.chords) return playChords(s, done);
   const a = audio();
   const song = FluteSongs.byId(s.song), T = G.fitTransposition(FluteSongs.tuneMidis(song));
   if (Transport.isPlaying) Transport.stop();
@@ -679,11 +869,38 @@ async function playSong(s, done) {
     fl: fl ? { notes: fl, judge: FluteChart.createJudge(fl, { tolerance: 60 }), counts: { perfect: 0, good: 0, miss: 0 }, lanes: FluteChart.lanes(fl) } : null };
   $('game').hidden = false; size(); requestAnimationFrame(frame);
 }
+// Chord songs: the song's chords slide to the line as blocks; she strums them. The tune plays softly (or the flute plays it,
+// in the family band); the piano's chords are off, because she is the chords.
+async function playChords(s, done) {
+  const a = audio(), song = songOf(s.song);
+  if (Transport.isPlaying) Transport.stop();
+  Project.restore(Templates.fromSpec(FluteSongs.bookSpec(song, { transpose: -12, lead: { name: 'Tune', instrument: 'real-piano' }, beat: song.beat })));
+  await Promise.race([Samples.preloadFor(Project.tracks()), new Promise(r => setTimeout(r, 6000))]);
+  Project.setBpm(song.bpm * (s.speed || 1)); Project.setMode && Project.setMode('song');
+  const sp = 60 / Project.bpm() / 4, wait = s.mode === 'wait' && !s.listen;
+  const blocks = G.chordBlocks(FluteSongs.chordTimeline(song)).map(b => Object.assign(b, { step: b.s }));
+  const tune = s.band ? FluteChart.melody(view(), 'Tune') : [];
+  Project.tracks().forEach(t => { const m = Mixer.get(t.id); if (!m) return;
+    if (s.listen) return;
+    if (/^Chords/.test(t.name)) Mixer.setMuted(t.id, true);
+    else if (/^Tune/.test(t.name)) { if (s.band) Mixer.setMuted(t.id, true); else Mixer.setVolume(t.id, m.volume * 0.4); }
+    else Mixer.setVolume(t.id, m.volume * 0.55); });
+  const lead = 3, t0 = wait ? 0 : a.currentTime + lead;
+  blocks.forEach(b => { b.t = t0 + b.s * sp; b.d = b.len * sp; });
+  if (!wait) { Transport.stop(); Transport.seekTo(0); Transport.play(t0); }
+  const fl = tune.length ? tune.map(n => ({ t: t0 + n.step * sp, d: n.len * sp, pc: ((n.midi % 12) + 12) % 12, step: n.step, midi: n.midi })) : null;
+  const last = blocks[blocks.length - 1];
+  GAME = { s, song, chordMode: true, notes: blocks, sp, t0, wait, listen: !!s.listen, done, judge: G.createChordJudge(blocks, ALL_SHAPES),
+    end: wait ? last.t + last.d + 0.8 : t0 + Project.songBars() * 16 * sp + 0.6, clock: wait ? blocks[0].t - lead : 0, waiting: null,
+    counts: { perfect: 0, good: 0, miss: 0 }, word: null, last: performance.now(), paused: false,
+    fl: fl ? { notes: fl, judge: FluteChart.createJudge(fl, { tolerance: 60 }), counts: { perfect: 0, good: 0, miss: 0 }, lanes: FluteChart.lanes(fl) } : null };
+  $('game').hidden = false; size(); requestAnimationFrame(frame);
+}
 function gameHeard(f, dt, now) {
   const G2 = GAME; if (!G2 || G2.paused || G2.listen) return;
   if (G2.wait) return;                                           // wait mode reads EAR directly each frame
   const jt = ac.currentTime - (performance.now() - now) / 1000 - delay();   // the moment it was played, as the clicks measured
-  G2.judge.frame(jt, f, dt);
+  if (G2.chordMode) G2.judge.frame(jt, EAR.chroma, EAR.loud, dt); else G2.judge.frame(jt, f, dt);
 }
 function rate(n) {
   GAME.counts[n.res]++;
@@ -695,13 +912,17 @@ function frame() {
   if (!S.paused) {
     if (S.wait) {
       if (S.waiting) {
-        const n = S.waiting, ok = EAR.f && G.sameNote(EAR.midi, n.midi) && now - EAR.at < 300;
-        if (!ok && EAR.f && now - n.waitAt > 4000 && !n.cued) { n.cued = true; cue(G.coachCue(n.midi, EAR.midi)); }
+        const n = S.waiting, fresh = now - EAR.at < 300;
+        const ok = S.chordMode ? (fresh && EAR.loud && EAR.chroma && G.chordMatches(EAR.chroma, n.shape, ALL_SHAPES)) : (EAR.f && G.sameNote(EAR.midi, n.midi) && fresh);
+        if (!ok && now - n.waitAt > 4000 && !n.cued) {
+          if (S.chordMode && EAR.loud && EAR.chroma) { n.cued = true; cue(G.chordHints(n.shape, EAR.chroma)[0] || `Waiting for ${shapeLabel(n.shape)}: check the shape against the picture.`); }
+          else if (!S.chordMode && EAR.f) { n.cued = true; cue(G.coachCue(n.midi, EAR.midi)); }
+        }
         n.on = !!ok; n.got = ok ? n.got + dt : Math.max(0, n.got - dt * 0.5);
-        if (n.got >= 0.15) { n.res = 'perfect'; n.on = false; rate(n); S.waiting = null; }
+        if (n.got >= (S.chordMode ? 0.3 : 0.15)) { n.res = 'perfect'; n.on = false; rate(n); S.waiting = null; }
       } else {
         S.clock += dt;
-        const n = S.notes.find(x => !x.res);
+        const n = S.notes.find(x => !x.res && (!S.chordMode || x.shape));
         if (n && S.clock >= n.t) { S.clock = n.t; S.waiting = n; n.got = 0; n.waitAt = now; }
       }
       if (S.clock > S.end) return endSong();
@@ -717,9 +938,11 @@ function endSong(quit) {
   const S = GAME; Transport.stop();
   if (!S.wait && !S.listen && !quit) { S.judge.settle(Infinity).forEach(rate); if (S.fl) S.fl.judge.settle(Infinity).forEach(n => S.fl.counts[n.res]++); }
   GAME = null; $('game').hidden = true;
-  const n = S.notes.length, c = S.counts, score = Math.round(((c.perfect + c.good * 0.5) / n) * 100);
-  const flr = S.fl ? { counts: S.fl.counts, score: Math.round(((S.fl.counts.perfect + S.fl.counts.good * 0.5) / n) * 100) } : null;
-  S.done({ fl: flr, score, counts: c, notes: n, finished: !quit && (S.wait ? S.notes.every(x => x.res) : true), quit: !!quit, misses: S.notes.filter(x => x.res === 'miss').map(x => x.midi) });
+  const pool = S.chordMode ? S.notes.filter(b => b.shape) : S.notes, n = pool.length || 1, c = S.counts, score = Math.round(((c.perfect + c.good * 0.5) / n) * 100);
+  const fn = S.fl ? S.fl.notes.length || 1 : 1;
+  const flr = S.fl ? { counts: S.fl.counts, score: Math.round(((S.fl.counts.perfect + S.fl.counts.good * 0.5) / fn) * 100) } : null;
+  S.done({ fl: flr, score, counts: c, notes: pool.length, chords: !!S.chordMode, finished: !quit && (S.wait ? pool.every(x => x.res) : true), quit: !!quit,
+    misses: pool.filter(x => x.res === 'miss').map(x => S.chordMode ? x.shape : x.midi) });
 }
 $('gPause').onclick = () => {
   const S = GAME; if (!S) return;
@@ -733,13 +956,15 @@ function resumeAlong(S) {
   let i = S.notes.findIndex(n => n.step >= from); if (i < 0) i = S.notes.length;
   S.notes.forEach((n, k) => { if (k >= i && n.res) S.counts[n.res]--; });
   S.judge.restartFrom(i);
-  if (S.fl) { S.fl.notes.forEach(n => { n.t += shift; }); S.fl.notes.forEach((n, k) => { if (k >= i && n.res) S.fl.counts[n.res]--; }); S.fl.judge.restartFrom(i); }
+  if (S.fl) { let j = S.fl.notes.findIndex(n => n.step >= from); if (j < 0) j = S.fl.notes.length;
+    S.fl.notes.forEach(n => { n.t += shift; }); S.fl.notes.forEach((n, k) => { if (k >= j && n.res) S.fl.counts[n.res]--; }); S.fl.judge.restartFrom(j); }
   Transport.play(at);
 }
 function rr(x, y, w, h, r) { g.beginPath(); g.moveTo(x + r, y); g.arcTo(x + w, y, x + w, y + h, r); g.arcTo(x + w, y + h, x, y + h, r); g.arcTo(x, y + h, x, y, r); g.arcTo(x, y, x + w, y, r); g.closePath(); }
 function draw() {
   const S = GAME, W = cv.clientWidth, H = cv.clientHeight, t = S.paused ? S.pausedAt - (S.wait ? 0 : 0) : S.wait ? S.clock : ac.currentTime - ((ac.outputLatency || ac.baseLatency) || 0.03);
   g.fillStyle = '#10110e'; g.fillRect(0, 0, W, H);
+  if (S.chordMode) return drawChords(S, t, W, H);
   const band = !!S.fl, top = band ? 78 : Math.max(90, H * 0.22), sp = band ? Math.min(30, (H * 0.5 - 78) / 5) : Math.min(46, (H - top - 120) / 5), hitX = Math.max(70, W * 0.18), look = W < 500 ? 2.6 : 3.4, pxs = (W - hitX) / look;
   const yOf = s => top + (5 - s) * sp;
   for (let s = 0; s < 6; s++) { g.strokeStyle = 'rgba(216,207,182,.55)'; g.lineWidth = 1 + (5 - s) * 0.5; g.beginPath(); g.moveTo(32, yOf(s)); g.lineTo(W, yOf(s)); g.stroke();
@@ -772,6 +997,56 @@ function draw() {
   if (band) drawFluteStrip(S, t, hitX, pxs, yOf(0) + 74, W, H);
   if (S.word && performance.now() - S.word.at < 600) { g.textAlign = 'center'; g.fillStyle = S.word.col; g.font = 'bold 26px Georgia, serif'; g.fillText(S.word.text, W / 2, top - 60); }
   if (!S.wait && t < S.notes[0].t && S.notes[0].t - t < 3.2) { g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillStyle = '#e9e1cc'; g.font = `bold ${Math.round(H * 0.12)}px Georgia, serif`; g.fillText(String(Math.ceil(S.notes[0].t - t)), W / 2, H * 0.78); }
+  if (S.paused) { g.fillStyle = 'rgba(0,0,0,.55)'; g.fillRect(0, 0, W, H); g.fillStyle = '#e9e1cc'; g.textAlign = 'center'; g.font = '20px Georgia, serif'; g.fillText('Paused. Tap Quit to stop, or wait to carry on.', W / 2, H / 2); }
+}
+// Chord songs: one lane of chord blocks sliding to the line, the chord to play now / next with its box underneath.
+const CHCOL = { easyC: '#d0563f', easyG: '#3fa39b', easyG7: '#4a8fb0', Em: '#9a6fc8', Am: '#6f6fc8', E: '#d8c64a', D: '#e0943a', A: '#6fae4a' };
+function drawChordBox(x, y, w, id) {
+  const ch = G.CHORDS[id]; if (!ch) return;
+  const h = w * 1.15, x0 = x + w * 0.12, x1 = x + w * 0.88, y0 = y + h * 0.16, fh = (h * 0.8) / 4, sx = (x1 - x0) / 5, X = s2 => P.lefty ? x1 - s2 * sx : x0 + s2 * sx;
+  g.strokeStyle = '#e9e1cc'; g.lineWidth = 3; g.beginPath(); g.moveTo(x0, y0); g.lineTo(x1, y0); g.stroke();
+  g.strokeStyle = '#9b957f'; g.lineWidth = 1; for (let f = 1; f <= 4; f++) { g.beginPath(); g.moveTo(x0, y0 + f * fh); g.lineTo(x1, y0 + f * fh); g.stroke(); }
+  for (let s2 = 0; s2 < 6; s2++) {
+    const xx = X(s2), f = ch.frets[s2];
+    g.strokeStyle = '#d8cfb6'; g.lineWidth = 1 + (5 - s2) * 0.3; g.beginPath(); g.moveTo(xx, y0); g.lineTo(xx, y0 + 4 * fh); g.stroke();
+    g.textAlign = 'center'; g.textBaseline = 'middle';
+    if (f < 0) { g.fillStyle = '#b8503e'; g.font = `bold ${Math.round(w * 0.1)}px Georgia`; g.fillText('×', xx, y0 - w * 0.06); }
+    else if (f === 0) { g.strokeStyle = '#e9e1cc'; g.lineWidth = 1.5; g.beginPath(); g.arc(xx, y0 - w * 0.06, w * 0.03, 0, 7); g.stroke(); }
+    else { const cy = y0 + (f - 0.5) * fh; g.fillStyle = SCOL[s2]; g.beginPath(); g.arc(xx, cy, w * 0.05, 0, 7); g.fill(); g.fillStyle = '#10110e'; g.font = `bold ${Math.round(w * 0.075)}px Georgia`; g.fillText(String(ch.fingers[s2]), xx, cy + 1); }
+  }
+}
+function drawChords(S, t, W, H) {
+  const band = !!S.fl, hitX = Math.max(70, W * 0.18), look = W < 500 ? 3.2 : 4.2, pxs = (W - hitX) / look;
+  const laneY = band ? 92 : Math.max(110, H * 0.24), laneH = band ? 64 : 84;
+  g.strokeStyle = 'rgba(233,225,204,.12)'; g.lineWidth = 1;
+  const beatDur = S.sp * 4; for (let k = Math.max(0, Math.ceil((t - S.t0 - 1) / beatDur)); ; k++) { const x = hitX + (S.t0 + k * beatDur - t) * pxs; if (x > W) break; if (x < hitX - 60) continue; g.beginPath(); g.moveTo(x, laneY + laneH - 12); g.lineTo(x, laneY + laneH + (k % 4 ? 0 : 6)); g.stroke(); }
+  let now = null, next = null;
+  for (const b of S.notes) {
+    const x = hitX + (b.t - t) * pxs, xe = hitX + (b.t + b.d - t) * pxs; if (x > W + 40) break; if (xe < 0) continue;
+    if (b.t <= t && t < b.t + b.d) now = b; else if (!next && b.t > t) next = b;
+    const col = b.shape ? CHCOL[b.shape] : '#4a4740', done = b.res === 'perfect' || b.res === 'good', miss = b.res === 'miss';
+    g.globalAlpha = miss ? 0.3 : done ? 0.4 : 0.9; g.fillStyle = miss ? '#4a3a33' : col; rr(Math.max(x, 2), laneY, Math.max(4, xe - Math.max(x, 2) - 4), laneH, 10); g.fill(); g.globalAlpha = 1;
+    if (b.on) { g.strokeStyle = '#e9e1cc'; g.lineWidth = 3; rr(Math.max(x, 2), laneY, Math.max(4, xe - Math.max(x, 2) - 4), laneH, 10); g.stroke(); }
+    g.fillStyle = '#10110e'; g.font = `bold ${band ? 22 : 28}px Georgia, serif`; g.textAlign = 'left'; g.textBaseline = 'middle';
+    if (xe - x > 30) g.fillText(b.shape ? G.CHORDS[b.shape].name : b.chord + ' (listen)', Math.max(x, 2) + 10, laneY + laneH / 2);
+  }
+  g.strokeStyle = '#d9773a'; g.lineWidth = 4; g.beginPath(); g.moveTo(hitX, laneY - 12); g.lineTo(hitX, laneY + laneH + 12); g.stroke();
+  if (EAR.loud && EAR.chroma && performance.now() - EAR.at < 300) { const r = G.classifyChord(EAR.chroma, ALL_SHAPES); if (r.sims[r.best] > 0.7) { g.fillStyle = '#e9e1cc'; g.font = '15px "Courier New", monospace'; g.textAlign = 'left'; g.textBaseline = 'top'; g.fillText('hearing ' + G.CHORDS[r.best].name, hitX + 8, laneY + laneH + 10); } }
+  // words: the song, the counts; the chord now and next, with boxes
+  g.textAlign = 'left'; g.textBaseline = 'top'; g.fillStyle = '#e9e1cc'; g.font = 'bold 18px Georgia, serif';
+  g.fillText(S.song.label.slice(0, 34), 14, Math.max(12, H * 0.03));
+  const pool = S.notes.filter(b => b.shape), resd = pool.filter(b => b.res).length;
+  g.font = '15px "Courier New", monospace'; g.fillStyle = '#9b957f';
+  g.fillText(S.listen ? 'Just listening' : `${resd} of ${pool.length} chords · ${S.counts.perfect + S.counts.good} hit`, 14, Math.max(12, H * 0.03) + 26);
+  const boxW = band ? 74 : Math.min(120, W * 0.28), by = laneY + laneH + 34;
+  const show = [[S.waiting || (now && now.shape && !now.res ? now : null), S.waiting ? 'Play' : 'Now'], [next && next.shape ? next : null, 'Next']];
+  show.forEach(([b, word], i) => { if (!b) return; const x = 14 + i * (boxW + 40);
+    g.fillStyle = '#9b957f'; g.font = '14px "Courier New", monospace'; g.textAlign = 'left'; g.textBaseline = 'top'; g.fillText(word + ': ' + G.CHORDS[b.shape].label, x, by);
+    drawChordBox(x, by + 18, boxW, b.shape); });
+  if (band) drawFluteStrip(S, t, hitX, pxs, Math.max(by + boxW * 1.2 + 40, H * 0.58), W, H);
+  if (S.word && performance.now() - S.word.at < 600) { g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillStyle = S.word.col; g.font = 'bold 26px Georgia, serif'; g.fillText(S.word.text, W / 2, laneY - 30); }
+  const first = pool[0];
+  if (!S.wait && first && t < first.t && first.t - t < 3.2) { g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillStyle = '#e9e1cc'; g.font = `bold ${Math.round(Math.min(H * 0.09, 64))}px Georgia, serif`; g.fillText(String(Math.ceil(first.t - t)), Math.min(W - 40, hitX + 90), laneY - Math.min(H * 0.06, 40)); }
   if (S.paused) { g.fillStyle = 'rgba(0,0,0,.55)'; g.fillRect(0, 0, W, H); g.fillStyle = '#e9e1cc'; g.textAlign = 'center'; g.font = '20px Georgia, serif'; g.fillText('Paused. Tap Quit to stop, or wait to carry on.', W / 2, H / 2); }
 }
 // the flute's lane strip (family band): one row per note name in the song, the gems show the note name
@@ -831,7 +1106,9 @@ async function tvSetup() {
 }
 
 // For checking from a test: what an ear would hear, without a microphone.
-window.GuitarApp = { feed: (f, rms) => { EAR.on = true; hear(performance.now(), f, rms == null ? 0.2 : rms); }, P: () => P, game: () => GAME, lesson: () => LES, openLesson, home, delay, room: () => ROOM, cues: () => CUES, bandList };
+window.GuitarApp = { feed: (f, rms) => { EAR.on = true; hear(performance.now(), f, rms == null ? 0.2 : rms); },
+  strumPlan: () => STRUM_PLAN,
+  feedChroma: (chroma, rms, flux) => { EAR.on = true; hear(performance.now(), 0, rms == null ? 0.2 : rms, { chroma, flux: flux || 0 }); }, P: () => P, game: () => GAME, lesson: () => LES, openLesson, home, delay, room: () => ROOM, cues: () => CUES, bandList };
 (async () => { await load(); if (TV) await tvSetup(); home(); paintEar(); })();
 }
 </script>
