@@ -98,6 +98,13 @@ stays the same on that TV, so the phone remembers it.
 
 ## 5. Flute Hero (play your real flute; added 14 Dec 2026)
 
+**On a phone by itself (15 Dec 2026):** Rhythm Shop home page → **Flute Hero** (or `/tv-flute.html`). The phone
+shows the game AND listens: tap **🎤 Start listening** (or just tap a song; it asks for the microphone the first
+time). Prop the phone on the music stand, screen facing you, sound on. Songs, settings, *Tune to my flute*,
+*Line up my timing* and best scores are the same ones the TV uses. Tap the game to pause. Upright, the score and
+the fingering sit across the top and the lanes fill the screen below. (Inside the StudioView app, or with `?tv=1`,
+the page stays the TV version; `?phone=1` forces the phone version.)
+
 Like Guitar Hero, but the controller is your flute. The song's tune falls toward you, one lane per
 note (C red up to B violet, the same colours in every song). Each note is a gem with a tail as long
 as you hold it. On the right is **Now / Next** with the fingering picture, and what the mic hears

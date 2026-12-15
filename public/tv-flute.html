@@ -4,6 +4,16 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Flute Hero</title>
+<script>
+// On a phone (Dec 2026, Brian: "I can't do it on my phone"): the same game, laid out for a tall screen, and the phone
+// listens with its own microphone. Inside the StudioView TV app, or with ?tv=1, it stays the TV page.
+(function () {
+  var q = location.search, tv = /[?&]tv=1/.test(q) || !!window.StudioViewApp;
+  // a touch screen that is small, or a narrow window (a TV's own browser is neither: no touch, and 960 wide)
+  var phone = /[?&]phone=1/.test(q) || (!tv && (matchMedia('(max-width: 760px)').matches || (matchMedia('(pointer: coarse)').matches && Math.min(screen.width, screen.height) < 700)));
+  if (phone) document.documentElement.classList.add('phone');
+})();
+</script>
 <link rel="stylesheet" href="css/base.css">
 <link rel="stylesheet" href="css/tv-more.css">
 <style>
@@ -41,6 +51,26 @@ body.mt { --wc: #c0607a; }
 .tune svg { width: 24rem; height: auto; display: block; }
 .bar { height: .8rem; background: var(--bg2); border-radius: .4rem; overflow: hidden; } .bar i { display: block; height: 100%; width: 0; background: var(--teal); }
 .tlist { font-size: 1.05rem; line-height: 1.55; } .tlist b { color: var(--amber); font-weight: normal; }
+/* ── phone ── */
+html.phone { font-size: 16px; }
+html.phone body.mt.full { height: auto; min-height: 100vh; overflow: auto; padding: max(12px, env(safe-area-inset-top)) 14px max(18px, env(safe-area-inset-bottom)); }
+html.phone .tv-only { display: none !important; }
+html.phone .mt-top { gap: .4rem .8rem; } html.phone .mt-brand { font-size: 1.15rem; } html.phone .mt-title { font-size: 1.1rem; }
+html.phone .live { width: 100%; font-size: .95rem; }
+html.phone .pick { display: flex; flex-direction: column; gap: 1rem; height: auto; }
+html.phone .conn { order: 1; overflow: visible; } html.phone .songs { order: 2; overflow: visible; grid-template-columns: 1fr; padding: 0; }
+html.phone .opts { order: 3; overflow: visible; padding: 0; }
+html.phone .opts::before { content: 'Settings'; font-family: Georgia, serif; color: var(--amber); font-size: 1.15rem; margin-top: .4rem; }
+html.phone .mt button { letter-spacing: .5px; min-height: 48px; font-size: 1rem; }
+html.phone .songs button small, html.phone .parts small { text-transform: none; letter-spacing: 0; font-size: .85rem; }
+html.phone .heard { font-size: 1rem; }
+html.phone #localMic { background: var(--amber); color: var(--bg2); border-color: var(--amber); font-weight: bold; font-size: 1.1rem; }
+html.phone #localMic.on { background: var(--bg2); color: var(--paper); border-color: var(--dim); font-weight: normal; font-size: 1rem; }
+html.phone .mt-box { max-width: 94vw; padding: 1rem 1.1rem; }
+html.phone .parts { grid-template-columns: 1fr; }
+html.phone .tune { min-width: 0; grid-template-columns: 1fr; } html.phone .tune svg { width: 100%; } html.phone .tune .nm { font-size: 3.4rem; }
+html.phone .res .big { font-size: 2.2rem; }
+html.phone .mt-help { display: none; }
 </style>
 </head>
 <body class="mt full">
@@ -48,10 +78,11 @@ body.mt { --wc: #c0607a; }
 <main class="mt-main">
   <div class="pick">
     <div class="conn">
-      <div class="dim">Your phone is the microphone. On the phone open the address (or scan the square) and type</div>
-      <div class="code" id="code">····</div>
-      <div><span class="url" id="url"></span></div>
-      <div class="qr" id="qr" aria-label="Scan to open the phone microphone page"></div>
+      <div class="dim tv-only">Your phone is the microphone. On the phone open the address (or scan the square) and type</div>
+      <div class="code tv-only" id="code">····</div>
+      <div class="tv-only"><span class="url" id="url"></span></div>
+      <div class="qr tv-only" id="qr" aria-label="Scan to open the phone microphone page"></div>
+      <div class="dim phone-only" hidden>This phone listens to your flute. Prop it up near you (on the music stand), screen facing you, sound on.</div>
       <div class="heard" id="heard">Play a note: it shows here.</div>
       <button class="f" id="localMic" hidden>Use this device's microphone instead</button>
     </div>
@@ -91,6 +122,10 @@ body.mt { --wc: #c0607a; }
 <script>
 {
 const $ = id => document.getElementById(id);
+const PHONE = document.documentElement.classList.contains('phone');
+if (PHONE) document.querySelectorAll('.phone-only').forEach(e => e.hidden = false);
+const HOME = PHONE ? 'index.html' : 'tv-more.html';
+const EARNAME = PHONE ? 'the microphone' : 'the phone';
 const NAME = ['C', 'C♯', 'D', 'E♭', 'E', 'F', 'F♯', 'G', 'A♭', 'A', 'B♭', 'B'];
 const SHARP = ['C', 'C#', 'D', 'D#', 'E', 'F', 'F#', 'G', 'G#', 'A', 'A#', 'B'];
 // One colour per note name, the same in every song (red C up to violet B), so a colour comes to mean a note.
@@ -159,7 +194,7 @@ function paintEar() {
   const now = performance.now();
   if (now - EAR.countAt > 1000) { EAR.rate = EAR.count; EAR.count = 0; EAR.countAt = now; }
   const live = earLive();
-  $('live').textContent = live ? `Listening: ${EAR.src === 'local' ? 'this device' : 'your phone'}` : 'Phone not listening yet';
+  $('live').textContent = live ? `Listening: ${EAR.src === 'local' ? (PHONE ? 'this phone' : 'this device') : 'your phone'}` : PHONE ? 'Not listening yet: tap Start listening' : 'Phone not listening yet';
   $('live').className = 'live ' + (live ? 'ok' : 'bad');
   if (!G) $('heard').innerHTML = !live ? 'Play a note: it shows here.' : EAR.f ? `Hearing <b>${NAME[FluteChart.nameOf(EAR.f).pc]}</b> ${tuneWord(FluteChart.nameOf(EAR.f).cents)}` : 'Listening… (quiet)';
 }
@@ -169,10 +204,12 @@ es.onmessage = e => { let d; try { d = JSON.parse(e.data); } catch (_) { return;
 setInterval(paintEar, 250);
 
 // This device's own microphone (a laptop, or a phone opening this page): same pitch finder as the phone page.
-let localMic = null;
-if (navigator.mediaDevices && navigator.mediaDevices.getUserMedia && !window.StudioViewApp) $('localMic').hidden = false;
-$('localMic').onclick = async () => {
-  if (localMic) { localMic.stop(); localMic = null; $('localMic').textContent = "Use this device's microphone instead"; return; }
+let localMic = null, wake = null;
+const MIC_ON = PHONE ? '🎤 Start listening' : "Use this device's microphone instead", MIC_OFF = PHONE ? 'Stop listening' : "Stop this device's microphone";
+if (navigator.mediaDevices && navigator.mediaDevices.getUserMedia && !window.StudioViewApp) { $('localMic').hidden = false; $('localMic').textContent = MIC_ON; }
+async function startLocalMic() {
+  if (localMic) return true;
+  ac = Synth808.ensureContext(); if (ac && ac.state === 'suspended') ac.resume();     // inside the tap, so the sound may start too
   const sm = PitchDetector.createSmoother(3);
   localMic = PitchDetector.createMicSource({ fftSize: 2048, onBuffer: (buf, rate) => {
     const r = PitchDetector.detectPitch(buf, rate, rate / 2400, rate / 240);
@@ -180,9 +217,17 @@ $('localMic').onclick = async () => {
     ingest([[epoch(), f, Math.min(1, r.rms / 0.14), +r.clarity.toFixed(2)]], 'local');
   } });
   const res = await localMic.start();
-  if (!res.ok) { tvToast(res.error, true); localMic = null; return; }
-  $('localMic').textContent = "Stop this device's microphone";
+  if (!res.ok) { tvToast(res.error, true); localMic = null; return false; }
+  $('localMic').textContent = MIC_OFF; $('localMic').classList.add('on');
+  try { localStorage.setItem('bhs.fh.mic', '1'); } catch (_) {}
+  if (PHONE) { try { wake = await navigator.wakeLock.request('screen'); } catch (_) { /* not offered */ } }
+  return true;
+}
+$('localMic').onclick = async () => {
+  if (localMic) { localMic.stop(); localMic = null; $('localMic').textContent = MIC_ON; $('localMic').classList.remove('on'); try { localStorage.removeItem('bhs.fh.mic'); } catch (_) {} if (wake) { wake.release().catch(() => {}); wake = null; } return; }
+  startLocalMic();
 };
+document.addEventListener('visibilitychange', async () => { if (PHONE && localMic && document.visibilityState === 'visible' && !wake) { try { wake = await navigator.wakeLock.request('screen'); } catch (_) {} } });
 
 // ── the menu ──
 function paintOpts() {
@@ -197,8 +242,8 @@ function paintOpts() {
   $('tuneb').onclick = tuneFlute;
   $('tuneb').onfocus = () => { $('hint').textContent = 'Not taking a note you played right? Stay quiet a moment, then hold each note it asks for. It learns your flute, mic and room (within limits: a wrong note still does not count).'; };
   $('cal').onclick = calibrate;
-  $('cal').onfocus = () => { $('hint').textContent = 'Play a short note on each of 8 clicks. The TV, the phone and the Wi-Fi each add a little delay; this measures it so notes are judged fairly.'; };
-  $('leave').onclick = () => { location.href = 'tv-more.html'; };
+  $('cal').onfocus = () => { $('hint').textContent = `Play a short note on each of 8 clicks. ${PHONE ? 'The phone' : 'The TV, the phone and the Wi-Fi each'} add a little delay; this measures it so notes are judged fairly.`; };
+  $('leave').onclick = () => { location.href = HOME; };
 }
 async function loadList() {
   let names = [];
@@ -252,6 +297,7 @@ async function loadSong(src) {
 const view = () => ({ tracks: Project.tracks(), bars: Project.songBars(), stateAt: (t, b) => Project.songStateAt(t, b), isKit: id => { try { return Instruments.isKit(id); } catch (_) { return false; } } });
 async function open(src, label) {
   try { sessionStorage.setItem('bhs.fh.last', srcKey(src)); } catch (_) {}
+  if (PHONE && !localMic && !earLive()) await startLocalMic();
   tvToast('Opening ' + (label || '').trim() + '…');
   try { await loadSong(src); } catch (e) { tvToast(e.message, true); return; }
   const parts = FluteChart.parts(view());
@@ -364,20 +410,25 @@ function drawFlute(x, y, w, pc, small) {
 function draw() {
   const W = cv.clientWidth, H = cv.clientHeight, t = G.paused ? G.pausedAt : gameTime();
   g.fillStyle = '#10110e'; g.fillRect(0, 0, W, H);
-  const side = opts.fing === 'show' ? W * 0.27 : W * 0.16;
-  const n = G.lanes.length, room = W - side - W * 0.2, lw = Math.min(room / n, W * 0.09), x0 = W * 0.2 + (room - lw * n) / 2;
-  const hitY = H * 0.8, look = { slow: 3.2, normal: 2.4, fast: 1.7 }[opts.look] * (opts.diff === 'easy' ? 1.15 : 1), pxs = hitY / look;
+  // a TV (wide): score on the left, lanes in the middle, the fingering on the right.
+  // a phone held upright (tall): score and fingering across the top, the lanes full width below.
+  const tall = H > W * 1.1, n = G.lanes.length;
+  const side = tall ? 0 : opts.fing === 'show' ? W * 0.27 : W * 0.16, top = tall ? Math.round(Math.min(H * 0.25, 200)) : 0;
+  const room = tall ? W * 0.94 : W - side - W * 0.2, lw = tall ? Math.min(room / n, W * 0.22) : Math.min(room / n, W * 0.09);
+  const x0 = tall ? (W - lw * n) / 2 : W * 0.2 + (room - lw * n) / 2;
+  const hitY = tall ? H * 0.8 : H * 0.8, look = { slow: 3.2, normal: 2.4, fast: 1.7 }[opts.look] * (opts.diff === 'easy' ? 1.15 : 1), pxs = (hitY - top) / look;
   const heardPc = earLive() && EAR.f ? FluteChart.nameOf(EAR.f) : null;
   if (heardPc) heardPc.cents -= offsetFor(heardPc.pc);         // on the ring and the needle, "in tune" = in tune for this flute
   // lanes
   for (let l = 0; l < n; l++) {
     const x = x0 + l * lw, pc = G.lanes[l];
-    g.fillStyle = l % 2 ? '#161713' : '#191a17'; g.fillRect(x, 0, lw, H);
-    g.globalAlpha = 0.1; g.fillStyle = COL[pc]; g.fillRect(x, 0, lw, H); g.globalAlpha = 1;
+    g.fillStyle = l % 2 ? '#161713' : '#191a17'; g.fillRect(x, top, lw, H - top);
+    g.globalAlpha = 0.1; g.fillStyle = COL[pc]; g.fillRect(x, top, lw, H - top); g.globalAlpha = 1;
     g.strokeStyle = COL[pc]; g.lineWidth = 3; rr(x + 5, hitY - 13, lw - 10, 26, 8); g.stroke();
     g.fillStyle = '#e9e1cc'; g.font = `bold ${Math.round(Math.min(lw * 0.36, 30))}px Georgia, serif`; g.textAlign = 'center'; g.textBaseline = 'middle';
     g.fillText(NAME[pc], x + lw / 2, hitY + 42);
   }
+  g.save(); g.beginPath(); g.rect(0, top, W, H - top); g.clip();     // notes come in under the top band on a phone
   // bar lines, so the beat can be read coming
   const bar = G.sp * 16, b0 = Math.ceil((t - G.t0) / bar), b1 = Math.floor((t + look - G.t0) / bar);
   for (let b = Math.max(0, b0); b <= b1; b++) { const y = hitY - (G.t0 + b * bar - t) * pxs; g.strokeStyle = 'rgba(233,225,204,.16)'; g.lineWidth = 1; g.beginPath(); g.moveTo(x0, y); g.lineTo(x0 + lw * n, y); g.stroke(); }
@@ -402,6 +453,7 @@ function draw() {
     }
     if (nt.on) { g.fillStyle = col; g.globalAlpha = 0.5 + 0.3 * Math.sin(performance.now() / 70); rr(x + 2, hitY - 17, lw - 4, 34, 10); g.fill(); g.globalAlpha = 1; }
   }
+  g.restore();
   // what the ear hears, on the line: a ring in that note's lane, nudged left (flat) or right (sharp)
   if (heardPc) {
     const l = G.lanes.indexOf(heardPc.pc);
@@ -420,26 +472,27 @@ function draw() {
   if (G.combo > 1) { g.fillStyle = '#d99a3a'; g.font = 'bold 18px "Courier New", monospace'; g.fillText(`${G.combo} in a row`, 22, 98); g.fillText(`x${Math.min(4, 1 + Math.floor(G.combo / 8) * 0.5)}`, 22, 120); }
   const done = G.counts.perfect + G.counts.good + G.counts.miss;
   g.fillStyle = '#9b957f'; g.font = '15px "Courier New", monospace';
-  if (!G.listen) g.fillText(`${done} of ${G.notes.length} notes`, 22, H - 60);
-  g.fillText('○ pause', 22, H - 36);
+  if (!G.listen) g.fillText(`${done} of ${G.notes.length} notes`, tall ? 14 : 22, tall ? top - 46 : H - 60);
+  g.fillText(PHONE ? 'tap to pause' : '○ pause', tall ? 14 : 22, tall ? top - 26 : H - 36);
   // right: the note to play now / next, its fingering, and what is heard
-  const rx = W - side + 10, rw = side - 30;
+  const rx = tall ? W * 0.47 : W - side + 10, rw = tall ? W * 0.53 - 12 : side - 30;
   if (focus) {
     const now = focus.t <= t || G.waiting === focus;
     g.textAlign = 'left'; g.fillStyle = '#9b957f'; g.font = '15px "Courier New", monospace'; g.fillText(G.waiting ? 'Play' : now ? 'Now' : 'Next', rx, 18);
-    g.fillStyle = COL[focus.pc]; g.font = `${Math.round(Math.min(64, side * 0.28))}px Georgia, serif`; g.fillText(NAME[focus.pc], rx, 38);
-    if (opts.fing === 'show') drawFlute(rx, 120, rw, focus.pc, false);
+    g.fillStyle = COL[focus.pc]; g.font = `${Math.round(tall ? 40 : Math.min(64, side * 0.28))}px Georgia, serif`; g.fillText(NAME[focus.pc], tall ? rx + 50 : rx, tall ? 8 : 38);
+    if (opts.fing === 'show') drawFlute(rx, tall ? 64 : 120, rw, focus.pc, false);
     const after = G.notes.find(x => x !== focus && !x.res && x.t > focus.t);
-    if (after && opts.fing === 'show') { g.fillStyle = '#9b957f'; g.font = '14px "Courier New", monospace'; g.fillText('then ' + NAME[after.pc], rx, 120 + rw * 0.36); drawFlute(rx, 140 + rw * 0.36, rw * 0.6, after.pc, true); }
+    if (after && opts.fing === 'show' && tall) { g.fillStyle = '#9b957f'; g.font = '14px "Courier New", monospace'; g.textAlign = 'left'; g.fillText('then ' + NAME[after.pc], rx, top - 26); }
+    else if (after && opts.fing === 'show') { g.fillStyle = '#9b957f'; g.font = '14px "Courier New", monospace'; g.fillText('then ' + NAME[after.pc], rx, 120 + rw * 0.36); drawFlute(rx, 140 + rw * 0.36, rw * 0.6, after.pc, true); }
   }
   g.textAlign = 'left'; g.fillStyle = '#9b957f'; g.font = '15px "Courier New", monospace';
-  const ty = H * 0.68;
-  if (!earLive()) { g.fillStyle = '#d99a3a'; g.fillText('Not hearing the phone.', rx, ty); g.fillText(`Code ${room} on flute-mic`, rx, ty + 22); }
-  else if (heardPc) { g.fillText('Hearing', rx, ty); g.fillStyle = COL[heardPc.pc]; g.font = '30px Georgia, serif'; g.fillText(NAME[heardPc.pc], rx + 80, ty - 8);
-    const mx = rx + 10, mw = rw - 20, my = ty + 40; g.strokeStyle = '#75705f'; g.lineWidth = 2; g.beginPath(); g.moveTo(mx, my); g.lineTo(mx + mw, my); g.stroke();
+  const ty = tall ? hitY + 66 : H * 0.68, hx = tall ? 14 : rx, hw = tall ? W - 28 : rw;
+  if (!earLive()) { g.fillStyle = '#d99a3a'; g.fillText(PHONE ? 'Not hearing.' : 'Not hearing the phone.', hx, ty); g.fillText(PHONE ? 'Tap to pause, then Start listening.' : `Code ${room} on flute-mic`, hx, ty + 22); }
+  else if (heardPc) { g.fillText('Hearing', hx, ty); g.fillStyle = COL[heardPc.pc]; g.font = '30px Georgia, serif'; g.fillText(NAME[heardPc.pc], hx + 80, ty - 8);
+    const mx = hx + 10, mw = hw - 20, my = ty + (tall ? 36 : 40); g.strokeStyle = '#75705f'; g.lineWidth = 2; g.beginPath(); g.moveTo(mx, my); g.lineTo(mx + mw, my); g.stroke();
     g.fillStyle = '#4a9b8e'; g.fillRect(mx + mw / 2 - 1, my - 10, 2, 20); g.fillStyle = '#d99a3a'; g.fillRect(mx + mw / 2 + (heardPc.cents / 50) * (mw / 2) - 5, my - 8, 10, 16);
     g.fillStyle = '#9b957f'; g.font = '13px "Courier New", monospace'; g.fillText('flat', mx, my + 14); g.textAlign = 'right'; g.fillText('sharp', mx + mw, my + 14); }
-  else g.fillText('Listening… (quiet)', rx, ty);
+  else g.fillText('Listening… (quiet)', hx, ty);
   if (G.word && performance.now() - G.word.at < 650) { g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillStyle = G.word.col; g.font = `bold ${Math.round(Math.min(lw * 0.5, 40))}px Georgia, serif`; g.fillText(G.word.text, x0 + lw * n / 2, hitY - 120); }
   if (G.wait && G.waiting && performance.now() - G.waiting.waitAt > 2500) { g.textAlign = 'center'; g.fillStyle = '#e9e1cc'; g.font = '18px "Courier New", monospace'; g.fillText(`Waiting for ${NAME[G.waiting.pc]}`, x0 + lw * n / 2, hitY - 80); }
   const first = G.notes[0];
@@ -491,8 +544,9 @@ function finish() {
 
 // ── lining up the timing: a short note on each of 8 clicks ──
 let CAL = null;
-function calibrate() {
-  if (!earLive()) { tvToast(`Start the phone microphone first (code ${room}), then play a note to check it hears you.`, true); return; }
+async function calibrate() {
+  if (!earLive() && PHONE) await startLocalMic();
+  if (!earLive()) { tvToast(PHONE ? 'Tap Start listening first, then play a note to check it hears you.' : `Start the phone microphone first (code ${room}), then play a note to check it hears you.`, true); return; }
   ac = Synth808.ensureContext(); if (ac.state === 'suspended') ac.resume();
   const beat = 0.85, t0 = ac.currentTime + 1.5;
   for (let i = 0; i < 8; i++) { const o = ac.createOscillator(), gg = ac.createGain(); o.frequency.value = i % 4 ? 1175 : 1760;
@@ -504,7 +558,7 @@ function calibrate() {
     const cal = CAL; CAL = null; if (!cal) return;
     const d = cal.onsets.map(o => { const k = Math.round((o - cal.t0 - 0.2) / cal.beat); return k >= 0 && k < 8 ? o - (cal.t0 + k * cal.beat) : null; })
       .filter(x => x != null && x > -0.05 && x < 0.75).sort((a, b) => a - b);
-    if (d.length < 4) { $('calmsg').textContent = `Only heard ${d.length} of the 8. Check the phone hears you (its note lights up) and try again.`; setTimeout(() => { unbox(); TvNav.first('#cal'); }, 2600); return; }
+    if (d.length < 4) { $('calmsg').textContent = `Only heard ${d.length} of the 8. Check ${EARNAME} hears you (the note shows at the top) and try again.`; setTimeout(() => { unbox(); TvNav.first('#cal'); }, 2600); return; }
     opts.delay = Math.max(0, d[Math.floor(d.length / 2)]); TvStore.set('fh-opts', opts); paintOpts();
     $('calmsg').textContent = `Done: it all adds up to ${Math.round(opts.delay * 1000)} ms. Notes are judged with that in mind.`; setTimeout(() => { unbox(); TvNav.first('#cal'); }, 2400);
   }, 1500 + 8 * beat * 1000 + 900);
@@ -519,8 +573,9 @@ function calHeard(audioT, f) {
 const TUNE_NOTES = [0, 2, 4, 5, 7, 9, 10, 11];            // C D E F G A B♭ B: the notes of a first flute book
 const TUNE_FRAMES = 45;                                    // about three quarters of a second of a held note
 let TUNING = null;
-function tuneFlute() {
-  if (!earLive()) { tvToast(`Start the phone microphone first (code ${room}), then play a note to check it hears you.`, true); return; }
+async function tuneFlute() {
+  if (!earLive() && PHONE) await startLocalMic();
+  if (!earLive()) { tvToast(PHONE ? 'Tap Start listening first, then play a note to check it hears you.' : `Start the phone microphone first (code ${room}), then play a note to check it hears you.`, true); return; }
   TUNING = { step: 'quiet', quiet: [], notes: {}, i: 0, list: TUNE_NOTES, at: performance.now() };
   box(`<h2>Tune to my flute</h2><div id="tunebody"></div><div class="mt-row"><button class="f" id="tskip">Skip this note</button><button class="f" id="tstop">Stop</button></div>`, null);
   $('tskip').onclick = () => { if (TUNING && TUNING.step === 'note') nextTuneNote(); };
@@ -562,7 +617,7 @@ function finishTuning() {
   const T = TUNING; clearInterval(T.timer); TUNING = null;
   const res = FluteChart.learnTuning({ quiet: T.quiet, notes: T.notes });
   const heard = res.report.filter(x => x.heard);
-  if (!heard.length) { box(`<h2>Tune to my flute</h2><p class="res">It did not hear any of the notes, so nothing changed. Check the phone shows the note you play, then try again.</p><div class="mt-row"><button class="f" id="tdone">OK</button></div>`, '#tdone'); $('tdone').onclick = () => { unbox(); TvNav.first('#tuneb'); }; return; }
+  if (!heard.length) { box(`<h2>Tune to my flute</h2><p class="res">It did not hear any of the notes, so nothing changed. Check ${EARNAME} shows the note you play, then try again.</p><div class="mt-row"><button class="f" id="tdone">OK</button></div>`, '#tdone'); $('tdone').onclick = () => { unbox(); TvNav.first('#tuneb'); }; return; }
   const prev = opts.tune;
   opts.tune = { offs: res.offs, avg: res.avg, clarity: res.clarity, level: res.level, at: new Date().toISOString().slice(0, 10) };
   TvStore.set('fh-opts', opts); paintOpts();
@@ -587,7 +642,9 @@ TvNav.handler = (a) => {
   if (!$('ov').hidden && a === 'back') { if (G && G.paused) $('box').querySelector('[data-p="go"]').click(); else { unbox(); loadList(); } return true; }
   return false;
 };
-TvNav.onBack = () => { location.href = 'tv-more.html'; };
+TvNav.onBack = () => { location.href = HOME; };
+// a tap on the game pauses it (a phone has no ○ button)
+cv.addEventListener('click', () => { if (G && !G.paused) pause(); });
 window.addEventListener('resize', () => { if (G) size(); });
 // For checking from a browser's console or a test: feed it what an ear would hear.
 window.FluteHero = { state: () => G, ingest, opts: () => opts, song: () => SONG, delay, tuning: () => TUNING, tuneFlute };
@@ -596,6 +653,7 @@ window.FluteHero = { state: () => G, ingest, opts: () => opts, song: () => SONG,
   opts = Object.assign(opts, await TvStore.get('fh-opts', {}));
   best = await TvStore.get('fh-best', {}) || {};
   paintOpts(); loadList();
+  if (PHONE && localStorage.getItem('bhs.fh.mic')) { try { const st = await navigator.permissions.query({ name: 'microphone' }); if (st.state === 'granted') startLocalMic(); } catch (_) { /* asks on the first tap */ } }
 })();
 }
 </script>
