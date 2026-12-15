@@ -1,0 +1,639 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Guitar lessons</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="stylesheet" href="css/base.css">
+<style>
+/* Guitar lessons (Dec 2026): a self-paced course on her own phone. The phone listens (the Practice Mode pitch finder,
+   tuned for a guitar), the lessons are in js/guitar/lessons.js, progress is saved on the server (/api/kv) so the TV
+   can pick it up later. Orange = this page's colour. */
+:root { --gc: #d9773a; }
+body { padding: max(10px, env(safe-area-inset-top)) 14px max(16px, env(safe-area-inset-bottom)); }
+.wrap { max-width: 620px; margin: 0 auto; display: flex; flex-direction: column; gap: 14px; }
+header.top { display: flex; align-items: center; gap: 10px; border-bottom: 2px solid var(--gc); padding-bottom: 8px; }
+header.top h1 { font-family: Georgia, serif; font-weight: normal; font-size: 22px; margin: 0; flex: 1; min-width: 0; }
+header.top h1 b { color: var(--gc); font-weight: normal; }
+.ib { font: inherit; font-size: 15px; background: transparent; color: var(--paper); border: 2px solid var(--dim); border-radius: 4px; padding: 7px 10px; min-height: 40px; cursor: pointer; }
+.pill { font-size: 15px; border: 2px solid var(--dim); border-radius: 20px; padding: 8px 12px; background: var(--bg2); color: var(--paper); cursor: pointer; text-align: left; font-family: inherit; width: 100%; }
+.pill.on { border-color: var(--teal); } .pill b { color: var(--amber); font-weight: normal; }
+.card { border: 2px solid var(--dim); border-radius: 6px; padding: 14px; background: var(--bg2); display: flex; flex-direction: column; gap: 10px; }
+.card h2 { font-family: Georgia, serif; font-weight: normal; font-size: 21px; margin: 0; }
+.card p { margin: 0; line-height: 1.5; font-size: 16px; }
+.card p.big { font-size: 26px; letter-spacing: 3px; text-align: center; color: var(--amber); }
+.dim { color: var(--dim); }
+button.go { font: inherit; font-size: 18px; font-weight: bold; padding: 13px 18px; min-height: 50px; background: var(--gc); color: var(--bg2); border: 0; border-radius: 5px; cursor: pointer; }
+button.go:disabled { opacity: .45; }
+button.alt { font: inherit; font-size: 16px; padding: 11px 14px; min-height: 46px; background: transparent; color: var(--paper); border: 2px solid var(--dim); border-radius: 5px; cursor: pointer; }
+.row { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; }
+.row > * { flex: 1 1 auto; }
+input[type=text] { font: inherit; font-size: 18px; padding: 10px 12px; background: var(--bg); color: var(--paper); border: 2px solid var(--dim); border-radius: 4px; width: 100%; box-sizing: border-box; }
+.lv h3 { font-family: Georgia, serif; font-weight: normal; color: var(--amber); font-size: 18px; margin: 6px 0 2px; }
+.lesson { display: flex; align-items: center; gap: 10px; text-align: left; width: 100%; font: inherit; font-size: 16px; color: var(--paper); background: transparent; border: 0; border-top: 1px solid rgba(233,225,204,.12); padding: 11px 2px; cursor: pointer; }
+.lesson .st { width: 28px; text-align: center; font-size: 18px; flex: none; }
+.lesson .nm { flex: 1; min-width: 0; } .lesson small { display: block; color: var(--dim); font-size: 13px; }
+.lesson.locked { color: var(--dim); }
+.chips { display: flex; flex-wrap: wrap; gap: 6px; } .chip { border: 1px solid var(--dim); border-radius: 12px; padding: 3px 9px; font-size: 14px; }
+.steps { display: flex; gap: 4px; } .steps i { flex: 1; height: 6px; border-radius: 3px; background: rgba(233,225,204,.15); } .steps i.done { background: var(--teal); } .steps i.now { background: var(--gc); }
+.target { text-align: center; }
+.target .nt { font-family: Georgia, serif; font-size: 64px; line-height: 1; color: var(--gc); }
+.target .wh { font-size: 17px; margin-top: 6px; }
+.ring { height: 12px; background: var(--bg); border-radius: 6px; overflow: hidden; } .ring i { display: block; height: 100%; width: 0; background: var(--teal); transition: width .08s; }
+.say { font-size: 18px; line-height: 1.45; text-align: center; }
+.msg { min-height: 1.5em; text-align: center; font-size: 17px; } .msg.ok { color: var(--teal); } .msg.bad { color: var(--amber); }
+.boxes { display: flex; gap: 6px; justify-content: center; flex-wrap: wrap; }
+.boxes div { min-width: 54px; border: 2px solid var(--dim); border-radius: 5px; padding: 6px 4px; text-align: center; font-size: 13px; line-height: 1.25; }
+.boxes div b { display: block; font-size: 22px; font-weight: normal; font-family: Georgia, serif; }
+.boxes div.lit { border-color: var(--gc); background: rgba(217,119,58,.18); } .boxes div.yes { border-color: var(--teal); } .boxes div.no { border-color: var(--red); opacity: .7; }
+svg.pic { width: 100%; height: auto; display: block; }
+.tuner .nt { font-family: Georgia, serif; font-size: 70px; line-height: 1; text-align: center; }
+.needle { position: relative; height: 34px; border-bottom: 2px solid var(--dim); margin: 6px 4px; }
+.needle i { position: absolute; left: 50%; top: 0; width: 3px; height: 100%; margin-left: -1px; background: var(--teal); }
+.needle b { position: absolute; top: 4px; width: 14px; height: 24px; margin-left: -7px; border-radius: 3px; background: var(--amber); left: 50%; transition: left .1s; }
+.strs { display: grid; grid-template-columns: repeat(6, 1fr); gap: 5px; }
+.strs div { text-align: center; border: 2px solid var(--dim); border-radius: 5px; padding: 6px 0; font-size: 15px; }
+.strs div.ok { border-color: var(--teal); color: var(--teal); } .strs div.now { border-color: var(--amber); }
+.lvl { height: 8px; background: var(--bg); border-radius: 4px; overflow: hidden; } .lvl i { display: block; height: 100%; width: 0; background: var(--teal); }
+#game { position: fixed; inset: 0; z-index: 30; background: #10110e; }
+#game[hidden] { display: none; }
+#game canvas { width: 100%; height: 100%; display: block; }
+#game .gbar { position: absolute; top: max(8px, env(safe-area-inset-top)); right: 10px; display: flex; gap: 8px; }
+.stars { font-size: 34px; color: var(--amber); text-align: center; letter-spacing: 4px; }
+.set-row { display: flex; justify-content: space-between; align-items: center; gap: 10px; font-size: 16px; }
+.set-row select { font: inherit; font-size: 16px; background: var(--bg); color: var(--paper); border: 2px solid var(--dim); border-radius: 4px; padding: 6px; }
+[hidden] { display: none !important; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header class="top"><h1>Guitar <b>lessons</b></h1><button class="ib" id="tunerBtn">Tuner</button><button class="ib" id="setBtn" aria-label="Settings">⚙</button></header>
+  <button class="pill" id="ear">🎤 <b>Tap to start listening</b> (the app needs to hear your guitar)</button>
+  <div class="lvl" aria-hidden="true"><i id="lvl"></i></div>
+  <main id="main"></main>
+</div>
+<div id="game" hidden><canvas id="cv"></canvas><div class="gbar"><button class="alt" id="gPause">Pause</button></div></div>
+
+<script src="js/engine/synth-808.js"></script>
+<script src="js/engine/transport.js"></script>
+<script src="js/engine/effects.js"></script>
+<script src="js/engine/master.js"></script>
+<script src="js/engine/character.js"></script>
+<script src="js/engine/mixer.js"></script>
+<script src="js/engine/wav.js"></script>
+<script src="js/engine/sample-manifest.js"></script>
+<script src="js/engine/samples.js"></script>
+<script src="js/engine/drumkits.js"></script>
+<script src="js/engine/instruments.js"></script>
+<script src="js/engine/project-model.js"></script>
+<script src="js/engine/stretch.js"></script>
+<script src="js/engine/sequencer.js"></script>
+<script src="js/engine/templates.js"></script>
+<script src="js/practice/pitch-detector.js"></script>
+<script src="js/tv/flute-chart.js"></script>
+<script src="js/tv/flute-songs.js"></script>
+<script src="js/guitar/guitar-core.js"></script>
+<script src="js/guitar/lessons.js"></script>
+<script>
+{
+const $ = id => document.getElementById(id);
+const G = GuitarCore, LS = GuitarLessons;
+const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const GUITAR = 'gm-electric-guitar-clean';
+const SHORT = ['low E', 'A string', 'D string', 'G string', 'B string', 'high E'];
+const SCOL = ['#9a6fc8', '#4a7fd0', '#3fa39b', '#6fae4a', '#d9b13a', '#d0563f'];   // low E … high E, one colour per string
+
+// ── progress: saved on the server so it follows her (and the TV later), the phone's own storage if offline ──
+const KEY = 'guitar-progress';
+let P = { name: '', lefty: false, tol: 50, delay: null, done: {}, at: {}, log: [], minutes: 0 };
+async function load() {
+  try { const r = await fetch('/api/kv/' + KEY, { cache: 'no-store' }); if (r.ok) { const d = await r.json(); if (d.value) { P = Object.assign(P, d.value); return; } } } catch (_) {}
+  try { const v = localStorage.getItem(KEY); if (v) P = Object.assign(P, JSON.parse(v)); } catch (_) {}
+}
+let saveT = null;
+function save() {
+  try { localStorage.setItem(KEY, JSON.stringify(P)); } catch (_) {}
+  clearTimeout(saveT);
+  saveT = setTimeout(() => { fetch('/api/kv/' + KEY, { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(P) }).catch(() => {}); }, 600);
+}
+// Every result is kept (the last 400): what the coach (Claude, later) reads to decide what she needs next. Numbers only.
+function logResult(r) { P.log.push(Object.assign({ at: new Date().toISOString() }, r)); if (P.log.length > 400) P.log.splice(0, P.log.length - 400); save(); }
+
+// ── the ear ──
+const EAR = { on: false, f: 0, midi: null, rms: 0, at: 0, mutedUntil: 0 };
+const smooth = PitchDetector.createSmoother(3);
+const tracker = G.createNoteTracker();
+let mic = null, step = null;                    // step = the running step's handlers { frame(now,f,dt), note(ev) }
+function hear(now, f, rms) {
+  if (now < EAR.mutedUntil) f = 0;              // the phone's own demo notes are not her playing
+  const dt = EAR.at ? Math.min(0.1, (now - EAR.at) / 1000) : 0.016;
+  EAR.f = f; EAR.midi = f ? G.midiOfFreq(f) : null; EAR.rms = rms; EAR.at = now;
+  $('lvl').style.width = Math.min(100, rms / 0.14 * 100) + '%';
+  const ev = tracker.push(now, f, rms);
+  if (step && step.frame) step.frame(now, f, dt);
+  if (ev && step && step.note) step.note(ev);
+  if (GAME) gameHeard(f, dt);
+  paintEar();
+}
+function onBuffer(buf, rate, now) {
+  const r = G.detect(buf, rate);
+  const clear = r.freq >= 70 && r.freq <= 1450 && r.clarity >= 0.85 && r.rms >= 0.006;
+  hear(now, clear ? smooth.push(r.freq) : (smooth.reset(), 0), r.rms);
+}
+let paintAt = 0;
+function paintEar() {
+  if (performance.now() - paintAt < 120) return; paintAt = performance.now();
+  const e = $('ear');
+  if (!EAR.on) { e.className = 'pill'; e.innerHTML = '🎤 <b>Tap to start listening</b> (the app needs to hear your guitar)'; return; }
+  e.className = 'pill on';
+  e.innerHTML = EAR.f ? `🎤 Hearing <b>${G.nameOf(EAR.midi)}</b> · ${esc(G.where(Math.round(EAR.midi)))}` : '🎤 Listening… play a string';
+}
+async function startEar() {
+  if (EAR.on) return true;
+  mic = PitchDetector.createMicSource({ fftSize: 4096, onBuffer });
+  const res = await mic.start();
+  if (!res.ok) { mic = null; $('ear').innerHTML = '🎤 <b>' + esc(res.error) + '</b>'; return false; }
+  EAR.on = true; paintEar(); return true;
+}
+$('ear').onclick = () => { audio(); startEar(); };
+
+// ── sound: the Studio's engine, for the "I play" demos and the band ──
+let ac = null;
+function audio() {
+  if (!ac) { ac = Synth808.ensureContext(); Sequencer.init(); Samples.loadInstrument && Samples.loadInstrument(GUITAR); }
+  if (ac.state === 'suspended') ac.resume();
+  return ac;
+}
+/** Play notes one after another (a phrase or one note); returns when it ends. The ear ignores them while they sound. */
+function demo(midis, gap) {
+  const a = audio(), g = gap || 0.62, t0 = a.currentTime + 0.12, out = a.createGain(); out.gain.value = 0.9; out.connect(a.destination);
+  midis.forEach((m, i) => { const h = Instruments.noteOn(a, out, GUITAR, m, 0.85, t0 + i * g); if (h && h.release) h.release(t0 + i * g + g * 0.92); });
+  const ms = (0.12 + midis.length * g) * 1000;
+  EAR.mutedUntil = performance.now() + ms + 380;
+  return { ms, at: performance.now() + 120, gap: g * 1000 };
+}
+
+// ── drawings ──
+function neckSvg(notes, opts) {
+  const o = opts || {}, frets = 5, W = 340, H = 150, x0 = 40, x1 = W - 12, y0 = 22, sp = 21, fw = (x1 - x0) / frets;
+  const X = f => P.lefty ? W - (x0 + f * fw) : x0 + f * fw;           // left-handed: the drawing is mirrored
+  const yOf = s => y0 + (5 - s) * sp;                                   // high E on top, like tab
+  let h = `<svg class="pic" viewBox="0 0 ${W} ${H}" role="img" aria-label="${esc(o.label || 'The guitar neck')}">`;
+  h += `<rect x="${Math.min(X(0), X(frets))}" y="${y0 - 6}" width="${Math.abs(X(frets) - X(0))}" height="${sp * 5 + 12}" fill="#2a241c" rx="3"/>`;
+  for (let f = 0; f <= frets; f++) h += `<line x1="${X(f)}" y1="${y0 - 6}" x2="${X(f)}" y2="${y0 + sp * 5 + 6}" stroke="${f ? '#9b957f' : '#e9e1cc'}" stroke-width="${f ? 2 : 6}"/>`;
+  [3, 5].forEach(f => { if (f <= frets) h += `<circle cx="${(X(f) + X(f - 1)) / 2}" cy="${y0 + sp * 2.5}" r="4" fill="#5a5345"/>`; });
+  for (let s = 0; s < 6; s++) {
+    h += `<line x1="${Math.min(X(0), X(frets))}" y1="${yOf(s)}" x2="${Math.max(X(0), X(frets))}" y2="${yOf(s)}" stroke="#d8cfb6" stroke-width="${1 + (5 - s) * 0.45}"/>`;
+    if (o.names !== false) h += `<text x="${P.lefty ? W - 14 : 14}" y="${yOf(s) + 5}" fill="${SCOL[s]}" font-size="14" text-anchor="middle" font-family="Georgia">${G.STRINGS[s].name}</text>`;
+  }
+  for (let f = 1; f <= frets; f++) h += `<text x="${(X(f) + X(f - 1)) / 2}" y="${H - 6}" fill="#75705f" font-size="11" text-anchor="middle">${f}</text>`;
+  (notes || []).forEach(m => {
+    const t = G.tabOf(m), y = yOf(t.string);
+    if (t.fret === 0) h += `<circle cx="${P.lefty ? X(0) + 14 : X(0) - 14}" cy="${y}" r="8" fill="none" stroke="${SCOL[t.string]}" stroke-width="3"/>`;
+    else { const cx = (X(t.fret) + X(t.fret - 1)) / 2; h += `<circle cx="${cx}" cy="${y}" r="10" fill="${SCOL[t.string]}"/><text x="${cx}" y="${y + 5}" font-size="13" text-anchor="middle" fill="#10110e" font-weight="bold">${Math.min(4, t.fret)}</text>`; }
+  });
+  return h + '</svg>' + ((notes || []).length ? `<p class="dim" style="font-size:13px">Coloured dot = where to press; the number in it = which finger. A ring = play it open.</p>` : '');
+}
+function partsSvg() {
+  const L = (x, y, tx, ty, t) => `<line x1="${x}" y1="${y}" x2="${tx}" y2="${ty}" stroke="#75705f"/><text x="${tx}" y="${ty + (ty < y ? -4 : 14)}" fill="#e9e1cc" font-size="13" text-anchor="middle">${t}</text>`;
+  return `<svg class="pic" viewBox="0 0 360 170" role="img" aria-label="An electric guitar: headstock, neck, frets, body, pickups, volume knob, jack">
+    <path d="M200 52 C228 18 300 22 318 52 C336 78 326 120 300 132 C270 146 240 134 214 126 C196 120 188 98 190 84 C192 70 192 62 200 52 Z" fill="#5a2f22" stroke="#d9773a" stroke-width="2"/>
+    <rect x="36" y="78" width="168" height="14" fill="#2a241c" stroke="#9b957f"/>
+    ${[52, 66, 80, 94, 108, 122, 136, 150, 164, 178].map(x => `<line x1="${x}" y1="78" x2="${x}" y2="92" stroke="#9b957f"/>`).join('')}
+    <path d="M10 72 L38 76 L38 94 L10 98 Z" fill="#2a241c" stroke="#9b957f"/>
+    ${[16, 24, 32].map(x => `<circle cx="${x}" cy="68" r="3.5" fill="#d8cfb6"/><circle cx="${x}" cy="102" r="3.5" fill="#d8cfb6"/>`).join('')}
+    <rect x="228" y="76" width="10" height="20" fill="#10110e" stroke="#d8cfb6"/><rect x="252" y="76" width="10" height="20" fill="#10110e" stroke="#d8cfb6"/>
+    <line x1="38" y1="81" x2="300" y2="81" stroke="#e9e1cc" stroke-width=".6"/><line x1="38" y1="85" x2="300" y2="85" stroke="#e9e1cc" stroke-width=".8"/><line x1="38" y1="89" x2="300" y2="89" stroke="#e9e1cc" stroke-width="1.1"/>
+    <circle cx="292" cy="114" r="7" fill="#d9b13a"/><circle cx="312" cy="98" r="4" fill="#10110e" stroke="#d8cfb6"/>
+    ${L(22, 68, 26, 30, 'tuning pegs')}${L(120, 78, 110, 40, 'neck + frets')}${L(250, 40, 262, 12, 'body')}${L(245, 96, 236, 156, 'pickups')}${L(292, 121, 300, 160, 'volume')}${L(312, 98, 340, 70, 'jack')}${L(10, 98, 36, 150, 'headstock')}
+  </svg>`;
+}
+function stringsSvg() {
+  let h = `<svg class="pic" viewBox="0 0 340 170" role="img" aria-label="The six strings from thinnest to thickest">`;
+  for (let s = 5; s >= 0; s--) { const y = 20 + (5 - s) * 26, st = G.STRINGS[s];
+    h += `<line x1="96" y1="${y}" x2="330" y2="${y}" stroke="#d8cfb6" stroke-width="${1 + (5 - s) * 0.7}"/><text x="8" y="${y + 5}" fill="${SCOL[s]}" font-size="15" font-family="Georgia">${st.n} · ${st.name}</text>
+      <text x="56" y="${y + 5}" fill="#75705f" font-size="12">${s === 5 ? 'thinnest' : s === 0 ? 'thickest' : ''}</text>`; }
+  return h + `</svg><p class="dim" style="font-size:13px">Drawn like tab: the thin high E on top. On your guitar the thick low E is the one nearest your face.</p>`;
+}
+function tabSvg() {
+  const notes = [[5, '0'], [4, '3'], [4, '1']];
+  let h = `<svg class="pic" viewBox="0 0 340 150" role="img" aria-label="Tab: high E open, then B string fret 3, then B string fret 1">`;
+  for (let s = 5; s >= 0; s--) { const y = 16 + (5 - s) * 22; h += `<line x1="34" y1="${y}" x2="330" y2="${y}" stroke="#9b957f"/><text x="10" y="${y + 5}" fill="${SCOL[s]}" font-size="14" font-family="Georgia">${G.STRINGS[s].name}</text>`; }
+  notes.forEach(([s, f], i) => { const y = 16 + (5 - s) * 22, x = 90 + i * 80; h += `<rect x="${x - 11}" y="${y - 11}" width="22" height="22" rx="5" fill="${SCOL[s]}"/><text x="${x}" y="${y + 5}" fill="#10110e" font-size="15" text-anchor="middle" font-weight="bold">${f}</text>`; });
+  return h + `</svg><p class="dim" style="font-size:13px">The start of Hot Cross Buns: high E open, B string fret 3, B string fret 1.</p>`;
+}
+function pic(p) {
+  if (!p) return '';
+  if (p === 'parts') return partsSvg();
+  if (p === 'strings') return stringsSvg();
+  if (p === 'tab') return tabSvg();
+  if (p.neck) return neckSvg(p.neck);
+  return '';
+}
+
+// ── screens ──
+const main = $('main');
+function stopStep() { if (step && step.stop) step.stop(); step = null; }
+function home() {
+  stopStep(); window.scrollTo(0, 0);
+  if (!P.name) {
+    main.innerHTML = `<div class="card"><h2>Welcome!</h2><p>These lessons take you from never holding a guitar to playing real songs, a few minutes a day. The app listens and tells you how you're doing.</p>
+      <p>What's your name?</p><input type="text" id="nm" maxlength="24" autocomplete="off"><button class="go" id="nmGo">Let's go</button></div>`;
+    $('nmGo').onclick = () => { const v = $('nm').value.trim(); if (!v) return $('nm').focus(); P.name = v; save(); home(); };
+    return;
+  }
+  const st = LS.status(P.done), next = st.find(x => x.state === 'next');
+  const known = LS.known(P.done);
+  const shelf = FluteSongs.SONGS.filter(s => { const T = G.fitTransposition(FluteSongs.tuneMidis(s)); return known.size && FluteSongs.tuneMidis(s).every(m => known.has(m + T)); });
+  main.innerHTML = `<div class="card"><h2>Hi ${esc(P.name)}!</h2>${next ? `<p>Next up: <b>${esc(next.lesson.title)}</b> <span class="dim">(Level ${next.lesson.level}, about ${next.lesson.minutes} minutes)</span></p>
+      <button class="go" id="cont">${P.at[next.lesson.id] ? 'Carry on' : 'Start'}: ${esc(next.lesson.title)}</button>` : `<p>You've finished every lesson there is so far. Level 2 (chords) is on its way. Keep playing the songs below!</p>`}
+      <p class="dim" style="font-size:14px">Tune first, every time: tap <b>Tuner</b> at the top.</p></div>
+    ${LS.LEVELS.map(lv => `<div class="card lv"><h3>Level ${lv.id}: ${esc(lv.title)}</h3><p class="dim" style="font-size:14px">${esc(lv.blurb)}</p>
+      ${st.filter(x => x.lesson.level === lv.id).map(x => `<button class="lesson ${x.state}" data-l="${x.lesson.id}"><span class="st">${x.state === 'done' ? '✓' : x.state === 'next' ? '▶' : '🔒'}</span>
+        <span class="nm">${esc(x.lesson.title)}<small>${x.state === 'done' ? '★'.repeat(P.done[x.lesson.id].stars || 1) + ' done' : x.state === 'locked' ? 'opens after the one before' : 'about ' + x.lesson.minutes + ' min'}</small></span></button>`).join('')}</div>`).join('')}
+    ${known.size ? `<div class="card"><h3 style="font-family:Georgia;font-weight:normal;color:var(--amber);margin:0">Notes you know</h3><div class="chips">${[...known].sort((a, b) => a - b).map(m => `<span class="chip">${G.nameOf(m)} <span class="dim">${G.tabOf(m).fret ? 'fret ' + G.tabOf(m).fret : 'open'}, ${G.STRINGS[G.tabOf(m).string].name}</span></span>`).join('')}</div></div>` : ''}
+    ${shelf.length ? `<div class="card"><h3 style="font-family:Georgia;font-weight:normal;color:var(--amber);margin:0">Song shelf</h3><p class="dim" style="font-size:14px">Songs that use only notes you know. More open up as you learn.</p>
+      ${shelf.map(s => `<button class="lesson" data-song="${s.id}"><span class="st">♪</span><span class="nm">${esc(s.label)}<small>${esc(s.sub || '')}</small></span></button>`).join('')}</div>` : ''}`;
+  if (next) $('cont').onclick = () => openLesson(next.lesson.id);
+  main.querySelectorAll('[data-l]').forEach(b => b.onclick = () => {
+    const x = st.find(y => y.lesson.id === b.dataset.l);
+    if (x.state !== 'locked' || confirm(`"${x.lesson.title}" opens after the lesson before it. Open it anyway?`)) openLesson(b.dataset.l, x.state === 'done' ? 0 : undefined);
+  });
+  main.querySelectorAll('[data-song]').forEach(b => b.onclick = () => freePlay(b.dataset.song));
+}
+function freePlay(id) {
+  stopStep(); const s = FluteSongs.byId(id);
+  main.innerHTML = `<div class="card"><h2>${esc(s.label)}</h2><p>Play it your way.</p>
+    <button class="go" data-m="wait">Wait for me (each note waits)</button><button class="alt" data-m="along" data-sp="0.75">Play along, a bit slower</button><button class="alt" data-m="along" data-sp="1">Play along, full speed</button><button class="alt" id="hear">🎧 Hear it first</button><button class="alt" id="bk">◀ Back</button></div>`;
+  main.querySelectorAll('[data-m]').forEach(b => b.onclick = () => playSong({ song: id, mode: b.dataset.m, speed: +b.dataset.sp || 1 }, r => { logResult({ type: 'song', song: id, free: true, mode: b.dataset.m, score: r.score }); freePlay(id); }));
+  $('hear').onclick = () => playSong({ song: id, mode: 'along', speed: 1, listen: true }, () => freePlay(id));
+  $('bk').onclick = home;
+}
+
+// ── a lesson ──
+let LES = null;
+function openLesson(id, from) {
+  const l = LS.byId(id);
+  LES = { lesson: l, i: from != null ? from : (P.at[id] || 0), results: [], tries: {}, started: Date.now() };
+  renderStep();
+}
+function header() {
+  const l = LES.lesson;
+  return `<div class="row" style="flex-wrap:nowrap"><button class="alt" id="lback" style="flex:none">◀ Lessons</button><div class="dim" style="font-size:14px;text-align:right">Level ${l.level} · ${esc(l.title)}<br>${LES.i < l.steps.length ? `step ${LES.i + 1} of ${l.steps.length}` : 'done'}</div></div>
+    <div class="steps">${l.steps.map((_, k) => `<i class="${k < LES.i ? 'done' : k === LES.i ? 'now' : ''}"></i>`).join('')}</div>`;
+}
+function renderStep() {
+  stopStep(); window.scrollTo(0, 0);
+  const l = LES.lesson, s = l.steps[LES.i];
+  if (!s) return lessonDone();
+  P.at[l.id] = LES.i; save();
+  const run = RUN[s.type];
+  main.innerHTML = header() + '<div class="card" id="sc"></div>';
+  $('lback').onclick = () => { stopStep(); home(); };
+  run(s, $('sc'));
+}
+function next(ok, detail) {
+  const l = LES.lesson, s = l.steps[LES.i];
+  if (s.type !== 'read') { logResult(Object.assign({ lesson: l.id, step: LES.i, type: s.type, ok }, detail || {})); LES.results.push({ i: LES.i, ok, tries: (LES.tries[LES.i] || 0) + 1 }); }
+  if (ok || s.type === 'read') { LES.i++; renderStep(); return; }
+  LES.tries[LES.i] = (LES.tries[LES.i] || 0) + 1;
+  stopStep();
+  const sc = $('sc');
+  sc.insertAdjacentHTML('beforeend', `<div class="row"><button class="go" id="again">Try again</button><button class="alt" id="skip">Skip for now</button></div>
+    <p class="dim" style="font-size:14px">Skipping is fine, but this lesson only counts as done once you pass this part.</p>`);
+  $('again').onclick = renderStep;
+  $('skip').onclick = () => { LES.skipped = true; LES.i++; renderStep(); };
+}
+function lessonDone() {
+  const l = LES.lesson, marked = LES.results;
+  const minutes = Math.round((Date.now() - LES.started) / 60000); P.minutes += minutes;
+  delete P.at[l.id];
+  if (LES.skipped) { save(); main.innerHTML = header() + `<div class="card"><h2>End of the lesson</h2><p>You skipped a part, so it isn't marked done yet. Come back and pass it when you're ready: the lesson opens where it starts.</p><button class="go" id="h">Back to the lessons</button></div>`; $('h').onclick = home; return; }
+  const firstTry = marked.every(r => r.ok && r.tries === 1);
+  const stars = firstTry ? 3 : marked.some(r => !r.ok) ? 1 : 2;
+  const prev = P.done[l.id];
+  P.done[l.id] = { at: new Date().toISOString(), stars: Math.max(stars, prev ? prev.stars : 0) };
+  logResult({ lesson: l.id, type: 'lesson', ok: true, stars, minutes });
+  const st = LS.status(P.done), nx = st.find(x => x.state === 'next');
+  main.innerHTML = header().replace(/class=""/g, 'class="done"') + `<div class="card"><div class="stars">${'★'.repeat(stars)}${'☆'.repeat(3 - stars)}</div><h2 style="text-align:center">${esc(l.title)}: done!</h2>
+    <p style="text-align:center">${stars === 3 ? 'Every part on the first try. Brilliant.' : stars === 2 ? 'You got there. Come back for three stars any time.' : 'Done. Play it again soon to make it stick.'}</p>
+    ${nx ? `<button class="go" id="nx">Next: ${esc(nx.lesson.title)}</button>` : ''}<button class="alt" id="h">Back to the lessons</button></div>`;
+  if (nx) $('nx').onclick = () => openLesson(nx.lesson.id);
+  $('h').onclick = home;
+}
+
+// ── step runners ──
+const need = () => EAR.on ? '' : `<button class="go" id="listen">🎤 Start listening</button>`;
+function wireListen(after) { const b = $('listen'); if (b) b.onclick = async () => { audio(); if (await startEar()) { b.remove(); after && after(); } }; }
+const RUN = {
+  read(s, el) {
+    el.innerHTML = `<h2>${esc(s.title)}</h2>${pic(s.pic)}${s.text}<button class="go" id="ok">Next</button>`;
+    $('ok').onclick = () => next(true);
+  },
+  any(s, el) {
+    el.innerHTML = `<h2>First sound</h2><p class="say">${esc(s.say)}</p>${need()}<div class="msg" id="m"></div>`;
+    wireListen();
+    const t0 = performance.now(); let hinted = false;
+    step = { frame(now, f) {
+      if (f) { step = null; $('m').className = 'msg ok'; $('m').textContent = `I hear you! That was ${G.nameOf(G.midiOfFreq(f))}.`; setTimeout(() => next(true, { heard: Math.round(G.midiOfFreq(f)) }), 1200); }
+      else if (!hinted && now - t0 > 9000) { hinted = true; $('m').className = 'msg bad'; $('m').textContent = 'Not hearing anything yet. Turn the amp and the guitar\'s volume knob up, check the adapter, or move the phone closer.'; }
+    } };
+  },
+  find(s, el) {
+    const want = s.midi;
+    el.innerHTML = `<div class="target"><div class="nt">${G.nameOf(want)}</div><div class="wh">${esc(G.where(want))}</div></div>${neckSvg([want])}
+      <p class="say">${esc(s.say || '')}</p>${need()}<div class="ring"><i id="ring"></i></div><div class="msg" id="m"></div><button class="alt" id="hearit">🎧 What does it sound like?</button>`;
+    wireListen(); $('hearit').onclick = () => demo([want]);
+    let hold = 0, wrong = 0, wrongM = null, wrongHold = 0, misses = [];
+    step = { frame(now, f, dt) {
+      const m = f ? G.midiOfFreq(f) : null;
+      if (m != null && G.sameNote(m, want)) { hold += dt; wrongHold = 0; }
+      else { hold = Math.max(0, hold - dt * 0.5); if (m != null) { const r = Math.round(m); if (r === wrongM) wrongHold += dt; else { wrongM = r; wrongHold = dt; } } }
+      $('ring').style.width = Math.min(100, hold / 0.3 * 100) + '%';
+      if (wrongHold > 0.45) { wrongHold = -9; wrong++; misses.push(wrongM); $('m').className = 'msg bad'; $('m').textContent = `That's ${G.nameOf(wrongM)} (${G.where(wrongM)}). You want: ${G.where(want)}.`; }
+      if (hold >= 0.3) { step = null; $('m').className = 'msg ok'; $('m').textContent = ['Yes!', 'Got it!', 'Nice!', 'Perfect.'][Math.floor(Math.random() * 4)]; setTimeout(() => next(true, { midi: want, wrong, misses }), 900); }
+    } };
+  },
+  drill(s, el) {
+    let k = 0, right = 0, cur = null, last = null, startAt = 0, wait = false;
+    const misses = [];
+    el.innerHTML = `<p class="say">${esc(s.say || '')}</p>${need()}<div class="target"><div class="nt" id="dn"></div><div class="wh" id="dw"></div></div><div id="dneck"></div>
+      <div class="msg" id="m"></div><div class="dim" style="text-align:center" id="dc"></div>`;
+    wireListen(() => setTimeout(pick, 300));
+    function pick() {
+      if (k >= s.count) return finish();
+      do { cur = s.pool[Math.floor(Math.random() * s.pool.length)]; } while (s.pool.length > 1 && cur === last);
+      last = cur; startAt = performance.now(); wait = false; tracker.reset();
+      $('dn').textContent = G.nameOf(cur); $('dw').textContent = G.where(cur); $('dneck').innerHTML = neckSvg([cur]);
+      $('dc').textContent = `${k + 1} of ${s.count} · ${right} right`; $('m').textContent = '';
+    }
+    function mark(ok, heard) {
+      wait = true; k++;
+      if (ok) right++; else misses.push({ want: cur, got: heard });
+      $('m').className = 'msg ' + (ok ? 'ok' : 'bad');
+      $('m').textContent = ok ? '✓' : heard != null ? `✗ That was ${G.nameOf(heard)} (${G.where(heard)}).` : '✗ Too slow: that one was ' + G.where(cur) + '.';
+      $('dc').textContent = `${k} of ${s.count} · ${right} right`;
+      setTimeout(pick, ok ? 600 : 1500);
+    }
+    function finish() {
+      step = null; const ok = right >= s.pass;
+      $('dn').textContent = ok ? '✓' : '…'; $('dw').textContent = ''; $('dneck').innerHTML = '';
+      $('m').className = 'msg ' + (ok ? 'ok' : 'bad'); $('m').textContent = `${right} of ${s.count} right. ${ok ? 'Passed!' : `You need ${s.pass}. Have another go.`}`;
+      if (ok) setTimeout(() => next(true, { right, count: s.count, misses }), 1300); else next(false, { right, count: s.count, misses });
+    }
+    step = {
+      note(ev) { if (wait || cur == null || ev.t < startAt + 150) return; mark(G.sameNote(ev.midi, cur), ev.midi); },
+      frame(now) { if (!wait && cur != null && EAR.on && now - startAt > 12000) mark(false, null); }
+    };
+    if (EAR.on) setTimeout(pick, 300);
+  },
+  echo(s, el) {
+    let p = 0, tries = 0, passed = 0, got = [], phase = 'demo', lastAt = 0, turnAt = 0, timer = null;
+    const record = [];
+    el.innerHTML = `<h2>I play, you play</h2>${need()}<div class="dim" id="eh" style="text-align:center"></div><div class="boxes" id="bx"></div><div class="msg" id="m"></div>
+      <div class="row"><button class="alt" id="again2">🎧 Hear it again</button></div><div class="dim" style="text-align:center" id="ec"></div>`;
+    const boxes = (cls) => { $('bx').innerHTML = s.phrases[p].map((m, i) => { const t = G.tabOf(m); return `<div class="${cls ? cls[i] : ''}" style="border-left:5px solid ${SCOL[t.string]}"><b>${t.fret}</b>${SHORT[t.string]}</div>`; }).join(''); };
+    function play() {
+      clearTimeout(timer); phase = 'demo'; got = []; boxes();
+      $('eh').textContent = 'Listen…'; $('m').textContent = '';
+      const d = demo(s.phrases[p]);
+      s.phrases[p].forEach((_, i) => setTimeout(() => { const b = $('bx') && $('bx').children[i]; if (b && phase === 'demo') b.classList.add('lit'); }, 120 + i * d.gap));
+      timer = setTimeout(() => { phase = 'turn'; tracker.reset(); boxes(); turnAt = performance.now(); lastAt = 0; $('eh').textContent = 'Your turn!'; }, d.ms + 380);
+      $('ec').textContent = `Phrase ${p + 1} of ${s.phrases.length} · try ${tries + 1} of 3 · ${passed} passed (need ${s.pass})`;
+    }
+    function judge() {
+      phase = 'done'; $('eh').textContent = ''; const r = G.scoreEcho(s.phrases[p], got);
+      boxes(r.hit.map(h => h ? 'yes' : 'no'));
+      record.push({ want: s.phrases[p], got: got.slice(), ok: r.ok });
+      if (r.ok) { passed++; $('m').className = 'msg ok'; $('m').textContent = 'Spot on!'; p++; tries = 0; }
+      else { tries++; $('m').className = 'msg bad'; $('m').textContent = r.count ? `${r.count} of ${s.phrases[p].length} right${r.extra > 1 ? ', with extra notes' : ''}. ${tries < 3 ? 'Listen again…' : 'Moving on.'}` : 'I didn\'t hear that phrase.'; if (tries >= 3) { p++; tries = 0; } }
+      setTimeout(() => {
+        if (p >= s.phrases.length || passed >= s.pass) return end();             // the mark is hit: done (short wins)
+        if (s.phrases.length - p + passed < s.pass) return end();       // can't reach the mark any more
+        play();
+      }, 1700);
+    }
+    function end() {
+      step = null; clearTimeout(timer); const ok = passed >= s.pass;
+      $('eh').textContent = ''; $('bx').innerHTML = ''; $('m').className = 'msg ' + (ok ? 'ok' : 'bad');
+      $('m').textContent = `${passed} of ${s.phrases.length} phrases. ${ok ? 'Passed!' : `You need ${s.pass}.`}`;
+      if (ok) setTimeout(() => next(true, { passed, of: s.phrases.length, record }), 1300); else next(false, { passed, of: s.phrases.length, record });
+    }
+    $('again2').onclick = () => { if (phase === 'turn' || phase === 'done') play(); };
+    step = {
+      note(ev) { if (phase !== 'turn' || ev.t < turnAt) return; got.push(ev.midi); lastAt = ev.t; const b = $('bx').children[got.length - 1]; if (b) b.classList.add('lit'); if (got.length >= s.phrases[p].length + 2) judge(); },
+      frame(now) { if (phase !== 'turn') return; if (got.length && now - lastAt > (got.length >= s.phrases[p].length ? 900 : 2600)) judge(); else if (!got.length && now - turnAt > 12000) judge(); },
+      stop() { clearTimeout(timer); }
+    };
+    wireListen(() => setTimeout(play, 400));
+    if (EAR.on) setTimeout(play, 500);
+  },
+  tune(s, el) { tunerView(el, true); },
+  song(s, el) {
+    const so = FluteSongs.byId(s.song);
+    el.innerHTML = `<h2>${esc(so.label)}</h2><p>${s.mode === 'wait' ? '<b>Wait for me:</b> each note waits for you.' : `<b>Play along</b> with the band${s.speed < 1 ? ', a bit slower' : ''}. You need <b>${s.pass}%</b>.`}</p>${need()}
+      <button class="go" id="sg">▶ Start</button><button class="alt" id="hear">🎧 Hear it first</button>`;
+    wireListen();
+    $('sg').onclick = async () => { if (!EAR.on && !(await startEar())) return; playSong(s, r => {
+      const ok = s.mode === 'wait' ? r.finished : r.score >= s.pass;
+      renderStepResult(el, s, r, ok);
+    }); };
+    $('hear').onclick = () => playSong(Object.assign({}, s, { mode: 'along', speed: 1, listen: true }), () => renderStep());
+  }
+};
+function renderStepResult(el, s, r, ok) {
+  el.innerHTML = `<h2>${esc(FluteSongs.byId(s.song).label)}</h2><div class="stars">${r.quit ? '' : ok ? '✓' : ''}</div>
+    <p style="text-align:center;font-size:20px">${r.quit ? 'Stopped.' : s.mode === 'wait' ? `Played all ${r.notes} notes.` : `${r.score}%`}</p>
+    ${s.mode !== 'wait' && !r.quit ? `<p style="text-align:center" class="dim">Perfect ${r.counts.perfect} · Good ${r.counts.good} · Missed ${r.counts.miss}</p>` : ''}`;
+  if (ok && !r.quit) { el.insertAdjacentHTML('beforeend', `<button class="go" id="ok">Next</button>`); $('ok').onclick = () => next(true, { song: s.song, mode: s.mode, score: r.score }); }
+  else next(false, { song: s.song, mode: s.mode, score: r.score, quit: !!r.quit });
+}
+
+// ── the tuner ──
+function tunerView(el, inLesson) {
+  const okd = [false, false, false, false, false, false];
+  el.innerHTML = `<div class="tuner"><h2>Tuner</h2><p class="dim">Play one string at a time, open. Turn its peg slowly.</p>${need()}
+    <div class="nt" id="tn">–</div><div style="text-align:center" id="ts">&nbsp;</div><div class="needle"><i></i><b id="tb"></b></div>
+    <div class="row dim" style="font-size:14px;flex-wrap:nowrap"><span>too low: tighten</span><span style="text-align:right">too high: loosen</span></div>
+    <div class="msg" id="tw"></div><div class="strs" id="tl">${G.STRINGS.map((st, i) => `<div data-s="${i}">${st.n}<br>${st.name}</div>`).join('')}</div>
+    <button class="go" id="tdone"${inLesson ? ' disabled' : ''}>${inLesson ? 'Done: all six in tune' : 'Done'}</button></div>`;
+  wireListen();
+  let hold = 0, cur = -1;
+  $('tdone').onclick = () => { step = null; if (inLesson) next(true, { strings: okd.filter(Boolean).length }); else home(); };
+  step = { frame(now, f, dt) {
+    if (!f) { hold = 0; return; }
+    const ns = G.nearestString(f); if (!ns || Math.abs(ns.cents) > 450) return;
+    const c = Math.round(ns.cents), st = G.STRINGS[ns.index];
+    if (ns.index !== cur) { cur = ns.index; hold = 0; }
+    $('tn').textContent = st.name; $('ts').textContent = `string ${st.n} (${st.say.split(':')[0]})`;
+    $('tb').style.left = (50 + Math.max(-50, Math.min(50, c / 2))) + '%';
+    const inT = Math.abs(c) <= 7;
+    $('tw').className = 'msg ' + (inT ? 'ok' : 'bad');
+    $('tw').textContent = inT ? 'In tune ✓' : c < 0 ? (c < -40 ? 'Too low: tighten it' : 'A little low: tighten a tiny bit') : (c > 40 ? 'Too high: loosen it' : 'A little high: loosen a tiny bit');
+    hold = inT ? hold + dt : 0;
+    $('tl').querySelectorAll('div').forEach((d, i) => d.classList.toggle('now', i === cur));
+    if (hold > 0.6 && !okd[cur]) { okd[cur] = true; $('tl').children[cur].classList.add('ok'); if (inLesson && okd.every(Boolean)) $('tdone').disabled = false; }
+  } };
+}
+$('tunerBtn').onclick = () => { stopStep(); main.innerHTML = '<div class="card" id="sc"></div>'; tunerView($('sc'), false); };
+
+// ── settings ──
+$('setBtn').onclick = () => {
+  stopStep();
+  main.innerHTML = `<div class="card"><h2>Settings</h2>
+    <div class="set-row"><span>Name</span><input type="text" id="sn" value="${esc(P.name)}" style="width:60%"></div>
+    <div class="set-row"><span>I play left-handed</span><select id="sl"><option value="0">No</option><option value="1">Yes (mirror the drawings)</option></select></div>
+    <div class="set-row"><span>How close counts (songs)</span><select id="st"><option value="50">Normal</option><option value="75">Easy-going</option><option value="35">Strict</option></select></div>
+    <button class="alt" id="cal">Line up my timing (${Math.round(delay() * 1000)} ms)</button>
+    <p class="dim" style="font-size:14px">Line up my timing: pluck an open string on each of 8 clicks. Phones play sound a little late; this measures it so play-along songs are judged fairly.</p>
+    <p class="dim" style="font-size:14px">What's saved: lesson results (which notes, right or wrong, scores, minutes) on this app's own server. Never any sound.</p>
+    <button class="alt" id="reset">Start over (wipe progress)</button><button class="go" id="sdone">Done</button></div>`;
+  $('sl').value = P.lefty ? '1' : '0'; $('st').value = String(P.tol);
+  $('sdone').onclick = () => { P.name = $('sn').value.trim() || P.name; P.lefty = $('sl').value === '1'; P.tol = +$('st').value; save(); home(); };
+  $('reset').onclick = () => { if (confirm('Wipe all lesson progress and start from the beginning?')) { const n = P.name; P = { name: n, lefty: P.lefty, tol: P.tol, delay: P.delay, done: {}, at: {}, log: [], minutes: 0 }; save(); home(); } };
+  $('cal').onclick = calibrate;
+};
+const delay = () => P.delay != null ? P.delay : ((ac && (ac.outputLatency || ac.baseLatency)) || 0.04) + 0.12;
+async function calibrate() {
+  if (!(await startEar())) return;
+  const a = audio(), beat = 0.8, t0 = a.currentTime + 1.4, onsets = [];
+  for (let i = 0; i < 8; i++) { const o = a.createOscillator(), g = a.createGain(); o.frequency.value = i % 4 ? 1175 : 1760;
+    g.gain.setValueAtTime(0.0001, t0 + i * beat); g.gain.linearRampToValueAtTime(0.5, t0 + i * beat + 0.002); g.gain.exponentialRampToValueAtTime(0.0001, t0 + i * beat + 0.06);
+    o.connect(g).connect(a.destination); o.start(t0 + i * beat); o.stop(t0 + i * beat + 0.08); }
+  main.innerHTML = `<div class="card"><h2>Line up my timing</h2><p class="say">Pluck an open string right on each click. 8 clicks.</p><div class="msg" id="m">Get ready…</div></div>`;
+  tracker.reset();
+  step = { note() { onsets.push(a.currentTime); } };
+  setTimeout(() => {
+    step = null;
+    const d = onsets.map(o => { const k = Math.round((o - t0 - 0.2) / beat); return k >= 0 && k < 8 ? o - (t0 + k * beat) : null; }).filter(x => x != null && x > -0.05 && x < 0.7).sort((x, y) => x - y);
+    if (d.length < 4) $('m').textContent = `Only heard ${d.length} of the 8. Check the app hears you, then try again.`;
+    else { P.delay = Math.max(0, d[d.length >> 1]); save(); $('m').textContent = `Done: ${Math.round(P.delay * 1000)} ms. Songs are judged with that in mind.`; }
+    setTimeout(() => $('setBtn').click(), 2200);
+  }, 1400 + 8 * beat * 1000 + 900);
+}
+
+// ── songs: the tune as guitar tab, sliding toward the line ──
+let GAME = null;
+const cv = $('cv'), g = cv.getContext('2d');
+function size() { const r = cv.getBoundingClientRect(), d = window.devicePixelRatio || 1; cv.width = r.width * d; cv.height = r.height * d; g.setTransform(d, 0, 0, d, 0, 0); }
+const view = () => ({ tracks: Project.tracks(), bars: Project.songBars(), stateAt: (t, b) => Project.songStateAt(t, b), isKit: () => false });
+async function playSong(s, done) {
+  const a = audio();
+  const song = FluteSongs.byId(s.song), T = G.fitTransposition(FluteSongs.tuneMidis(song));
+  if (Transport.isPlaying) Transport.stop();
+  Project.restore(Templates.fromSpec(FluteSongs.bookSpec(song, { transpose: T, lead: { name: 'Guitar', instrument: GUITAR } })));
+  await Promise.race([Samples.preloadFor(Project.tracks()), new Promise(r => setTimeout(r, 6000))]);
+  Project.setBpm(song.bpm * (s.speed || 1)); Project.setMode && Project.setMode('song');
+  const sp = 60 / Project.bpm() / 4, wait = s.mode === 'wait' && !s.listen;
+  const notes = FluteChart.melody(view(), 'Guitar');
+  // the mix: the tune itself is off (she is the tune) unless just listening; the band quiet so the phone hears her
+  Project.tracks().forEach(t => { const m = Mixer.get(t.id); if (!m) return; const isTune = /^Guitar/.test(t.name);
+    if (isTune && !s.listen) Mixer.setMuted(t.id, true); else Mixer.setVolume(t.id, s.listen ? m.volume : m.volume * 0.45); });
+  const lead = 3, t0 = wait ? 0 : a.currentTime + lead;
+  notes.forEach(n => { n.t = t0 + n.step * sp; n.d = n.len * sp; n.pc = ((n.midi % 12) + 12) % 12; n.tab = G.tabOf(n.midi); });
+  if (!wait) { Transport.stop(); Transport.seekTo(0); Transport.play(t0); }
+  const last = notes[notes.length - 1];
+  GAME = { s, song, notes, sp, t0, wait, listen: !!s.listen, done, judge: FluteChart.createJudge(notes, { tolerance: P.tol }),
+    end: wait ? last.t + last.d + 0.8 : t0 + Project.songBars() * 16 * sp + 0.6, clock: wait ? notes[0].t - lead : 0, waiting: null,
+    counts: { perfect: 0, good: 0, miss: 0 }, word: null, last: performance.now(), prevJ: null, paused: false };
+  $('game').hidden = false; size(); requestAnimationFrame(frame);
+}
+function gameHeard(f, dt) {
+  const G2 = GAME; if (!G2 || G2.paused || G2.listen) return;
+  if (G2.wait) return;                                           // wait mode reads EAR directly each frame
+  const jt = ac.currentTime - delay();
+  G2.judge.frame(jt, f, dt);
+}
+function rate(n) {
+  GAME.counts[n.res]++;
+  GAME.word = { text: n.res === 'perfect' ? 'Perfect' : n.res === 'good' ? 'Good' : 'Missed', at: performance.now(), col: n.res === 'miss' ? '#b8503e' : n.res === 'perfect' ? '#d99a3a' : '#4a9b8e' };
+}
+function frame() {
+  const S = GAME; if (!S) return;
+  const now = performance.now(), dt = Math.min(0.1, (now - S.last) / 1000); S.last = now;
+  if (!S.paused) {
+    if (S.wait) {
+      if (S.waiting) {
+        const n = S.waiting, ok = EAR.f && G.sameNote(EAR.midi, n.midi) && now - EAR.at < 300;
+        n.on = !!ok; n.got = ok ? n.got + dt : Math.max(0, n.got - dt * 0.5);
+        if (n.got >= 0.15) { n.res = 'perfect'; n.on = false; rate(n); S.waiting = null; }
+      } else {
+        S.clock += dt;
+        const n = S.notes.find(x => !x.res);
+        if (n && S.clock >= n.t) { S.clock = n.t; S.waiting = n; n.got = 0; n.waitAt = now; }
+      }
+      if (S.clock > S.end) return endSong();
+    } else {
+      if (!S.listen) S.judge.settle(ac.currentTime - delay() - 0.3).forEach(rate);
+      if (ac.currentTime > S.end) return endSong();
+    }
+  }
+  draw(); requestAnimationFrame(frame);
+}
+function endSong(quit) {
+  const S = GAME; Transport.stop();
+  if (!S.wait && !S.listen && !quit) S.judge.settle(Infinity).forEach(rate);
+  GAME = null; $('game').hidden = true;
+  const n = S.notes.length, c = S.counts, score = Math.round(((c.perfect + c.good * 0.5) / n) * 100);
+  S.done({ score, counts: c, notes: n, finished: !quit && (S.wait ? S.notes.every(x => x.res) : true), quit: !!quit, misses: S.notes.filter(x => x.res === 'miss').map(x => x.midi) });
+}
+$('gPause').onclick = () => {
+  const S = GAME; if (!S) return;
+  if (!S.paused) { S.paused = true; S.pausedAt = S.wait ? S.clock : ac.currentTime; if (!S.wait) Transport.pause && Transport.pause(); $('gPause').textContent = 'Quit'; setTimeout(() => { if (GAME === S && S.paused) { S.paused = false; S.last = performance.now(); if (!S.wait) resumeAlong(S); $('gPause').textContent = 'Pause'; } }, 4000); }
+  else { $('gPause').textContent = 'Pause'; endSong(true); }
+};
+function resumeAlong(S) {
+  const stepNow = Math.max(0, Math.floor((S.pausedAt - S.t0) / S.sp)), from = Math.floor(stepNow / 16) * 16, at = ac.currentTime + 1.5;
+  Transport.stop(); Transport.seekTo(from); const shift = (at - from * S.sp) - S.t0; S.t0 += shift; S.end += shift;
+  S.notes.forEach(n => { n.t += shift; });
+  let i = S.notes.findIndex(n => n.step >= from); if (i < 0) i = S.notes.length;
+  S.notes.forEach((n, k) => { if (k >= i && n.res) S.counts[n.res]--; });
+  S.judge.restartFrom(i); Transport.play(at);
+}
+function rr(x, y, w, h, r) { g.beginPath(); g.moveTo(x + r, y); g.arcTo(x + w, y, x + w, y + h, r); g.arcTo(x + w, y + h, x, y + h, r); g.arcTo(x, y + h, x, y, r); g.arcTo(x, y, x + w, y, r); g.closePath(); }
+function draw() {
+  const S = GAME, W = cv.clientWidth, H = cv.clientHeight, t = S.paused ? S.pausedAt - (S.wait ? 0 : 0) : S.wait ? S.clock : ac.currentTime - ((ac.outputLatency || ac.baseLatency) || 0.03);
+  g.fillStyle = '#10110e'; g.fillRect(0, 0, W, H);
+  const top = Math.max(90, H * 0.22), sp = Math.min(46, (H - top - 120) / 5), hitX = Math.max(70, W * 0.18), look = W < 500 ? 2.6 : 3.4, pxs = (W - hitX) / look;
+  const yOf = s => top + (5 - s) * sp;
+  for (let s = 0; s < 6; s++) { g.strokeStyle = 'rgba(216,207,182,.55)'; g.lineWidth = 1 + (5 - s) * 0.5; g.beginPath(); g.moveTo(32, yOf(s)); g.lineTo(W, yOf(s)); g.stroke();
+    g.fillStyle = SCOL[s]; g.font = '15px Georgia, serif'; g.textAlign = 'left'; g.textBaseline = 'middle'; g.fillText(G.STRINGS[s].name, 12, yOf(s)); }
+  g.strokeStyle = '#d9773a'; g.lineWidth = 4; g.beginPath(); g.moveTo(hitX, top - 20); g.lineTo(hitX, yOf(0) + 20); g.stroke();
+  // bar lines
+  const bar = S.sp * 16; for (let b = Math.max(0, Math.ceil((t - S.t0 - 1) / bar)); ; b++) { const x = hitX + (S.t0 + b * bar - t) * pxs; if (x > W) break; if (x < hitX - 40) continue; g.strokeStyle = 'rgba(233,225,204,.12)'; g.lineWidth = 1; g.beginPath(); g.moveTo(x, top - 10); g.lineTo(x, yOf(0) + 10); g.stroke(); }
+  let focus = null;
+  for (const n of S.notes) {
+    const x = hitX + (n.t - t) * pxs; if (x > W + 30) break;
+    const xe = hitX + (n.t + n.d - t) * pxs; if (xe < 0) continue;
+    if (!focus && !n.res && n.t + n.d > t) focus = n;
+    const y = yOf(n.tab.string), col = SCOL[n.tab.string], done = n.res === 'perfect' || n.res === 'good', miss = n.res === 'miss';
+    g.globalAlpha = miss ? 0.3 : done ? 0.35 : 0.8; g.fillStyle = miss ? '#4a3a33' : col;
+    const xs = n.on ? Math.max(x, hitX) : x; if (xe - xs > 4) { rr(xs, y - 5, xe - xs, 10, 5); g.fill(); }
+    g.globalAlpha = 1;
+    if (!(n.on && x < hitX)) { g.fillStyle = miss ? '#4a3a33' : done ? '#2e2f2a' : col; rr(x - 15, y - 15, 30, 30, 8); g.fill();
+      g.fillStyle = done || miss ? '#75705f' : '#10110e'; g.font = 'bold 17px "Courier New", monospace'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(String(n.tab.fret), x, y + 1); }
+    if (n.on) { g.globalAlpha = 0.5 + 0.3 * Math.sin(performance.now() / 70); g.fillStyle = col; g.beginPath(); g.arc(hitX, y, 20, 0, 7); g.fill(); g.globalAlpha = 1; }
+  }
+  // what the phone hears, on the line
+  if (EAR.f && performance.now() - EAR.at < 300) { const h = G.tabOf(Math.round(EAR.midi)); g.strokeStyle = '#e9e1cc'; g.lineWidth = 3; g.beginPath(); g.arc(hitX, yOf(h.string), 17, 0, 7); g.stroke(); }
+  // words: the song, what's next, the score
+  g.textAlign = 'left'; g.textBaseline = 'top'; g.fillStyle = '#e9e1cc'; g.font = 'bold 18px Georgia, serif';
+  g.fillText(S.song.label.slice(0, 30), 14, Math.max(12, H * 0.03));
+  g.font = '15px "Courier New", monospace'; g.fillStyle = '#9b957f';
+  const resd = S.counts.perfect + S.counts.good + S.counts.miss;
+  g.fillText(S.listen ? 'Just listening' : S.wait ? `${resd} of ${S.notes.length}` : `${resd} of ${S.notes.length} · ${S.counts.perfect + S.counts.good} hit`, 14, Math.max(12, H * 0.03) + 26);
+  if (focus) { g.fillStyle = SCOL[focus.tab.string]; g.font = '17px Georgia, serif'; g.fillText((S.waiting ? 'Play: ' : 'Next: ') + G.where(focus.midi), 14, yOf(0) + 42); }
+  if (S.word && performance.now() - S.word.at < 600) { g.textAlign = 'center'; g.fillStyle = S.word.col; g.font = 'bold 26px Georgia, serif'; g.fillText(S.word.text, W / 2, top - 60); }
+  if (!S.wait && t < S.notes[0].t && S.notes[0].t - t < 3.2) { g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillStyle = '#e9e1cc'; g.font = `bold ${Math.round(H * 0.12)}px Georgia, serif`; g.fillText(String(Math.ceil(S.notes[0].t - t)), W / 2, H * 0.78); }
+  if (S.paused) { g.fillStyle = 'rgba(0,0,0,.55)'; g.fillRect(0, 0, W, H); g.fillStyle = '#e9e1cc'; g.textAlign = 'center'; g.font = '20px Georgia, serif'; g.fillText('Paused. Tap Quit to stop, or wait to carry on.', W / 2, H / 2); }
+}
+window.addEventListener('resize', () => { if (GAME) size(); });
+
+// For checking from a test: what an ear would hear, without a microphone.
+window.GuitarApp = { feed: (f, rms) => { EAR.on = true; hear(performance.now(), f, rms == null ? 0.2 : rms); }, P: () => P, game: () => GAME, lesson: () => LES, openLesson, home, delay };
+(async () => { await load(); home(); })();
+}
+</script>
+</body>
+</html>

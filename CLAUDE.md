@@ -187,6 +187,11 @@ and **BHS Studio** (`public/studio.html`). See `README.md` for the file map.
   sharp/flat (max 45 cents), the mic's clarity (min 0.65) and the room's noise. Its songbook `js/tv/flute-songs.js` is PUBLIC DOMAIN ONLY
   (this repo is public); every bar is checked by the test. MediaPipe is pinned to 0.10.21: 0.10.22 was never released (404), which had also broken Practice
   Mode's "watch my hands".
+- **Guitar lessons** (15 Dec 2026, `public/guitar.html`, a beginner course pitched at ages 10-13, self-paced on a phone): Levels 0-1 in
+  `js/guitar/lessons.js` (pure data), the ear in `js/guitar/guitar-core.js` (McLeod on a 4x slowed copy so the low E fits),
+  songbook tunes moved into first position, Flute Hero's judge. Progress in `/api/kv` key `guitar-progress` (numbers only,
+  never sound). Rule checked by `tests/guitar.test.js`: no step asks for a note before a lesson teaches it. Manual + next
+  steps: `docs/guitar-lessons.md`.
 - **Retired:** Freeplay, Round Robin, and the old Studio page (scenes, per-slot
   looper, sample timeline). `audio-engine.js` is gone. Old saved projects still
   load — `Project.restore()` converts them.

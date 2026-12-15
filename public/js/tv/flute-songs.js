@@ -106,8 +106,8 @@ const FluteSongs = (() => {
     return out;
   }
 
-  function triad(root, q) {
-    const pc = (LETTER[root[0]] + (root[1] === '#' ? 1 : root[1] === 'b' ? -1 : 0) + 12) % 12;
+  function triad(root, q, shift) {
+    const pc = (LETTER[root[0]] + (root[1] === '#' ? 1 : root[1] === 'b' ? -1 : 0) + (shift || 0) % 12 + 24) % 12;
     let r = 48 + pc; if (r < 52) r += 12;                      // voiced around middle C, under the flute
     const third = q === 'm' || q === 'm7' ? 3 : 4;
     const notes = [r, r + third, r + 7];
@@ -115,22 +115,24 @@ const FluteSongs = (() => {
     return { pc, notes };
   }
 
-  function bookSpec(song) {
+  /** opts (guitar lessons): transpose = semitones for the tune (chords follow, re-voiced); lead = { name, instrument }. */
+  function bookSpec(song, opts) {
+    const o = opts || {}, T = o.transpose || 0, part = o.lead || { name: 'Flute', instrument: 'real-flute' };
     const barLen = song.bar, beat = song.beat || 4, bs = bars(song.notes);
     const lead = song.pickup ? bs[0].reduce((n, x) => n + x.len, 0) : 0;
     let s = barLen - lead;                                     // one bar of click first; a lead-in sits at its end
     const mel = [];
     bs.forEach(b => b.forEach(x => {
       const prev = mel[mel.length - 1];
-      if (x.midi != null && prev && prev.tie && prev.midi === x.midi && prev.s + prev.l === s) { prev.l += x.len; prev.tie = x.tie; }
-      else if (x.midi != null) mel.push({ s, midi: x.midi, l: x.len, tie: x.tie });
+      if (x.midi != null && prev && prev.tie && prev.midi === x.midi + T && prev.s + prev.l === s) { prev.l += x.len; prev.tie = x.tie; }
+      else if (x.midi != null) mel.push({ s, midi: x.midi + T, l: x.len, tie: x.tie });
       s += x.len;
     }));
     const end = s;
     const chords = [], bass = [];
     let cs = barLen;
     chordBars(song.chords, barLen).forEach(b => b.forEach(c => {
-      const t = triad(c.root, c.q);
+      const t = triad(c.root, c.q, T);
       t.notes.forEach(m => chords.push([cs, m, c.len]));
       bass.push([cs, 36 + t.pc, c.len]);
       cs += c.len;
@@ -154,17 +156,19 @@ const FluteSongs = (() => {
       }
       return t;
     });
-    const synths = [].concat(synth('Flute', 'real-flute', mel.map(n => [n.s, n.midi, n.l])), synth('Chords', 'real-piano', chords), synth('Bass', 'real-cello', bass));
+    const synths = [].concat(synth(part.name, part.instrument, mel.map(n => [n.s, n.midi, n.l])), synth('Chords', 'real-piano', chords), synth('Bass', 'real-cello', bass));
     const sections = Array.from({ length: groups }, (_, g) => {
       const nb = Math.min(16, Math.ceil((end - g * GROUP) / 16));
       const letters = Array.from({ length: nb }, (_, b) => L[Math.floor(b / 4)]).join('');
-      const play = {}; ['Flute', 'Chords', 'Bass', 'Click'].forEach(base => { play[nm(base, g)] = letters; });
+      const play = {}; [part.name, 'Chords', 'Bass', 'Click'].forEach(base => { play[nm(base, g)] = letters; });
       return { name: groups > 1 ? `Part ${g + 1}` : song.label, bars: nb, play };
     });
     return { id: 'book-' + song.id, label: song.label, bpm: song.bpm, kit: 'acoustic', swing: 0, key: null, drums, synths, sections };
   }
 
-  return { SONGS, bars, check, bookSpec, midiOf, byId: id => SONGS.find(s => s.id === id) || null };
+  /** Every note of the tune, as written (for fitting it to another instrument's range). */
+  const tuneMidis = song => bars(song.notes).flat().filter(x => x.midi != null).map(x => x.midi);
+  return { SONGS, bars, check, bookSpec, tuneMidis, midiOf, byId: id => SONGS.find(s => s.id === id) || null };
 })();
 
 if (typeof module !== 'undefined' && module.exports) module.exports = FluteSongs;
