@@ -37,6 +37,27 @@ Add it to her phone's home screen from the browser menu so it opens like an app.
 | 1-6 Ode to Joy | | 70% |
 | 1-7 Level 1 test | Every note, phrases, Ode to Joy full speed | 10 of 12, 3 phrases, 75% |
 
+## On the TV, with you beside her (step 2, 15 Dec 2026)
+
+StudioView on the TV → **More ▸** → **Guitar lessons**. Same lessons, same progress as her phone.
+
+1. **Connect the guitar phone:** the home screen shows a square and a 4-letter code. On the phone by the guitar, scan
+   it (or open `/flute-mic.html` and pick **Guitar**), then **Start listening**. With a guitar-to-phone adapter, plug it
+   in first. The bar at the top says *Guitar phone hears E* when it's working.
+2. **The controller:** D-pad moves, ✕ presses, ○ goes back (or pauses a song).
+3. **Coach notes** (the pink panel on the right) are for you: what to watch for in this lesson, what to say, and
+   **Just now**, a plain tip when she misses, for example *"Right string, wrong fret: that was fret 3, it should be fret 1"*
+   or *"The B string rang open: her finger is not pressing hard enough."* On the home screen it shows how it's going:
+   lessons done, minutes, the notes she misses most.
+4. **Family band:** you on flute, her on guitar, the same song with the band. Scan the second square with **your** phone
+   (it opens in **Flute** mode). Each phone close to its own player; headphones or the adapter for the guitar, so each
+   phone hears only its own instrument. Pick the speed (75 / 100 / 50%), pick a song. Both get a score. The list shows
+   which songs use only guitar notes she's learned.
+
+Do **Line up my timing** once on the TV (⚙): the TV's sound comes out about 0.3 s late, and this makes play-along fair.
+
+On the phone too: ⚙ → **Coach notes: Show** puts the same panel under the lesson, for when you sit with her phone.
+
 ## Settings (⚙)
 
 Name · left-handed (mirrors the drawings) · how close counts in songs · **Line up my timing** (pluck an open string on
@@ -47,7 +68,7 @@ Name · left-handed (mirrors the drawings) · how close counts in songs · **Lin
 - **Headphones or the adapter** help a lot in play-along: otherwise the phone may hear the band instead of her.
 - Progress is saved on the Rhythm Shop server (`/api/kv`, key `guitar-progress`), so it follows her to another device
   and to the TV later. Only results are saved (which notes, right or wrong, scores, minutes). Never any sound.
-- Tested in a browser with a pretend guitar. **Not yet tried with a real guitar and her phone.**
+- Tested in a browser with a pretend guitar and pretend phones through the real server (50 checks). **Not yet tried with a real guitar, flute, phones and the TV.**
 
 ## For the next Claude
 
@@ -58,5 +79,10 @@ Name · left-handed (mirrors the drawings) · how close counts in songs · **Lin
 - The course rule, checked by `tests/guitar.test.js`: **a step never asks for a note before a lesson teaches it**
   (lessons list `teaches`), songs included. Add a lesson = an entry in `lessons.js`; the test says if it breaks the rule.
 - `P.log` (last 400 results) is what the Claude coach (step 4 of the plan) will read. Keep results numbers only.
-- Next in the plan (see ai-context `personal/rhythm-shop.md`, *Guitar lessons*): 2 TV mode + a coaching script for
-  Brian + family band; 3 chords (Levels 2-3); 4 Claude coach + weekly report; 5 rock levels + her own songs.
+- TV mode = `guitar.html?tv=1` (tile in `tv-more.html`): the phone ear through `/api/ear/<code>` (frames tagged
+  `inst: 'guitar'` by `flute-mic.html?inst=guitar`; untagged = flute), mapped onto the TV's clock like Flute Hero; the
+  controller through `tv-input.js` + `tv-more-ui.js` (loaded only in TV mode). Coach notes: `coach` on each lesson and
+  `STEP_COACH` in `lessons.js`, live tips from `GuitarCore.coachCue(want, got)`. Family band: songs the guitar plays in the
+  flute's key (moved by whole octaves); a second judge for the flute frames. Flute Hero ignores guitar-tagged frames.
+- Next in the plan (see ai-context `personal/rhythm-shop.md`, *Guitar lessons*): 3 chords (Levels 2-3); 4 Claude coach +
+  weekly report; 5 rock levels + her own songs.

@@ -165,7 +165,7 @@ function paintEar() {
 }
 const tuneWord = c => Math.abs(c) <= 12 ? 'in tune' : c > 0 ? `a little sharp (+${c})` : `a little flat (${c})`;
 const es = new EventSource('/api/ear/' + room);
-es.onmessage = e => { let d; try { d = JSON.parse(e.data); } catch (_) { return; } if (Array.isArray(d.fr)) ingest(d.fr, 'phone'); };
+es.onmessage = e => { let d; try { d = JSON.parse(e.data); } catch (_) { return; } if (Array.isArray(d.fr) && (!d.inst || d.inst === 'flute')) ingest(d.fr, 'phone'); };   // a guitar phone on this code is not the flute
 setInterval(paintEar, 250);
 
 // This device's own microphone (a laptop, or a phone opening this page): same pitch finder as the phone page.

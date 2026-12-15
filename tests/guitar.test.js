@@ -177,6 +177,71 @@ const FS = require('../public/js/tv/flute-songs.js');
     await wait(900);
     const saved = await (await fetch(B + '/api/kv/guitar-progress')).json();
     ok('progress saved on the server', saved.value && saved.value.name === 'Sam' && saved.value.done['0-2'] && saved.value.log.length > 5);
+    // ── TV mode: the same progress, the phone through the server, coach notes, the controller, the family band ──
+    console.log('TV');
+    const tv = await browser.newPage({ viewport: { width: 960, height: 540 }, deviceScaleFactor: 1 });
+    tv.on('pageerror', e => errors.push('tv: ' + e.message));
+    await tv.goto(B + '/tv-more.html');
+    ok('TV More menu has Guitar lessons', await tv.locator('a[href="guitar.html?tv=1"]').count() === 1);
+    await tv.goto(B + '/guitar.html?tv=1');
+    await tv.waitForFunction(() => window.GuitarApp && GuitarApp.room() && document.querySelector('.conn .code'));
+    const room = await tv.evaluate(() => GuitarApp.room());
+    ok('TV shows a code for the guitar phone', /^[A-Z0-9]{4}$/.test(room) && (await tv.locator('.conn .code').first().textContent()) === room);
+    ok('TV picks up her progress from the phone', /Hi Sam/.test(await tv.locator('#main').textContent()));
+    ok('coach panel: how it is going', /lessons done/.test(await tv.locator('#coach').textContent()));
+    ok('TV home fits the screen sideways', await tv.evaluate(() => document.documentElement.scrollWidth <= 961));
+    await tv.screenshot({ path: path.join(dir, 'tv-home.png') });
+    // the controller: arrows move the highlight, Enter presses
+    await tv.keyboard.press('ArrowDown'); await wait(200);
+    ok('controller: the highlight moves', await tv.evaluate(() => document.activeElement && document.activeElement.classList.contains('f')));
+    // a pretend guitar phone, through the server's relay (frames every 16 ms, posted every 40 ms, tagged guitar)
+    await tv.evaluate(room => {
+      const f = m => 440 * Math.pow(2, (m - 69) / 12);
+      window.__send = (inst, pick) => { let batch = []; const a = setInterval(() => { const v = pick(); batch.push([Math.round(performance.timeOrigin + performance.now()), v ? +v.toFixed(1) : 0, v ? 0.5 : 0.01, v ? 0.97 : 0.2]); }, 16);
+        const b = setInterval(() => { if (!batch.length) return; const fr = batch; batch = []; fetch('/api/ear/' + room, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ v: 1, inst, fr }) }); }, 40);
+        return () => { clearInterval(a); clearInterval(b); }; };
+      window.__relayHold = (m, ms) => new Promise(r => { const stop = __send('guitar', () => m ? f(m) : 0); setTimeout(() => { stop(); r(); }, ms); });
+    }, room);
+    await tv.evaluate(() => __relayHold(0, 600));
+    ok('the guitar phone shows as listening', /Guitar phone listening/.test(await tv.locator('#ear').textContent()), await tv.locator('#ear').textContent());
+    await tv.evaluate(() => GuitarApp.openLesson('1-1', 3));            // "High E string, fret 1: F"
+    await tv.waitForSelector('.target .nt');
+    ok('coach panel: what to watch for in this lesson', /Fingertip, not the flat/.test(await tv.locator('#coach').textContent()));
+    await tv.evaluate(() => __relayHold(67, 900));                       // she plays G (fret 3) instead of F
+    ok('a wrong note gives the coach a plain tip', /Right string, wrong fret: that was fret 3, it should be fret 1/.test(await tv.locator('#coach').textContent()), (await tv.locator('#coach .live').textContent().catch(() => '')).slice(0, 120));
+    await tv.screenshot({ path: path.join(dir, 'tv-lesson.png') });
+    await tv.evaluate(() => __relayHold(65, 700));
+    await tv.waitForFunction(() => /step 5 of/.test(document.getElementById('main').textContent), null, { timeout: 5000 }).catch(() => {});
+    ok('the right note through the server moves the lesson on', /step 5 of/.test(await tv.locator('#main').textContent()));
+    // the family band: two pretend phones playing every note on time
+    await tv.evaluate(() => GuitarApp.bandList());
+    await tv.waitForSelector('[data-bs="hot-cross"]');
+    ok('family band lists songs, flute phone code shown', /Family band/.test(await tv.locator('#main').textContent()) && await tv.locator('[data-bs]').count() >= 8);
+    await tv.click('[data-bs="hot-cross"]');
+    await tv.waitForFunction(() => GuitarApp.game() && GuitarApp.game().fl, null, { timeout: 15000 });
+    await tv.evaluate(() => {
+      const ac = Synth808.ensureContext(), f = m => 440 * Math.pow(2, (m - 69) / 12);
+      const due = list => { const d = ac.currentTime - GuitarApp.delay(); const n = list.find(x => x.t <= d && d < x.t + x.d - 0.03); return n ? f(n.midi) : 0; };
+      window.__stopG = __send('guitar', () => GuitarApp.game() ? due(GuitarApp.game().notes) : 0);
+      window.__stopF = __send('flute', () => GuitarApp.game() ? (due(GuitarApp.game().fl.notes) * 2 || 0) : 0);   // the flute an octave up
+    });
+    await wait(9000); await tv.screenshot({ path: path.join(dir, 'tv-band.png') });
+    await tv.waitForSelector('#bagain', { timeout: 90000 });
+    await tv.evaluate(() => { __stopG(); __stopF(); });
+    const bandTxt = (await tv.locator('#main').textContent()).replace(/\s+/g, ' ');
+    const pcts = (bandTxt.match(/(\d+)%/g) || []).map(x => parseInt(x));
+    ok('family band: both players scored, both near perfect', pcts.length >= 2 && pcts[0] >= 85 && pcts[1] >= 85, bandTxt.slice(0, 140));
+    await tv.screenshot({ path: path.join(dir, 'tv-band-result.png') });
+    // the phone page in guitar mode; Flute Hero ignores a guitar phone
+    const ph = await browser.newPage({ viewport: { width: 390, height: 800 } });
+    await ph.goto(B + '/flute-mic.html?room=' + room + '&inst=guitar');
+    ok('phone page opens in guitar mode from the TV link', await ph.evaluate(() => document.querySelector('[data-inst="guitar"]').style.background.includes('amber')));
+    await ph.goto(B + '/tv-flute.html'); await ph.waitForSelector('#code');
+    const fr = await ph.locator('#code').textContent();
+    await fetch(B + '/api/ear/' + fr, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ inst: 'guitar', fr: [[Date.now(), 440, 0.5, 0.95]] }) });
+    await wait(500);
+    ok('Flute Hero ignores a guitar phone on its code', !/Hearing/.test(await ph.locator('#heard').textContent()));
+
     // home page link
     await page.goto(B + '/');
     ok('the Rhythm Shop home page links Guitar lessons', await page.locator('a[href="guitar.html"]').count() === 1);

@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>Flute Hero: phone microphone</title>
+<title>Phone microphone</title>
 <link rel="stylesheet" href="css/base.css">
 <style>
 /* The phone is Flute Hero's ear: it listens to the flute (the same pitch finder as Practice Mode), and sends
@@ -34,8 +34,9 @@ button.ghost { background: transparent; color: var(--paper); border: 2px solid v
 </head>
 <body>
 <div class="wrap">
-  <h1>Flute Hero: <b>phone microphone</b></h1>
-  <p>Type the code the TV shows, then start listening. Put the phone on the music stand or a table <b>close to you</b> (an arm's length from the flute), not by the TV, so it hears your flute louder than the TV.</p>
+  <h1>Phone <b>microphone</b></h1>
+  <div class="row" id="instRow"><button class="ghost" data-inst="flute">Flute</button><button class="ghost" data-inst="guitar">Guitar</button></div>
+  <p>Type the code the TV shows, then start listening. Put the phone on the music stand or a table <b>close to you</b> (an arm's length from the instrument), not by the TV, so it hears you louder than the TV. A guitar with a phone adapter: plug it in, and this phone hears it directly.</p>
   <div class="row"><input id="room" maxlength="6" autocomplete="off" aria-label="Code from the TV"><button id="go">Start listening</button><button class="ghost" id="stopb" hidden>Stop</button></div>
   <div id="status" role="status"></div>
   <div class="ear" id="ear" hidden>
@@ -50,15 +51,27 @@ button.ghost { background: transparent; color: var(--paper); border: 2px solid v
   <p class="small">The sound stays on this phone. Only the note it hears goes to the TV. The screen stays awake while this page is open. Works on a laptop too, if its browser lets this page use the microphone.</p>
 </div>
 <script src="js/practice/pitch-detector.js"></script>
+<script src="js/guitar/guitar-core.js"></script>
 <script>
 {
 const $ = id => document.getElementById(id);
 const say = (t, cls) => { $('status').textContent = t; $('status').className = cls || ''; };
 const NAMES = ['C', 'C♯', 'D', 'E♭', 'E', 'F', 'F♯', 'G', 'A♭', 'A', 'B♭', 'B'];
-const BAND = { min: 240, max: 2400 };              // low C4 to the top of a flute's range
-const CLARITY = 0.6;                               // sent with its clarity: the TV decides (0.82 unless "Tune to my flute" learned otherwise)
-const q = new URLSearchParams(location.search).get('room');
-$('room').value = (q || localStorage.getItem('bhs.flute.room') || '').toUpperCase();
+// Which instrument this phone listens to (Dec 2026: guitar lessons on the TV use the same page; in the family band one
+// phone hears the flute and the other the guitar, on the same code). The link from the TV says which.
+const qs = new URLSearchParams(location.search);
+let INST = qs.get('inst') || localStorage.getItem('bhs.ear.inst') || 'flute';
+const SET = {
+  flute: { min: 240, max: 2400, clarity: 0.6, fft: 2048 },  // sent with its clarity: the TV decides (0.82 unless "Tune to my flute" learned otherwise)
+  guitar: { min: 70, max: 1450, clarity: 0.85, fft: 4096 }   // low E (82 Hz) up the neck; GuitarCore.detect slows a copy down so it fits
+};
+let BAND = SET[INST], CLARITY = BAND.clarity;
+const roomKey = () => INST === 'guitar' ? 'bhs.guitar.room' : 'bhs.flute.room';
+const q = qs.get('room');
+$('room').value = (q || localStorage.getItem(roomKey()) || '').toUpperCase();
+function paintInst() { document.querySelectorAll('[data-inst]').forEach(b => { b.style.background = b.dataset.inst === INST ? 'var(--amber)' : ''; b.style.color = b.dataset.inst === INST ? 'var(--bg2)' : ''; }); }
+document.querySelectorAll('[data-inst]').forEach(b => b.onclick = () => { if (mic) return say('Stop listening first, then switch.', 'bad'); INST = b.dataset.inst; BAND = SET[INST]; CLARITY = BAND.clarity; localStorage.setItem('bhs.ear.inst', INST); paintInst(); });
+paintInst();
 
 let mic = null, lock = null, pending = [], sending = false, lastTvs = -1, sentAt = 0, perSec = 0, countAt = performance.now();
 const smooth = PitchDetector.createSmoother(3);
@@ -66,7 +79,7 @@ const room = () => $('room').value.trim().toUpperCase();
 const epoch = () => performance.timeOrigin + performance.now();
 
 function onBuffer(buf, rate) {
-  const r = PitchDetector.detectPitch(buf, rate, rate / BAND.max, rate / BAND.min);
+  const r = INST === 'guitar' ? GuitarCore.detect(buf, rate) : PitchDetector.detectPitch(buf, rate, rate / BAND.max, rate / BAND.min);
   const clear = r.freq >= BAND.min * 0.9 && r.freq <= BAND.max * 1.06 && r.clarity >= CLARITY;
   const f = clear ? smooth.push(r.freq) : (smooth.reset(), 0);
   const level = Math.min(1, r.rms / 0.14);
@@ -88,7 +101,7 @@ async function send() {
   if (sending || !pending.length) return;
   const fr = pending; pending = []; sending = true;
   try {
-    const r = await fetch('/api/ear/' + encodeURIComponent(room()), { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ v: 1, fr }), keepalive: true });
+    const r = await fetch('/api/ear/' + encodeURIComponent(room()), { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ v: 1, inst: INST, fr }), keepalive: true });
     if (r.status === 401) { say('Sign in to the Rhythm Shop on this phone first, then come back.', 'bad'); stop(); return; }
     const d = await r.json(); lastTvs = d.tvs || 0; perSec++;
   } catch (_) { say('Cannot reach the server. Check the Wi-Fi.', 'bad'); }
@@ -101,9 +114,9 @@ async function send() {
 }
 async function start() {
   if (!/^[A-Z0-9]{4,8}$/.test(room())) { say('Type the 4-letter code the TV shows.', 'bad'); return; }
-  localStorage.setItem('bhs.flute.room', room());
+  localStorage.setItem(roomKey(), room()); localStorage.setItem('bhs.ear.inst', INST);
   say('Starting the microphone…');
-  mic = PitchDetector.createMicSource({ fftSize: 2048, onBuffer });
+  mic = PitchDetector.createMicSource({ fftSize: BAND.fft, onBuffer });
   const res = await mic.start();
   if (!res.ok) { say(res.error, 'bad'); mic = null; return; }
   try { lock = await navigator.wakeLock.request('screen'); } catch (_) { /* not offered: keep the screen on by hand */ }

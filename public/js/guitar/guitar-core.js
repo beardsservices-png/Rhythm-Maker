@@ -10,6 +10,7 @@
 //   sameNote(a, b)        did she play the note asked for? (same name, at most an octave out: the ear can hear a low
 //                         string's first overtone; the low E and the high E, two octaves apart, stay different)
 //   scoreEcho(want, got)  "I play, you play": which notes of the phrase she played back, in order
+//   coachCue(want, got)   a plain-words tip for whoever sits with her: what a wrong note most likely means
 //
 // Needs PitchDetector (js/practice/pitch-detector.js) loaded first, or required in Node.
 
@@ -114,9 +115,25 @@ const GuitarCore = (() => {
     return { hit, count, extra, ok: count === n && extra <= 1 };
   }
 
+  /**
+   * A live tip for the person sitting with her (the coach panel): what a wrong note most likely means, in plain words.
+   * want / got are MIDI notes (got null = nothing heard in time).
+   */
+  function coachCue(want, got) {
+    const w = tabOf(want), sw = STRINGS[w.string];
+    if (got == null) return 'Nothing heard in time: check the amp or adapter volume, that the phone is close, and that she picks firmly enough to ring.';
+    const g = tabOf(Math.round(got)), sg = STRINGS[g.string];
+    if (sameNote(got, want)) return '';
+    if (w.fret > 0 && Math.round(got) === sw.midi) return `The ${sw.name} string rang open: her finger is not pressing hard enough, or it is sitting on top of the fret wire. Fingertip just behind fret ${w.fret}.`;
+    if (g.string === w.string) return `Right string, wrong fret: that was fret ${g.fret}, it should be fret ${w.fret}${w.fret ? ` (finger ${Math.min(4, w.fret)})` : ' (open)'}.`;
+    if (g.fret === w.fret) return `Right fret, wrong string: she played the ${sg.say.split(':')[0]}, it should be the ${sw.say.split(':')[0]}. Count from the thinnest string.`;
+    // a note on the next string with the same finger is the classic slip
+    if (Math.abs(g.string - w.string) === 1) return `One string off: that was on the ${sg.say.split(':')[0]}. It should be the ${sw.say.split(':')[0]}, ${w.fret ? 'fret ' + w.fret : 'open'}.`;
+    return `She played ${nameOf(got)} (${where(Math.round(got))}); the note is ${nameOf(want)} (${where(want)}).`;
+  }
   const nameOf = m => NAMES[pcOf(m)];
   const where = m => { const t = tabOf(m); return t.fret === 0 ? `${STRINGS[t.string].say}, open` : `${STRINGS[t.string].say}, fret ${t.fret}`; };
-  return { STRINGS, NAMES, pcOf, freqOf, midiOfFreq, tabOf, fitTransposition, nearestString, halve, detect, sameNote, createNoteTracker, scoreEcho, nameOf, where };
+  return { STRINGS, NAMES, pcOf, freqOf, midiOfFreq, tabOf, fitTransposition, nearestString, halve, detect, sameNote, createNoteTracker, scoreEcho, coachCue, nameOf, where };
 })();
 
 if (typeof module !== 'undefined' && module.exports) module.exports = GuitarCore;

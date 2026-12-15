@@ -63,6 +63,21 @@ svg.pic { width: 100%; height: auto; display: block; }
 .stars { font-size: 34px; color: var(--amber); text-align: center; letter-spacing: 4px; }
 .set-row { display: flex; justify-content: space-between; align-items: center; gap: 10px; font-size: 16px; }
 .set-row select { font: inherit; font-size: 16px; background: var(--bg); color: var(--paper); border: 2px solid var(--dim); border-radius: 4px; padding: 6px; }
+/* coach panel (TV; a setting on the phone), the phones' connection card, and the TV layout */
+.layout { display: flex; flex-direction: column; gap: 14px; }
+.coach { border: 2px solid #c0607a; border-radius: 6px; padding: 12px 14px; background: var(--bg2); font-size: 15px; line-height: 1.45; }
+.coach h3 { margin: 0 0 4px; font-family: Georgia, serif; font-weight: normal; color: #e08aa0; font-size: 18px; }
+.coach p { margin: 4px 0; } .coach ul { margin: 2px 0 8px; padding-left: 18px; }
+.coach .live { border-top: 1px solid rgba(233,225,204,.15); padding-top: 6px; color: var(--amber); }
+.conn { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 14px; align-items: center; }
+.conn .code { font-family: Georgia, serif; font-size: 40px; letter-spacing: 6px; color: var(--amber); line-height: 1; }
+.qr { background: #fff; padding: 6px; border-radius: 4px; width: 104px; height: 104px; } .qr svg { width: 100%; height: 100%; display: block; }
+body.tv { padding: 2vh 2.2vw; }
+body.tv .wrap { max-width: none; }
+body.tv .layout { display: grid; grid-template-columns: minmax(0, 1fr) 300px; align-items: start; }
+body.tv svg.pic { max-width: 400px; margin: 0 auto; }
+body.tv .target .nt { font-size: 52px; }
+body.tv .f:focus { outline: 4px solid var(--paper); outline-offset: 2px; box-shadow: 0 0 0 8px rgba(217,154,58,.45); }
 [hidden] { display: none !important; }
 </style>
 </head>
@@ -71,7 +86,7 @@ svg.pic { width: 100%; height: auto; display: block; }
   <header class="top"><h1>Guitar <b>lessons</b></h1><button class="ib" id="tunerBtn">Tuner</button><button class="ib" id="setBtn" aria-label="Settings">⚙</button></header>
   <button class="pill" id="ear">🎤 <b>Tap to start listening</b> (the app needs to hear your guitar)</button>
   <div class="lvl" aria-hidden="true"><i id="lvl"></i></div>
-  <main id="main"></main>
+  <div class="layout"><main id="main"></main><aside class="coach" id="coach" hidden></aside></div>
 </div>
 <div id="game" hidden><canvas id="cv"></canvas><div class="gbar"><button class="alt" id="gPause">Pause</button></div></div>
 
@@ -101,12 +116,17 @@ const $ = id => document.getElementById(id);
 const G = GuitarCore, LS = GuitarLessons;
 const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const GUITAR = 'gm-electric-guitar-clean';
+// TV mode (guitar.html?tv=1, from StudioView's More menu): the same lessons, driven by the controller, the phone as the
+// ear (through the server, like Flute Hero), a coach panel for whoever sits with her, and the family band.
+const TV = new URLSearchParams(location.search).has('tv') || !!window.StudioViewApp;
+if (TV) document.body.classList.add('tv');
+let SCREEN = 'home';
 const SHORT = ['low E', 'A string', 'D string', 'G string', 'B string', 'high E'];
 const SCOL = ['#9a6fc8', '#4a7fd0', '#3fa39b', '#6fae4a', '#d9b13a', '#d0563f'];   // low E … high E, one colour per string
 
 // ── progress: saved on the server so it follows her (and the TV later), the phone's own storage if offline ──
 const KEY = 'guitar-progress';
-let P = { name: '', lefty: false, tol: 50, delay: null, done: {}, at: {}, log: [], minutes: 0 };
+let P = { name: '', lefty: false, tol: 50, delay: null, coach: false, done: {}, at: {}, log: [], minutes: 0 };
 async function load() {
   try { const r = await fetch('/api/kv/' + KEY, { cache: 'no-store' }); if (r.ok) { const d = await r.json(); if (d.value) { P = Object.assign(P, d.value); return; } } } catch (_) {}
   try { const v = localStorage.getItem(KEY); if (v) P = Object.assign(P, JSON.parse(v)); } catch (_) {}
@@ -121,7 +141,8 @@ function save() {
 function logResult(r) { P.log.push(Object.assign({ at: new Date().toISOString() }, r)); if (P.log.length > 400) P.log.splice(0, P.log.length - 400); save(); }
 
 // ── the ear ──
-const EAR = { on: false, f: 0, midi: null, rms: 0, at: 0, mutedUntil: 0 };
+const EAR = { on: TV, f: 0, midi: null, rms: 0, at: 0, mutedUntil: 0 };
+const FL = { f: 0, at: 0, prevJ: null };              // the flute phone (family band, TV only)
 const smooth = PitchDetector.createSmoother(3);
 const tracker = G.createNoteTracker();
 let mic = null, step = null;                    // step = the running step's handlers { frame(now,f,dt), note(ev) }
@@ -133,7 +154,7 @@ function hear(now, f, rms) {
   const ev = tracker.push(now, f, rms);
   if (step && step.frame) step.frame(now, f, dt);
   if (ev && step && step.note) step.note(ev);
-  if (GAME) gameHeard(f, dt);
+  if (GAME) gameHeard(f, dt, now);
   paintEar();
 }
 function onBuffer(buf, rate, now) {
@@ -142,21 +163,61 @@ function onBuffer(buf, rate, now) {
   hear(now, clear ? smooth.push(r.freq) : (smooth.reset(), 0), r.rms);
 }
 let paintAt = 0;
+const earLive = () => EAR.at > 0 && performance.now() - EAR.at < 2000;
 function paintEar() {
   if (performance.now() - paintAt < 120) return; paintAt = performance.now();
   const e = $('ear');
+  if (TV) {
+    const fl = FL.at > 0 && performance.now() - FL.at < 2000 ? ' · 🎶 flute phone listening' : '';
+    e.className = 'pill' + (earLive() ? ' on' : '');
+    e.innerHTML = earLive() ? (EAR.f ? `🎸 Guitar phone hears <b>${G.nameOf(EAR.midi)}</b> · ${esc(G.where(Math.round(EAR.midi)))}${fl}` : `🎸 Guitar phone listening… play a string${fl}`)
+      : `🎸 <b>The guitar phone is not listening yet</b>: on the phone open ${esc(location.host)}/flute-mic.html, pick Guitar, code <b>${ROOM}</b>${fl}`;
+    return;
+  }
   if (!EAR.on) { e.className = 'pill'; e.innerHTML = '🎤 <b>Tap to start listening</b> (the app needs to hear your guitar)'; return; }
   e.className = 'pill on';
   e.innerHTML = EAR.f ? `🎤 Hearing <b>${G.nameOf(EAR.midi)}</b> · ${esc(G.where(Math.round(EAR.midi)))}` : '🎤 Listening… play a string';
 }
 async function startEar() {
-  if (EAR.on) return true;
+  if (TV || EAR.on) return true;
   mic = PitchDetector.createMicSource({ fftSize: 4096, onBuffer });
   const res = await mic.start();
   if (!res.ok) { mic = null; $('ear').innerHTML = '🎤 <b>' + esc(res.error) + '</b>'; return false; }
   EAR.on = true; paintEar(); return true;
 }
 $('ear').onclick = () => { audio(); startEar(); };
+setInterval(paintEar, 500);
+
+// TV: the phones send what they hear through the server (/api/ear/<code>, the Flute Hero relay). The phone's clock and
+// the TV's differ and the Wi-Fi delay varies: the smallest (arrival - sent) seen lately is the fixed part, used for every
+// frame, which takes out the wobble. A phone page set to Guitar tags its frames; an older or flute one does not.
+const CH = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+let ROOM = null;
+const RELAY = { guitar: { gaps: [] }, flute: { gaps: [] } };
+function relayIn(frames, inst) {
+  const R = RELAY[inst], arrive = performance.timeOrigin + performance.now();
+  frames.forEach(fr => R.gaps.push(arrive - fr[0])); if (R.gaps.length > 400) R.gaps.splice(0, R.gaps.length - 400);
+  const off = Math.min.apply(null, R.gaps);
+  frames.forEach(([t, f, r, c]) => {
+    const when = Math.min(performance.now(), t + off - performance.timeOrigin);   // on this page's clock
+    if (inst === 'guitar') hear(when, c != null && c < 0.85 ? 0 : (f || 0), (r || 0) * 0.14);
+    else fluteHeard(when, c != null && c < 0.82 ? 0 : (f || 0));
+  });
+}
+if (TV) {
+  ROOM = localStorage.getItem('bhs.guitar.tvroom');
+  if (!ROOM) { ROOM = Array.from({ length: 4 }, () => CH[Math.floor(Math.random() * CH.length)]).join(''); try { localStorage.setItem('bhs.guitar.tvroom', ROOM); } catch (_) {} }
+  const es = new EventSource('/api/ear/' + ROOM);
+  es.onmessage = e => { let d; try { d = JSON.parse(e.data); } catch (_) { return; } if (Array.isArray(d.fr)) relayIn(d.fr, d.inst === 'guitar' ? 'guitar' : 'flute'); };
+}
+const micUrl = inst => location.origin + '/flute-mic.html?room=' + ROOM + '&inst=' + inst;
+function qrSvg(url) { try { const q = qrcode(0, 'M'); q.addData(url); q.make(); return q.createSvgTag({ cellSize: 4, margin: 0, scalable: true }); } catch (_) { return ''; } }
+function fluteHeard(now, f) {
+  const dt = FL.at ? Math.min(0.1, (now - FL.at) / 1000) : 0.016;
+  FL.f = f; FL.at = now;
+  const S = GAME; if (!S || !S.fl || S.paused || S.listen) return;
+  S.fl.judge.frame(ac.currentTime - (performance.now() - now) / 1000 - delay(), f, dt);
+}
 
 // ── sound: the Studio's engine, for the "I play" demos and the band ──
 let ac = null;
@@ -170,7 +231,7 @@ function demo(midis, gap) {
   const a = audio(), g = gap || 0.62, t0 = a.currentTime + 0.12, out = a.createGain(); out.gain.value = 0.9; out.connect(a.destination);
   midis.forEach((m, i) => { const h = Instruments.noteOn(a, out, GUITAR, m, 0.85, t0 + i * g); if (h && h.release) h.release(t0 + i * g + g * 0.92); });
   const ms = (0.12 + midis.length * g) * 1000;
-  EAR.mutedUntil = performance.now() + ms + 380;
+  EAR.mutedUntil = performance.now() + ms + 380 + (TV ? ((a.outputLatency || a.baseLatency || 0.1) * 1000 + 250) : 0);   // the TV sounds late
   return { ms, at: performance.now() + 120, gap: g * 1000 };
 }
 
@@ -232,12 +293,46 @@ function pic(p) {
   return '';
 }
 
+// ── the coach panel: for whoever sits with her (always on the TV; a setting on the phone) ──
+const coachEl = $('coach');
+let CUES = [];
+const showCoach = () => TV || P.coach;
+function cue(text) { if (!text) return; CUES = [text].concat(CUES.filter(c => c !== text)).slice(0, 3); renderCoach(); }
+function missedMost() {
+  const n = {};
+  P.log.forEach(r => {
+    if (r.type === 'drill') (r.misses || []).forEach(m => { n[m.want] = (n[m.want] || 0) + 1; });
+    else if (r.type === 'find' && r.wrong) n[r.midi] = (n[r.midi] || 0) + r.wrong;
+    else if (r.type === 'song') (r.misses || []).forEach(m => { n[m] = (n[m] || 0) + 1; });
+  });
+  return Object.entries(n).sort((a, b) => b[1] - a[1]).slice(0, 3).map(([m, k]) => `${G.nameOf(+m)} (${G.where(+m)}) ×${k}`);
+}
+function renderCoach() {
+  if (!showCoach()) { coachEl.hidden = true; return; }
+  coachEl.hidden = false;
+  const who = esc(P.name || 'the player');
+  if (SCREEN === 'lesson' && LES) {
+    const l = LES.lesson, st = l.steps[LES.i];
+    coachEl.innerHTML = `<h3>Coach notes</h3><div class="dim" style="font-size:13px">For whoever sits with ${who}.</div>
+      ${CUES.length ? `<div class="live" style="border:0;padding:0"><b>Just now</b><ul>${CUES.map(c => `<li>${esc(c)}</li>`).join('')}</ul></div>` : ''}
+      ${st ? `<p>${esc(LS.STEP_COACH[st.type] || '')}</p>` : ''}
+      <b>Watch for</b><ul>${l.coach.watch.map(w => `<li>${esc(w)}</li>`).join('')}</ul>
+      <b>Say</b><ul>${l.coach.say.map(w => `<li>${esc(w)}</li>`).join('')}</ul>`;
+    return;
+  }
+  const done = Object.keys(P.done).length, last = P.log.length ? P.log[P.log.length - 1].at.slice(0, 10) : null, mm = missedMost();
+  coachEl.innerHTML = `<h3>How it's going</h3><p>${done} of ${LS.LESSONS.length} lessons done · ${P.minutes} minutes practised${last ? ` · last played ${last}` : ''}.</p>
+    ${mm.length ? `<p>Notes missed most: ${mm.map(esc).join('; ')}.</p>` : ''}
+    ${CUES.length ? `<div class="live"><b>Just now</b><ul>${CUES.map(c => `<li>${esc(c)}</li>`).join('')}</ul></div>` : ''}
+    <p class="dim">Little and often: 10 to 15 minutes a day. Tune first, every time. Sore fingertips are normal in the first weeks.</p>`;
+}
+
 // ── screens ──
 const main = $('main');
 function stopStep() { if (step && step.stop) step.stop(); step = null; }
 function home() {
-  stopStep(); window.scrollTo(0, 0);
-  if (!P.name) {
+  stopStep(); window.scrollTo(0, 0); SCREEN = 'home'; renderCoach();
+  if (!P.name && !TV) {
     main.innerHTML = `<div class="card"><h2>Welcome!</h2><p>These lessons take you from never holding a guitar to playing real songs, a few minutes a day. The app listens and tells you how you're doing.</p>
       <p>What's your name?</p><input type="text" id="nm" maxlength="24" autocomplete="off"><button class="go" id="nmGo">Let's go</button></div>`;
     $('nmGo').onclick = () => { const v = $('nm').value.trim(); if (!v) return $('nm').focus(); P.name = v; save(); home(); };
@@ -246,7 +341,7 @@ function home() {
   const st = LS.status(P.done), next = st.find(x => x.state === 'next');
   const known = LS.known(P.done);
   const shelf = FluteSongs.SONGS.filter(s => { const T = G.fitTransposition(FluteSongs.tuneMidis(s)); return known.size && FluteSongs.tuneMidis(s).every(m => known.has(m + T)); });
-  main.innerHTML = `<div class="card"><h2>Hi ${esc(P.name)}!</h2>${next ? `<p>Next up: <b>${esc(next.lesson.title)}</b> <span class="dim">(Level ${next.lesson.level}, about ${next.lesson.minutes} minutes)</span></p>
+  main.innerHTML = (TV ? connCard() : '') + `<div class="card"><h2>Hi${P.name ? ' ' + esc(P.name) : ''}!</h2>${next ? `<p>Next up: <b>${esc(next.lesson.title)}</b> <span class="dim">(Level ${next.lesson.level}, about ${next.lesson.minutes} minutes)</span></p>
       <button class="go" id="cont">${P.at[next.lesson.id] ? 'Carry on' : 'Start'}: ${esc(next.lesson.title)}</button>` : `<p>You've finished every lesson there is so far. Level 2 (chords) is on its way. Keep playing the songs below!</p>`}
       <p class="dim" style="font-size:14px">Tune first, every time: tap <b>Tuner</b> at the top.</p></div>
     ${LS.LEVELS.map(lv => `<div class="card lv"><h3>Level ${lv.id}: ${esc(lv.title)}</h3><p class="dim" style="font-size:14px">${esc(lv.blurb)}</p>
@@ -255,6 +350,8 @@ function home() {
     ${known.size ? `<div class="card"><h3 style="font-family:Georgia;font-weight:normal;color:var(--amber);margin:0">Notes you know</h3><div class="chips">${[...known].sort((a, b) => a - b).map(m => `<span class="chip">${G.nameOf(m)} <span class="dim">${G.tabOf(m).fret ? 'fret ' + G.tabOf(m).fret : 'open'}, ${G.STRINGS[G.tabOf(m).string].name}</span></span>`).join('')}</div></div>` : ''}
     ${shelf.length ? `<div class="card"><h3 style="font-family:Georgia;font-weight:normal;color:var(--amber);margin:0">Song shelf</h3><p class="dim" style="font-size:14px">Songs that use only notes you know. More open up as you learn.</p>
       ${shelf.map(s => `<button class="lesson" data-song="${s.id}"><span class="st">♪</span><span class="nm">${esc(s.label)}<small>${esc(s.sub || '')}</small></span></button>`).join('')}</div>` : ''}`;
+  if (TV) main.insertAdjacentHTML('beforeend', `<div class="card"><h2>🎶 Family band</h2><p>You on flute, ${esc(P.name || 'the guitar player')} on guitar: the same song together, with the band. Each phone listens to its own player.</p><button class="go" id="bandBtn">Pick a song</button></div>`);
+  if (TV) $('bandBtn').onclick = bandList;
   if (next) $('cont').onclick = () => openLesson(next.lesson.id);
   main.querySelectorAll('[data-l]').forEach(b => b.onclick = () => {
     const x = st.find(y => y.lesson.id === b.dataset.l);
@@ -262,8 +359,44 @@ function home() {
   });
   main.querySelectorAll('[data-song]').forEach(b => b.onclick = () => freePlay(b.dataset.song));
 }
+// ── the family band (TV): flute and guitar, the same song, each phone listening to its own player ──
+let BAND_SPEED = 0.75;
+function bandList() {
+  stopStep(); SCREEN = 'band'; renderCoach(); window.scrollTo(0, 0);
+  const known = LS.known(P.done);
+  // only songs the guitar plays in the flute's key (moved by whole octaves), so the two sound together
+  const songs = FluteSongs.SONGS.filter(x => G.fitTransposition(FluteSongs.tuneMidis(x)) % 12 === 0);
+  const flLive = FL.at > 0 && performance.now() - FL.at < 2000;
+  main.innerHTML = `<div class="card"><h2>🎶 Family band</h2>
+    <div class="conn"><div class="qr">${qrSvg(micUrl('flute'))}</div><div><p>On the phone by the <b>flute</b>, scan this square (or open the phone page, pick <b>Flute</b>), code <b>${ROOM}</b>.</p>
+      <p class="dim">${flLive ? '✓ Flute phone listening.' : 'Flute phone not connected yet.'} ${earLive() ? '✓ Guitar phone listening.' : 'Guitar phone not connected yet (see the home screen).'}</p></div></div>
+    <p class="dim" style="font-size:14px">Both play the tune. Keep each phone close to its own player (headphones or the adapter for the guitar), so each one hears its own instrument.</p>
+    <button class="alt" id="bspeed">Speed: ${Math.round(BAND_SPEED * 100)}%</button>
+    ${songs.map(x => { const T = G.fitTransposition(FluteSongs.tuneMidis(x)), ok = FluteSongs.tuneMidis(x).every(m => known.has(m + T));
+      return `<button class="lesson" data-bs="${x.id}"><span class="st">${ok ? '♪' : '…'}</span><span class="nm">${esc(x.label)}<small>${ok ? 'the guitar knows every note' : 'has guitar notes not learned yet'}</small></span></button>`; }).join('')}
+    <button class="alt" id="bback">◀ Back</button></div>`;
+  $('bspeed').onclick = () => { BAND_SPEED = BAND_SPEED === 0.75 ? 1 : BAND_SPEED === 1 ? 0.5 : 0.75; bandList(); };
+  $('bback').onclick = home;
+  main.querySelectorAll('[data-bs]').forEach(b => b.onclick = () => playSong({ song: b.dataset.bs, mode: 'along', speed: BAND_SPEED, band: true }, r => bandResult(b.dataset.bs, r)));
+}
+function bandResult(id, r) {
+  const fl = r.fl || { score: 0, counts: { perfect: 0, good: 0, miss: 0 } };
+  logResult({ type: 'band', song: id, score: r.score, flute: fl.score, quit: !!r.quit });
+  main.innerHTML = `<div class="card"><h2>${esc(FluteSongs.byId(id).label)}</h2>${r.quit ? '<p>Stopped.</p>' : `
+    <div class="row" style="text-align:center"><div><div class="dim">🎸 ${esc(P.name || 'Guitar')}</div><div class="stars">${r.score}%</div><div class="dim">hit ${r.counts.perfect + r.counts.good} of ${r.notes}</div></div>
+    <div><div class="dim">🎶 Flute</div><div class="stars">${fl.score}%</div><div class="dim">hit ${fl.counts.perfect + fl.counts.good} of ${r.notes}</div></div></div>
+    <p style="text-align:center">${r.score >= 80 && fl.score >= 80 ? 'What a band!' : 'Nice. Another go?'}</p>`}
+    <button class="go" id="bagain">Play it again</button><button class="alt" id="bl">Pick another song</button></div>`;
+  $('bagain').onclick = () => playSong({ song: id, mode: 'along', speed: BAND_SPEED, band: true }, rr2 => bandResult(id, rr2));
+  $('bl').onclick = bandList;
+}
+function connCard() {
+  return `<div class="card"><h2>Connect the guitar phone</h2><div class="conn"><div class="qr">${qrSvg(micUrl('guitar'))}</div>
+    <div><p>On the phone by the guitar, scan this square (or open <b>${esc(location.host)}/flute-mic.html</b> and pick <b>Guitar</b>), type</p><div class="code">${ROOM}</div>
+    <p class="dim">${earLive() ? '✓ The guitar phone is listening.' : 'Not connected yet.'} With a guitar-to-phone adapter, plug it in first.</p></div></div></div>`;
+}
 function freePlay(id) {
-  stopStep(); const s = FluteSongs.byId(id);
+  stopStep(); SCREEN = 'free'; renderCoach(); const s = FluteSongs.byId(id);
   main.innerHTML = `<div class="card"><h2>${esc(s.label)}</h2><p>Play it your way.</p>
     <button class="go" data-m="wait">Wait for me (each note waits)</button><button class="alt" data-m="along" data-sp="0.75">Play along, a bit slower</button><button class="alt" data-m="along" data-sp="1">Play along, full speed</button><button class="alt" id="hear">🎧 Hear it first</button><button class="alt" id="bk">◀ Back</button></div>`;
   main.querySelectorAll('[data-m]').forEach(b => b.onclick = () => playSong({ song: id, mode: b.dataset.m, speed: +b.dataset.sp || 1 }, r => { logResult({ type: 'song', song: id, free: true, mode: b.dataset.m, score: r.score }); freePlay(id); }));
@@ -276,6 +409,7 @@ let LES = null;
 function openLesson(id, from) {
   const l = LS.byId(id);
   LES = { lesson: l, i: from != null ? from : (P.at[id] || 0), results: [], tries: {}, started: Date.now() };
+  CUES = [];
   renderStep();
 }
 function header() {
@@ -284,12 +418,13 @@ function header() {
     <div class="steps">${l.steps.map((_, k) => `<i class="${k < LES.i ? 'done' : k === LES.i ? 'now' : ''}"></i>`).join('')}</div>`;
 }
 function renderStep() {
-  stopStep(); window.scrollTo(0, 0);
+  stopStep(); window.scrollTo(0, 0); SCREEN = 'lesson';
   const l = LES.lesson, s = l.steps[LES.i];
   if (!s) return lessonDone();
   P.at[l.id] = LES.i; save();
   const run = RUN[s.type];
   main.innerHTML = header() + '<div class="card" id="sc"></div>';
+  renderCoach();
   $('lback').onclick = () => { stopStep(); home(); };
   run(s, $('sc'));
 }
@@ -351,7 +486,7 @@ const RUN = {
       if (m != null && G.sameNote(m, want)) { hold += dt; wrongHold = 0; }
       else { hold = Math.max(0, hold - dt * 0.5); if (m != null) { const r = Math.round(m); if (r === wrongM) wrongHold += dt; else { wrongM = r; wrongHold = dt; } } }
       $('ring').style.width = Math.min(100, hold / 0.3 * 100) + '%';
-      if (wrongHold > 0.45) { wrongHold = -9; wrong++; misses.push(wrongM); $('m').className = 'msg bad'; $('m').textContent = `That's ${G.nameOf(wrongM)} (${G.where(wrongM)}). You want: ${G.where(want)}.`; }
+      if (wrongHold > 0.45) { wrongHold = -9; wrong++; misses.push(wrongM); cue(G.coachCue(want, wrongM)); $('m').className = 'msg bad'; $('m').textContent = `That's ${G.nameOf(wrongM)} (${G.where(wrongM)}). You want: ${G.where(want)}.`; }
       if (hold >= 0.3) { step = null; $('m').className = 'msg ok'; $('m').textContent = ['Yes!', 'Got it!', 'Nice!', 'Perfect.'][Math.floor(Math.random() * 4)]; setTimeout(() => next(true, { midi: want, wrong, misses }), 900); }
     } };
   },
@@ -370,7 +505,7 @@ const RUN = {
     }
     function mark(ok, heard) {
       wait = true; k++;
-      if (ok) right++; else misses.push({ want: cur, got: heard });
+      if (ok) right++; else { misses.push({ want: cur, got: heard }); cue(G.coachCue(cur, heard)); }
       $('m').className = 'msg ' + (ok ? 'ok' : 'bad');
       $('m').textContent = ok ? '✓' : heard != null ? `✗ That was ${G.nameOf(heard)} (${G.where(heard)}).` : '✗ Too slow: that one was ' + G.where(cur) + '.';
       $('dc').textContent = `${k} of ${s.count} · ${right} right`;
@@ -407,7 +542,7 @@ const RUN = {
       boxes(r.hit.map(h => h ? 'yes' : 'no'));
       record.push({ want: s.phrases[p], got: got.slice(), ok: r.ok });
       if (r.ok) { passed++; $('m').className = 'msg ok'; $('m').textContent = 'Spot on!'; p++; tries = 0; }
-      else { tries++; $('m').className = 'msg bad'; $('m').textContent = r.count ? `${r.count} of ${s.phrases[p].length} right${r.extra > 1 ? ', with extra notes' : ''}. ${tries < 3 ? 'Listen again…' : 'Moving on.'}` : 'I didn\'t hear that phrase.'; if (tries >= 3) { p++; tries = 0; } }
+      else { const mi = r.hit.indexOf(false); if (mi >= 0) cue(G.coachCue(s.phrases[p][mi], got[mi] != null ? got[mi] : null)); tries++; $('m').className = 'msg bad'; $('m').textContent = r.count ? `${r.count} of ${s.phrases[p].length} right${r.extra > 1 ? ', with extra notes' : ''}. ${tries < 3 ? 'Listen again…' : 'Moving on.'}` : 'I didn\'t hear that phrase.'; if (tries >= 3) { p++; tries = 0; } }
       setTimeout(() => {
         if (p >= s.phrases.length || passed >= s.pass) return end();             // the mark is hit: done (short wins)
         if (s.phrases.length - p + passed < s.pass) return end();       // can't reach the mark any more
@@ -446,8 +581,9 @@ function renderStepResult(el, s, r, ok) {
   el.innerHTML = `<h2>${esc(FluteSongs.byId(s.song).label)}</h2><div class="stars">${r.quit ? '' : ok ? '✓' : ''}</div>
     <p style="text-align:center;font-size:20px">${r.quit ? 'Stopped.' : s.mode === 'wait' ? `Played all ${r.notes} notes.` : `${r.score}%`}</p>
     ${s.mode !== 'wait' && !r.quit ? `<p style="text-align:center" class="dim">Perfect ${r.counts.perfect} · Good ${r.counts.good} · Missed ${r.counts.miss}</p>` : ''}`;
-  if (ok && !r.quit) { el.insertAdjacentHTML('beforeend', `<button class="go" id="ok">Next</button>`); $('ok').onclick = () => next(true, { song: s.song, mode: s.mode, score: r.score }); }
-  else next(false, { song: s.song, mode: s.mode, score: r.score, quit: !!r.quit });
+  if (r.misses && r.misses.length) { const n = {}; r.misses.forEach(m => { n[m] = (n[m] || 0) + 1; }); const [m, k] = Object.entries(n).sort((a, b) => b[1] - a[1])[0]; if (k > 1) cue(`In the song, ${G.nameOf(+m)} (${G.where(+m)}) was missed ${k} times: practise just that note a few times.`); }
+  if (ok && !r.quit) { el.insertAdjacentHTML('beforeend', `<button class="go" id="ok">Next</button>`); $('ok').onclick = () => next(true, { song: s.song, mode: s.mode, score: r.score, misses: r.misses }); }
+  else next(false, { song: s.song, mode: s.mode, score: r.score, quit: !!r.quit, misses: r.misses });
 }
 
 // ── the tuner ──
@@ -476,21 +612,22 @@ function tunerView(el, inLesson) {
     if (hold > 0.6 && !okd[cur]) { okd[cur] = true; $('tl').children[cur].classList.add('ok'); if (inLesson && okd.every(Boolean)) $('tdone').disabled = false; }
   } };
 }
-$('tunerBtn').onclick = () => { stopStep(); main.innerHTML = '<div class="card" id="sc"></div>'; tunerView($('sc'), false); };
+$('tunerBtn').onclick = () => { stopStep(); SCREEN = 'tuner'; renderCoach(); main.innerHTML = '<div class="card" id="sc"></div>'; tunerView($('sc'), false); };
 
 // ── settings ──
 $('setBtn').onclick = () => {
-  stopStep();
+  stopStep(); SCREEN = 'settings'; renderCoach();
   main.innerHTML = `<div class="card"><h2>Settings</h2>
     <div class="set-row"><span>Name</span><input type="text" id="sn" value="${esc(P.name)}" style="width:60%"></div>
     <div class="set-row"><span>I play left-handed</span><select id="sl"><option value="0">No</option><option value="1">Yes (mirror the drawings)</option></select></div>
+    ${TV ? '' : `<div class="set-row"><span>Coach notes (for a grown-up sitting with you)</span><select id="sc2"><option value="0">Hide</option><option value="1">Show</option></select></div>`}
     <div class="set-row"><span>How close counts (songs)</span><select id="st"><option value="50">Normal</option><option value="75">Easy-going</option><option value="35">Strict</option></select></div>
     <button class="alt" id="cal">Line up my timing (${Math.round(delay() * 1000)} ms)</button>
     <p class="dim" style="font-size:14px">Line up my timing: pluck an open string on each of 8 clicks. Phones play sound a little late; this measures it so play-along songs are judged fairly.</p>
     <p class="dim" style="font-size:14px">What's saved: lesson results (which notes, right or wrong, scores, minutes) on this app's own server. Never any sound.</p>
     <button class="alt" id="reset">Start over (wipe progress)</button><button class="go" id="sdone">Done</button></div>`;
-  $('sl').value = P.lefty ? '1' : '0'; $('st').value = String(P.tol);
-  $('sdone').onclick = () => { P.name = $('sn').value.trim() || P.name; P.lefty = $('sl').value === '1'; P.tol = +$('st').value; save(); home(); };
+  $('sl').value = P.lefty ? '1' : '0'; $('st').value = String(P.tol); if ($('sc2')) $('sc2').value = P.coach ? '1' : '0';
+  $('sdone').onclick = () => { P.name = $('sn').value.trim() || P.name; P.lefty = $('sl').value === '1'; P.tol = +$('st').value; if ($('sc2')) P.coach = $('sc2').value === '1'; save(); home(); };
   $('reset').onclick = () => { if (confirm('Wipe all lesson progress and start from the beginning?')) { const n = P.name; P = { name: n, lefty: P.lefty, tol: P.tol, delay: P.delay, done: {}, at: {}, log: [], minutes: 0 }; save(); home(); } };
   $('cal').onclick = calibrate;
 };
@@ -534,15 +671,18 @@ async function playSong(s, done) {
   notes.forEach(n => { n.t = t0 + n.step * sp; n.d = n.len * sp; n.pc = ((n.midi % 12) + 12) % 12; n.tab = G.tabOf(n.midi); });
   if (!wait) { Transport.stop(); Transport.seekTo(0); Transport.play(t0); }
   const last = notes[notes.length - 1];
+  // family band: the flute plays the same tune in its own octave, judged by note name like Flute Hero
+  const fl = s.band ? notes.map(n => ({ t: n.t, d: n.d, pc: n.pc, step: n.step, midi: n.midi - T })) : null;
   GAME = { s, song, notes, sp, t0, wait, listen: !!s.listen, done, judge: FluteChart.createJudge(notes, { tolerance: P.tol }),
     end: wait ? last.t + last.d + 0.8 : t0 + Project.songBars() * 16 * sp + 0.6, clock: wait ? notes[0].t - lead : 0, waiting: null,
-    counts: { perfect: 0, good: 0, miss: 0 }, word: null, last: performance.now(), prevJ: null, paused: false };
+    counts: { perfect: 0, good: 0, miss: 0 }, word: null, last: performance.now(), prevJ: null, paused: false,
+    fl: fl ? { notes: fl, judge: FluteChart.createJudge(fl, { tolerance: 60 }), counts: { perfect: 0, good: 0, miss: 0 }, lanes: FluteChart.lanes(fl) } : null };
   $('game').hidden = false; size(); requestAnimationFrame(frame);
 }
-function gameHeard(f, dt) {
+function gameHeard(f, dt, now) {
   const G2 = GAME; if (!G2 || G2.paused || G2.listen) return;
   if (G2.wait) return;                                           // wait mode reads EAR directly each frame
-  const jt = ac.currentTime - delay();
+  const jt = ac.currentTime - (performance.now() - now) / 1000 - delay();   // the moment it was played, as the clicks measured
   G2.judge.frame(jt, f, dt);
 }
 function rate(n) {
@@ -556,6 +696,7 @@ function frame() {
     if (S.wait) {
       if (S.waiting) {
         const n = S.waiting, ok = EAR.f && G.sameNote(EAR.midi, n.midi) && now - EAR.at < 300;
+        if (!ok && EAR.f && now - n.waitAt > 4000 && !n.cued) { n.cued = true; cue(G.coachCue(n.midi, EAR.midi)); }
         n.on = !!ok; n.got = ok ? n.got + dt : Math.max(0, n.got - dt * 0.5);
         if (n.got >= 0.15) { n.res = 'perfect'; n.on = false; rate(n); S.waiting = null; }
       } else {
@@ -566,6 +707,7 @@ function frame() {
       if (S.clock > S.end) return endSong();
     } else {
       if (!S.listen) S.judge.settle(ac.currentTime - delay() - 0.3).forEach(rate);
+      if (S.fl && !S.listen) S.fl.judge.settle(ac.currentTime - delay() - 0.3).forEach(n => S.fl.counts[n.res]++);
       if (ac.currentTime > S.end) return endSong();
     }
   }
@@ -573,10 +715,11 @@ function frame() {
 }
 function endSong(quit) {
   const S = GAME; Transport.stop();
-  if (!S.wait && !S.listen && !quit) S.judge.settle(Infinity).forEach(rate);
+  if (!S.wait && !S.listen && !quit) { S.judge.settle(Infinity).forEach(rate); if (S.fl) S.fl.judge.settle(Infinity).forEach(n => S.fl.counts[n.res]++); }
   GAME = null; $('game').hidden = true;
   const n = S.notes.length, c = S.counts, score = Math.round(((c.perfect + c.good * 0.5) / n) * 100);
-  S.done({ score, counts: c, notes: n, finished: !quit && (S.wait ? S.notes.every(x => x.res) : true), quit: !!quit, misses: S.notes.filter(x => x.res === 'miss').map(x => x.midi) });
+  const flr = S.fl ? { counts: S.fl.counts, score: Math.round(((S.fl.counts.perfect + S.fl.counts.good * 0.5) / n) * 100) } : null;
+  S.done({ fl: flr, score, counts: c, notes: n, finished: !quit && (S.wait ? S.notes.every(x => x.res) : true), quit: !!quit, misses: S.notes.filter(x => x.res === 'miss').map(x => x.midi) });
 }
 $('gPause').onclick = () => {
   const S = GAME; if (!S) return;
@@ -589,13 +732,15 @@ function resumeAlong(S) {
   S.notes.forEach(n => { n.t += shift; });
   let i = S.notes.findIndex(n => n.step >= from); if (i < 0) i = S.notes.length;
   S.notes.forEach((n, k) => { if (k >= i && n.res) S.counts[n.res]--; });
-  S.judge.restartFrom(i); Transport.play(at);
+  S.judge.restartFrom(i);
+  if (S.fl) { S.fl.notes.forEach(n => { n.t += shift; }); S.fl.notes.forEach((n, k) => { if (k >= i && n.res) S.fl.counts[n.res]--; }); S.fl.judge.restartFrom(i); }
+  Transport.play(at);
 }
 function rr(x, y, w, h, r) { g.beginPath(); g.moveTo(x + r, y); g.arcTo(x + w, y, x + w, y + h, r); g.arcTo(x + w, y + h, x, y + h, r); g.arcTo(x, y + h, x, y, r); g.arcTo(x, y, x + w, y, r); g.closePath(); }
 function draw() {
   const S = GAME, W = cv.clientWidth, H = cv.clientHeight, t = S.paused ? S.pausedAt - (S.wait ? 0 : 0) : S.wait ? S.clock : ac.currentTime - ((ac.outputLatency || ac.baseLatency) || 0.03);
   g.fillStyle = '#10110e'; g.fillRect(0, 0, W, H);
-  const top = Math.max(90, H * 0.22), sp = Math.min(46, (H - top - 120) / 5), hitX = Math.max(70, W * 0.18), look = W < 500 ? 2.6 : 3.4, pxs = (W - hitX) / look;
+  const band = !!S.fl, top = band ? 78 : Math.max(90, H * 0.22), sp = band ? Math.min(30, (H * 0.5 - 78) / 5) : Math.min(46, (H - top - 120) / 5), hitX = Math.max(70, W * 0.18), look = W < 500 ? 2.6 : 3.4, pxs = (W - hitX) / look;
   const yOf = s => top + (5 - s) * sp;
   for (let s = 0; s < 6; s++) { g.strokeStyle = 'rgba(216,207,182,.55)'; g.lineWidth = 1 + (5 - s) * 0.5; g.beginPath(); g.moveTo(32, yOf(s)); g.lineTo(W, yOf(s)); g.stroke();
     g.fillStyle = SCOL[s]; g.font = '15px Georgia, serif'; g.textAlign = 'left'; g.textBaseline = 'middle'; g.fillText(G.STRINGS[s].name, 12, yOf(s)); }
@@ -623,16 +768,71 @@ function draw() {
   g.font = '15px "Courier New", monospace'; g.fillStyle = '#9b957f';
   const resd = S.counts.perfect + S.counts.good + S.counts.miss;
   g.fillText(S.listen ? 'Just listening' : S.wait ? `${resd} of ${S.notes.length}` : `${resd} of ${S.notes.length} · ${S.counts.perfect + S.counts.good} hit`, 14, Math.max(12, H * 0.03) + 26);
-  if (focus) { g.fillStyle = SCOL[focus.tab.string]; g.font = '17px Georgia, serif'; g.fillText((S.waiting ? 'Play: ' : 'Next: ') + G.where(focus.midi), 14, yOf(0) + 42); }
+  if (focus) { g.fillStyle = SCOL[focus.tab.string]; g.font = '17px Georgia, serif'; g.fillText((S.waiting ? 'Play: ' : (band ? 'Guitar next: ' : 'Next: ')) + G.where(focus.midi), 14, yOf(0) + (band ? 24 : 42)); }
+  if (band) drawFluteStrip(S, t, hitX, pxs, yOf(0) + 74, W, H);
   if (S.word && performance.now() - S.word.at < 600) { g.textAlign = 'center'; g.fillStyle = S.word.col; g.font = 'bold 26px Georgia, serif'; g.fillText(S.word.text, W / 2, top - 60); }
   if (!S.wait && t < S.notes[0].t && S.notes[0].t - t < 3.2) { g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillStyle = '#e9e1cc'; g.font = `bold ${Math.round(H * 0.12)}px Georgia, serif`; g.fillText(String(Math.ceil(S.notes[0].t - t)), W / 2, H * 0.78); }
   if (S.paused) { g.fillStyle = 'rgba(0,0,0,.55)'; g.fillRect(0, 0, W, H); g.fillStyle = '#e9e1cc'; g.textAlign = 'center'; g.font = '20px Georgia, serif'; g.fillText('Paused. Tap Quit to stop, or wait to carry on.', W / 2, H / 2); }
 }
+// the flute's lane strip (family band): one row per note name in the song, the gems show the note name
+const COLN = ['#d0563f', '#d9773a', '#e0943a', '#d9b13a', '#d8c64a', '#6fae4a', '#4a9b6e', '#3fa39b', '#4a8fb0', '#4a7fd0', '#6f6fc8', '#9a6fc8'];
+const SHARP = ['C', 'C#', 'D', 'D#', 'E', 'F', 'F#', 'G', 'G#', 'A', 'A#', 'B'];
+function drawFluteStrip(S, t, hitX, pxs, y0, W, H) {
+  const rows = S.fl.lanes, rh = Math.min(26, (H - y0 - 80) / Math.max(1, rows.length)), yR = i => y0 + (rows.length - 1 - i) * rh;
+  g.fillStyle = '#e08aa0'; g.font = '14px Georgia, serif'; g.textAlign = 'left'; g.textBaseline = 'bottom'; g.fillText('Flute', 8, y0 - rh / 2 - 6);
+  rows.forEach((pc, i) => { g.strokeStyle = 'rgba(233,225,204,.12)'; g.lineWidth = 1; g.beginPath(); g.moveTo(32, yR(i)); g.lineTo(W, yR(i)); g.stroke();
+    g.fillStyle = COLN[pc]; g.font = '13px Georgia, serif'; g.textBaseline = 'middle'; g.fillText(G.NAMES[pc], 8, yR(i)); });
+  g.strokeStyle = '#c0607a'; g.lineWidth = 4; g.beginPath(); g.moveTo(hitX, y0 - rh / 2 - 4); g.lineTo(hitX, yR(0) + rh / 2 + 4); g.stroke();
+  let next = null;
+  for (const n of S.fl.notes) {
+    const x = hitX + (n.t - t) * pxs; if (x > W + 30) break;
+    const xe = hitX + (n.t + n.d - t) * pxs; if (xe < 0) continue;
+    if (!next && !n.res && n.t + n.d > t) next = n;
+    const y = yR(rows.indexOf(n.pc)), done = n.res === 'perfect' || n.res === 'good', miss = n.res === 'miss', col = COLN[n.pc];
+    g.globalAlpha = miss ? 0.3 : done ? 0.35 : 0.8; g.fillStyle = miss ? '#4a3a33' : col;
+    const xs = n.on ? Math.max(x, hitX) : x; if (xe - xs > 4) { rr(xs, y - 4, xe - xs, 8, 4); g.fill(); }
+    g.globalAlpha = 1;
+    if (!(n.on && x < hitX)) { g.fillStyle = miss ? '#4a3a33' : done ? '#2e2f2a' : col; rr(x - 13, y - 10, 26, 20, 6); g.fill();
+      g.fillStyle = done || miss ? '#75705f' : '#10110e'; g.font = 'bold 12px Georgia, serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(G.NAMES[n.pc], x, y + 1); }
+    if (n.on) { g.globalAlpha = 0.5 + 0.3 * Math.sin(performance.now() / 70); g.fillStyle = col; g.beginPath(); g.arc(hitX, y, 14, 0, 7); g.fill(); g.globalAlpha = 1; }
+  }
+  if (FL.f && performance.now() - FL.at < 400) { const i = rows.indexOf(G.pcOf(G.midiOfFreq(FL.f))); if (i >= 0) { g.strokeStyle = '#e9e1cc'; g.lineWidth = 3; g.beginPath(); g.arc(hitX, yR(i), 12, 0, 7); g.stroke(); } }
+  if (next) { g.fillStyle = COLN[next.pc]; g.font = '16px Georgia, serif'; g.textAlign = 'left'; g.textBaseline = 'top'; g.fillText('Flute next: ' + G.NAMES[next.pc], 14, H - 40); drawFluteKeys(W - 250, H - 92, 230, next.pc); }
+  const fc = S.fl.counts; g.textAlign = 'right'; g.fillStyle = '#9b957f'; g.font = '15px "Courier New", monospace'; g.textBaseline = 'top';
+  g.fillText(`🎸 ${S.counts.perfect + S.counts.good} hit · 🎶 ${fc.perfect + fc.good} hit`, W - 110, Math.max(12, H * 0.03) + 4);
+}
+// the flute fingering for his next note (Practice Mode's chart; first-octave fingering, a teaching aid)
+function drawFluteKeys(x, y, w, pc) {
+  if (typeof FluteInstrument === 'undefined' || !FluteInstrument.chart) return;
+  const keys = FluteInstrument.chart().notes[SHARP[pc]]; if (!keys) return;
+  const sc = w / 300, cy = y + 48 * sc;
+  rr(x + 14 * sc, cy - 11 * sc, w - 28 * sc, 22 * sc, 11 * sc); g.fillStyle = 'rgba(233,225,204,0.06)'; g.fill(); g.strokeStyle = '#75705f'; g.lineWidth = 1.5; g.stroke();
+  [[0, 34, 22, 8], [1, 70, 0, 10], [2, 96, 0, 10], [3, 122, 0, 10], [4, 168, 0, 10], [5, 194, 0, 10], [6, 220, 0, 10], [7, 262, 20, 7]].forEach(([k, kx, dy, r]) => {
+    g.beginPath(); g.arc(x + kx * sc, cy + dy * sc, r * sc, 0, Math.PI * 2); if (keys[k]) { g.fillStyle = '#e9e1cc'; g.fill(); }
+    g.strokeStyle = keys[k] ? '#e9e1cc' : '#75705f'; g.lineWidth = 2; g.stroke(); });
+}
 window.addEventListener('resize', () => { if (GAME) size(); });
 
+// ── TV: the controller (D-pad moves, ✕ presses, ○ back / pause), through StudioView's own helpers ──
+function loadScript(src) { return new Promise(r => { const el = document.createElement('script'); el.src = src; el.onload = r; el.onerror = r; document.head.appendChild(el); }); }
+function markF() {
+  document.querySelectorAll('button, select, input').forEach(el => el.classList.add('f'));
+  if (typeof TvNav !== 'undefined' && !GAME && !TvNav.current()) { const b = document.querySelector('#main .go') || document.querySelector('#main button'); if (b) TvNav.focus(b); }
+}
+async function tvSetup() {
+  for (const src of ['js/tv/tv-input.js', 'js/tv/tv-more-ui.js', 'https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.js',
+    'js/practice/note-utils.js', 'js/practice/instruments/mic-instrument.js', 'js/practice/instruments/flute.js']) await loadScript(src);
+  if (typeof TvNav === 'undefined') return;
+  TvNav.onBack = () => { if (GAME) return $('gPause').click(); if (SCREEN !== 'home') return home(); location.href = 'tv-more.html'; };
+  TvNav.handler = a => { if (GAME) { if (a === 'back' || a === 'options' || a === 'select') $('gPause').click(); return true; } return false; };
+  let pend = false;
+  new MutationObserver(() => { if (pend) return; pend = true; requestAnimationFrame(() => { pend = false; markF(); }); }).observe($('main'), { childList: true, subtree: true });
+  markF();
+}
+
 // For checking from a test: what an ear would hear, without a microphone.
-window.GuitarApp = { feed: (f, rms) => { EAR.on = true; hear(performance.now(), f, rms == null ? 0.2 : rms); }, P: () => P, game: () => GAME, lesson: () => LES, openLesson, home, delay };
-(async () => { await load(); home(); })();
+window.GuitarApp = { feed: (f, rms) => { EAR.on = true; hear(performance.now(), f, rms == null ? 0.2 : rms); }, P: () => P, game: () => GAME, lesson: () => LES, openLesson, home, delay, room: () => ROOM, cues: () => CUES, bandList };
+(async () => { await load(); if (TV) await tvSetup(); home(); paintEar(); })();
 }
 </script>
 </body>

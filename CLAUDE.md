@@ -190,7 +190,8 @@ and **BHS Studio** (`public/studio.html`). See `README.md` for the file map.
 - **Guitar lessons** (15 Dec 2026, `public/guitar.html`, a beginner course pitched at ages 10-13, self-paced on a phone): Levels 0-1 in
   `js/guitar/lessons.js` (pure data), the ear in `js/guitar/guitar-core.js` (McLeod on a 4x slowed copy so the low E fits),
   songbook tunes moved into first position, Flute Hero's judge. Progress in `/api/kv` key `guitar-progress` (numbers only,
-  never sound). Rule checked by `tests/guitar.test.js`: no step asks for a note before a lesson teaches it. Manual + next
+  never sound). Rule checked by `tests/guitar.test.js`: no step asks for a note before a lesson teaches it. TV mode
+  `guitar.html?tv=1` (More tile; phone ear `flute-mic.html?inst=guitar` via `/api/ear`, coach panel, family band). Manual + next
   steps: `docs/guitar-lessons.md`.
 - **Retired:** Freeplay, Round Robin, and the old Studio page (scenes, per-slot
   looper, sample timeline). `audio-engine.js` is gone. Old saved projects still
