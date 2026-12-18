@@ -28,9 +28,10 @@ Two things, from one static Node server:
   use. Also: a start screen with templates, undo/redo, browser autosave (audio
   included), drum accents/ghost notes/rolls, swing, metronome with count-in, a
   key + chord helper in the piano roll, and sidechain "pump" per track. Design
-  and research notes: `docs/studio-redesign.md`. **User manual** with real
-  screenshots and numbered callouts: `manual.html` (pictures regenerate with
-  `tools/make-manual.js`).
+  and research notes: `docs/studio-redesign.md`. **The manual** (the whole Rhythm Shop: Studio,
+  Practice Mode, Flute Hero, Guitar lessons, the TV) with real screenshots and numbered callouts:
+  `manual.html` + `rhythm-shop-manual.pdf` (pictures regenerate with `tools/make-manual.js`,
+  `tools/make-flute-manual.js` and `tools/make-shop-manual.js`).
 
 - **StudioView** (`tv.html` + the `tv-app/` Android TV app) — the Studio on the TV,
   driven by the remote or a DualShock 4, with the sound still coming from the PC.
@@ -82,8 +83,10 @@ public/
                          windows (every panel is a window: show/hide, move, resize, layouts),
                          pads (every drum as a big pad — the Handspace layout, no camera)
     samples/             the recordings (mono MP3s, ~11 MB) — tools/build-samples.js
-  manual.html + manual/ the user manual and its screenshots/callouts
-tools/make-manual.js    re-takes the manual's screenshots from the running app
+  manual.html + manual/ the Rhythm Shop manual and its screenshots/callouts (manual/flute, manual/shop)
+  rhythm-shop-manual.pdf the same book, printable; flute-hero-manual.html/.pdf Flute Hero's own manual
+tools/make-manual.js    re-takes the Studio's screenshots for the manual from the running app
+tools/make-shop-manual.js  the manual's other screenshots + prints rhythm-shop-manual.pdf
 tools/build-samples.js  fetches, trims, pitch-checks and encodes public/samples/ (needs ffmpeg)
 server.js               static files + JSON APIs, no framework
 studio-assist.js        Studio's Claude tool-use endpoint

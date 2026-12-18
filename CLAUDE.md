@@ -141,8 +141,13 @@ and **BHS Studio** (`public/studio.html`). See `README.md` for the file map.
   on Project/App/Transport events — if you rename an id or class it uses, update it.
 - **Mastering** (`engine/master.js`): styles clean / deep (default) / loud, then a
   lookahead limiter to −1 dBFS. Export has a "Hear it first" preview.
-- **User manual** `public/manual.html`; its pictures and callout boxes come from
-  `tools/make-manual.js` (run it after any visible UI change, with the server up).
+- **The manual** `public/manual.html` is the whole Rhythm Shop's book (Dec 2026, Brian: "the full Rhythm Shop manual"):
+  parts Welcome · Studio (the old Studio manual; its anchors kept, so the Studio's ? links still land) · Practice Mode ·
+  Flute Hero (summary; the full one is `flute-hero-manual.html`) · Guitar lessons · the TV (StudioView + More) · Help ·
+  Appendices, glossary, index. Chapter numbers, contents and index are built by the page's script (add an `h2 id` and it's
+  numbered; add index terms to `IDX`). Pictures: `data-shot="x"` = `manual/x.png` (Studio, `tools/make-manual.js`, server
+  on 5199), `flute/x` (`tools/make-flute-manual.js`), `shop/x` (`tools/make-shop-manual.js`, which also prints
+  `rhythm-shop-manual.pdf` with page numbers; run it last). Home page card + `/manual`. Tests: `tests/manual.test.js`.
 - **Password** (`server.js`, Nov 2026 — Brian: copyrighted songs for his own practice, in his library,
   on every device). `APP_PASSWORD` set = every page, `/api/*`, sample and script needs the `rs_auth`
   cookie (an HMAC of the password, a year, HttpOnly); unset = open as before. Open without it: `/health`,

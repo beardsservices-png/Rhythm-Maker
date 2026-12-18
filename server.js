@@ -443,7 +443,7 @@ const server = http.createServer((req, res) => {
   }
 
   // Short addresses to type on a phone or a laptop (the page itself still asks for the password)
-  const SHORT = { '/flute': '/tv-flute.html', '/flute-manual': '/flute-hero-manual.html', '/mic': '/flute-mic.html' };
+  const SHORT = { '/flute': '/tv-flute.html', '/flute-manual': '/flute-hero-manual.html', '/mic': '/flute-mic.html', '/manual': '/manual.html', '/guitar': '/guitar.html', '/studio': '/studio.html', '/practice': '/practice.html' };
   if (SHORT[urlObj.pathname.replace(/\/$/, '').toLowerCase()]) {
     res.writeHead(302, { Location: SHORT[urlObj.pathname.replace(/\/$/, '').toLowerCase()] + urlObj.search, 'Cache-Control': 'no-store' });
     res.end();

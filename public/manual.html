@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>BHS Studio — User Manual</title>
+<title>Rhythm Shop — the manual</title>
 <link rel="icon" href="icons/icon-192.png">
 <link rel="manifest" href="/manifest.webmanifest">
 <meta name="theme-color" content="#191a17">
@@ -42,51 +42,159 @@
   th{ color: var(--dim); font-weight: normal; text-transform: uppercase; font-size: 11px; letter-spacing: 1px; }
   .back{ position: sticky; top: 8px; float: right; z-index: 5; }
   @media (max-width: 700px){ .toc{ columns: 1; } h2{ font-size: 22px; } .mark .num{ width: 18px; height: 18px; font-size: 10px; left: -9px; top: -9px; } }
+  /* ── the whole Rhythm Shop book (Dec 2026): parts, cover, contents, glossary, index, print ── */
+  .wrap{ max-width: 1040px; }
+  .cover{ border: 1px solid var(--line); padding: 34px 30px; margin: 18px 0 26px; background: linear-gradient(160deg, rgba(217,154,58,.10), transparent 60%); }
+  .cover h1{ font-family: Georgia, serif; font-weight: normal; font-size: 52px; margin: 0; line-height: 1.05; }
+  .cover .sub{ font-size: 17px; color: var(--paper); margin-top: 8px; line-height: 1.5; }
+  .cover .meta{ color: var(--dim); font-size: 13px; margin-top: 18px; line-height: 1.7; }
+  .pdf{ display: inline-block; margin: 10px 10px 0 0; text-decoration: none; border: 1px solid var(--amber); color: var(--amber); padding: 6px 12px; font-size: 12px; letter-spacing: 1px; text-transform: uppercase; }
+  .addr, code{ font-family: inherit; background: var(--bg2); padding: 1px 6px; border-radius: 3px; color: var(--paper); word-break: break-all; }
+  .part{ font-family: Georgia, serif; font-size: 13px; letter-spacing: 3px; text-transform: uppercase; color: var(--dim); margin: 70px 0 -34px; scroll-margin-top: 14px; }
+  h2 .ch{ color: var(--amber); margin-right: .45em; }
+  .toc-auto{ columns: 2; column-gap: 34px; font-size: 14px; line-height: 1.8; }
+  .toc-auto div{ break-inside: avoid; } .toc-auto .p{ color: var(--dim); font-size: 11.5px; letter-spacing: 2px; text-transform: uppercase; margin-top: 12px; }
+  .toc-auto a{ color: var(--paper); text-decoration: none; } .toc-auto a:hover{ color: var(--amber); }
+  .cap{ columns: 2; column-gap: 30px; padding-left: 18px; } .cap li{ break-inside: avoid; }
+  dl.gl dt{ color: var(--amber); font-family: Georgia, serif; font-size: 16px; margin-top: 12px; scroll-margin-top: 14px; }
+  dl.gl dd{ margin: 2px 0 0 0; font-size: 14px; line-height: 1.7; }
+  .idx{ columns: 3; column-gap: 26px; font-size: 13.5px; line-height: 1.8; }
+  .idx div{ break-inside: avoid; } .idx .l{ color: var(--amber); font-family: Georgia, serif; font-size: 17px; margin-top: 8px; }
+  .idx a{ color: var(--dim); text-decoration: none; border-bottom: 1px dotted var(--dim); } .idx a:hover{ color: var(--amber); }
+  figure.shot.small .shotbox{ max-width: 380px; }
+  @media (max-width: 700px){ .toc-auto, .cap{ columns: 1; } .idx{ columns: 2; } .cover h1{ font-size: 36px; } .cover{ padding: 22px 18px; } }
+  @media print{
+    @page{ margin: 16mm 14mm; }
+    :root{ --bg: #fff; --bg2: #f2efe6; --paper: #1b1b18; --dim: #66625a; --line: #d6d0c2; --amber: #9a5f12; --teal: #2d7469; }
+    html, body{ background: #fff !important; color: #1b1b18; }
+    .back, .pdf, .noprint, .zoomhint{ display: none !important; }
+    .wrap{ max-width: none; padding: 0; }
+    .cover{ background: none; border: 2px solid #1b1b18; margin-top: 60mm; break-after: page; }
+    .toc-wrap{ break-after: page; }
+    .part{ break-before: page; margin-top: 0; }
+    h2, h3, dt{ break-after: avoid; }
+    figure, table, .tip, .steps > li, .callout-key li{ break-inside: avoid; }
+    figure.shot .shotbox{ max-width: 150mm; box-shadow: none; border-color: #999; } figure.shot.small .shotbox{ max-width: 62mm; }
+    .num{ box-shadow: none; }
+    p, li, dd, td{ font-size: 12.5px; line-height: 1.6; } h2{ font-size: 22px; margin-top: 30px; }
+    a{ color: inherit; text-decoration: none; } .toc-auto a, .idx a{ border: 0; color: #1b1b18; }
+    .toc-auto a{ display: flex; justify-content: space-between; gap: 10px; } .pg{ color: #555; flex: none; }
+    .idx .pg{ float: right; }
+  }
 </style>
 </head>
 <body>
 <div class="wrap">
-  <a class="back hdr" href="studio.html" style="text-decoration:none;border:1px solid var(--dim);padding:6px 12px;font-size:12px;letter-spacing:1px;text-transform:uppercase;background:var(--bg)">&larr; Back to the Studio</a>
-  <div class="hdr">
-    <div>
-      <h1>BHS Studio — the manual</h1>
-      <div class="sub">how to actually use it, with pictures</div>
-    </div>
+  <a class="back hdr noprint" href="index.html" style="text-decoration:none;border:1px solid var(--dim);padding:6px 12px;font-size:12px;letter-spacing:1px;text-transform:uppercase;background:var(--bg)">&larr; Rhythm Shop</a>
+
+  <section class="cover" id="cover">
+    <div class="dim" style="letter-spacing:3px;text-transform:uppercase;font-size:12px">The manual</div>
+    <h1>Rhythm Shop</h1>
+    <div class="sub">Everything in it, how to use it, with pictures: the Studio, Practice Mode, Flute Hero, Guitar lessons and the TV.</div>
+    <div class="meta">Edition 1 · December 2026 · Open the Rhythm Shop at <span class="addr" data-host></span><br>
+      Also in print: <a href="rhythm-shop-manual.pdf">rhythm-shop-manual.pdf</a> · Flute Hero has its own detailed manual too: <a href="flute-hero-manual.html">flute-hero-manual.html</a></div>
+    <a class="pdf noprint" href="rhythm-shop-manual.pdf" download>⬇ Download as PDF</a>
+    <a class="pdf noprint" href="index.html">▶ Open the Rhythm Shop</a>
+  </section>
+
+  <h3 id="how-to-read" style="margin-top:0">How to use this manual</h3>
+  <p class="big">The book is in parts, one for each corner of the Rhythm Shop, then help, the quick tables, a
+    <a href="#glossary">glossary</a> of the words used and an <a href="#index">index</a>. Most pictures are real screens with
+    <span class="num">1</span> numbered red boxes; the list under each picture says what each number does. Skim the pictures,
+    read the words when you need them. Inside the apps, a <b>?</b> or <b>ⓘ Tips</b> gives the short version.</p>
+
+  <div class="toc-wrap">
+    <h2 id="contents" class="nonum" style="margin-top:30px">Contents</h2>
+    <div id="toc" class="toc-auto"></div>
   </div>
 
-  <p class="big">Every picture has <span class="num">1</span> numbered red boxes. The list under each picture says what each number does
-    and how to use it. Skim the pictures; read the words when you need them.</p>
+  <!-- ═══════════════════ PART ONE ═══════════════════ -->
+  <div class="part" id="part-welcome">Part one · Welcome</div>
 
-  <ol class="toc">
-    <li><a href="#tour">The guided tour</a></li>
-    <li><a href="#quick">Make your first beat in 5 minutes</a></li>
-    <li><a href="#screen">The screen, piece by piece</a></li>
-    <li><a href="#windows">Windows — set the screen up your way</a></li>
-    <li><a href="#pads">Pads — hit the drums</a></li>
-    <li><a href="#hear">Hear less of it — solo, unmute all, loop one section</a></li>
-    <li><a href="#sound">What's making that sound?</a></li>
-    <li><a href="#abcd">Patterns A, B, C, D — the one idea to get</a></li>
-    <li><a href="#timeline">The song timeline (move, stretch, copy, paste)</a></li>
-    <li><a href="#editor">The drum machine</a></li>
-    <li><a href="#roll">The piano roll (808, keys, strings…)</a></li>
-    <li><a href="#real">Real recorded instruments and drum kits</a></li>
-    <li><a href="#hitmix">Each hit's and note's volume and left/right</a></li>
-    <li><a href="#character">Character — one knob for tone</a></li>
-    <li><a href="#dock">The keyboard at the bottom</a></li>
-    <li><a href="#record">Recording</a></li>
-    <li><a href="#audio">Audio clips, uploads — and vocals (polish + Tune)</a></li>
-    <li><a href="#mixer">The mixer</a></li>
-    <li><a href="#mastering">Auto-mastering and exporting</a></li>
-    <li><a href="#save">Saving, opening, undo, autosave</a></li>
-    <li><a href="#claude">Ask Claude</a></li>
-    <li><a href="#midi">A MIDI keyboard</a></li>
-    <li><a href="#phone">On your phone</a></li>
-    <li><a href="#keys">Keyboard shortcuts</a></li>
-    <li><a href="#trouble">When something's wrong</a></li>
+  <h2 id="welcome">What's in the Rhythm Shop</h2>
+  <p>The Rhythm Shop is a music workshop that runs in a web browser: nothing to install, the same on a phone, a laptop and
+    the TV. It has five parts. Each one opens from the home page.</p>
+  <table>
+    <tr><th>Part</th><th>What it's for</th><th>Where it runs best</th></tr>
+    <tr><td><a href="#studio-part"><b>BHS Studio</b></a></td><td>Make music: drums, 808, piano, strings and 130-odd more sounds, four patterns per instrument, a song timeline, recording, mixing, export to a file.</td><td>Laptop (phone works, stacked)</td></tr>
+    <tr><td><a href="#practice"><b>Practice Mode</b></a></td><td>Learn notes on a real flute or piano: each note lights up with its fingering or key and turns green when the microphone hears it right.</td><td>Phone or laptop</td></tr>
+    <tr><td><a href="#flutehero"><b>Flute Hero</b></a></td><td>A game for a real flute: the tune falls toward you, you play it, it scores you. With a band, levels, speeds and a tuner.</td><td>Phone, or a laptop/TV with a phone as the microphone</td></tr>
+    <tr><td><a href="#guitar"><b>Guitar lessons</b></a></td><td>A course from never holding a guitar to playing chords and songs: short lessons, a tuner, "I play, you play", tab.</td><td>Phone, or the TV with a phone as the microphone</td></tr>
+    <tr><td><a href="#tv"><b>StudioView and More</b></a></td><td>The Studio on the TV, run from the couch with a PS4 controller, plus TV games and tools: a rhythm game, Minecraft build planner, note block songs, hand tracking, Flute Hero and the guitar lessons.</td><td>The TV (the StudioView app), or any browser</td></tr>
+  </table>
+
+  <h3 id="capabilities">At a glance: what it can do</h3>
+  <ul class="cap">
+    <li>Program drums step by step: six synthesised kits, recorded kits, accents, ghost notes, rolls, an 808.</li>
+    <li>Write notes in a piano roll for about 130 instruments, real recorded ones included.</li>
+    <li>Four patterns (A–D) per instrument, laid out on a song timeline like a video editor.</li>
+    <li>🎲 Random beats and parts that follow the song's key, to get started fast.</li>
+    <li>Record what you play on the keys or pads, the whole mix, or a microphone; hum or tap a part in.</li>
+    <li>Upload audio, keep loops in time at any tempo, tune a vocal.</li>
+    <li>Mix with volume, pan, reverb, delay, one-knob Character and sidechain pump; master and export a .wav.</li>
+    <li>Open MusicXML and MIDI files as songs; save to a library with older versions kept.</li>
+    <li>Ask Claude to change the song in plain words.</li>
+    <li>Practise a real flute or piano note by note, with the fingering, or with a camera watching the keys.</li>
+    <li>Play a real flute in a game with a band, levels, speeds, scores, a tuner and a timing check.</li>
+    <li>Learn the guitar from zero through Level 3: notes, tab, eight chords, strumming, songs, jams.</li>
+    <li>Run all of the Studio from the couch on the TV with a game controller, the sound from the TV.</li>
+    <li>Play a rhythm game, plan Minecraft builds, write note block songs, and play with your hands in front of a phone camera, on the TV.</li>
+    <li>Everything is saved on the Rhythm Shop server, so it follows you between devices.</li>
+  </ul>
+
+  <h2 id="getting-in">Getting in</h2>
+  <ol class="steps">
+    <li>Open <span class="addr" data-host></span> in a browser (Chrome, Edge, Safari or Firefox). Short addresses go
+      straight to a part: <span class="addr" data-host>/flute</span>, <span class="addr" data-host>/manual</span>.</li>
+    <li><b>Sign in</b> with the Rhythm Shop password. Each device asks once and remembers it for a year. The password keeps
+      your library (which can hold songs for your own practice) private; it is not written in this manual.</li>
+    <li>The <b>home page</b> has a card for each part. Tap one.</li>
   </ol>
+  <figure class="shot" data-shot="shop/home"></figure>
+  <ul class="callout-key">
+    <li><span class="num">1</span><span><b>Practice Mode</b>: learn notes on a real instrument (Part three).</span></li>
+    <li><span class="num">2</span><span><b>Flute Hero</b>: the flute game (Part four).</span></li>
+    <li><span class="num">3</span><span><b>Guitar lessons</b> (Part five).</span></li>
+    <li><span class="num">4</span><span><b>BHS Studio</b>: make a track (Part two).</span></li>
+    <li><span class="num">5</span><span><b>StudioView</b>: the TV page (Part six).</span></li>
+    <li><span class="num">6</span><span><b>This manual</b>.</span></li>
+  </ul>
+  <h3 id="install">An icon on the home screen</h3>
+  <p>The Rhythm Shop installs like an app and opens full screen, and pages you've opened work offline. iPhone: Safari →
+    <b>Share</b> → <b>Add to Home Screen</b>. Android: Chrome's <b>⋮</b> menu → <b>Install app</b> (or <b>Add to home screen</b>).
+    Laptop: the install icon at the right of Chrome's address bar, or the <b>Install the app</b> button on the home page.</p>
+
+  <h2 id="devices">Which device for what</h2>
+  <table>
+    <tr><th>Device</th><th>Good for</th><th>Notes</th></tr>
+    <tr><td>Laptop or desktop</td><td>The Studio (the big screen and a keyboard help), Flute Hero shown big, the manual</td><td>Chrome or Edge. A MIDI keyboard or a game controller can be plugged in.</td></tr>
+    <tr><td>Phone</td><td>Practice Mode, Flute Hero, Guitar lessons, the microphone for the TV, the Studio in a pinch</td><td>Allow the microphone when asked. Sound on (the silent switch mutes web pages on an iPhone).</td></tr>
+    <tr><td>TV</td><td>StudioView, the More games, Flute Hero and guitar lessons with a phone as the microphone</td><td>The StudioView app on the Android TV, or the TV's browser. A PS4 controller (or the remote).</td></tr>
+    <tr><td>Laptop shown on a TV</td><td>Anything, big: cast the browser tab, mirror the screen, or plug in an HDMI cable</td><td>HDMI has no delay. After casting, use <b>Line up my timing</b> in the games.</td></tr>
+  </table>
+  <div class="tip"><b>Microphones.</b> Practice Mode, Flute Hero, the guitar lessons and the Studio's recording all use the
+    device's microphone, and only after you say yes. The browser asks once per site. If it never asks, see
+    <a href="#help-mic">Help: the microphone</a>.</div>
+
+  <h2 id="kept">Where your work is kept</h2>
+  <table>
+    <tr><th>What</th><th>Kept</th></tr>
+    <tr><td>Studio songs, recordings and uploads</td><td>On the Rhythm Shop server, in your <b>library</b> (Save), with the last 10 replaced versions. The Studio also autosaves your latest work in the browser.</td></tr>
+    <tr><td>Practice Mode songs you build</td><td>On the server (<b>Save the current song</b>). Its settings stay on the device.</td></tr>
+    <tr><td>Flute Hero settings, tuning and best scores; guitar lesson progress; note block songs; Minecraft builds</td><td>On the server, so they are the same on the phone, the laptop and the TV.</td></tr>
+    <tr><td>StudioView layouts and controller buttons; the Studio's window layouts</td><td>On that device (each TV or browser keeps its own).</td></tr>
+    <tr><td>Sound from a microphone in Flute Hero, the guitar lessons, Hands</td><td>Never kept or sent. The device works out the note (or the hand's position) itself and sends only that.</td></tr>
+  </table>
+
+  <!-- ═══════════════════ PART TWO ═══════════════════ -->
+  <div class="part" id="studio-part">Part two · BHS Studio</div>
+  <p class="big">A one-screen studio: every instrument is a track with four patterns, A to D; the song timeline says which
+    pattern plays where. Open it from the home page (<b>BHS Studio</b>). This part was the Studio's own manual; links from
+    the Studio still land on the right chapter.</p>
+
 
   <!-- ─────────────────────────────────────────────── -->
-  <h2 id="tour">0 · The guided tour (start here)</h2>
+  <h2 id="tour">The guided tour (start here)</h2>
   <p>The fastest way to learn it: press <b>Tour</b> in the top bar, or <b>"New here? Make your first song with a guide"</b> on the start screen. It points at the real buttons one at a time and tells you what to do — you do it, and it moves on by itself. About five minutes, and what you make is a real song you can keep.</p>
   <figure class="shot" data-shot="tour"></figure>
   <ul class="callout-key">
@@ -95,7 +203,7 @@
   </ul>
 
   <!-- ─────────────────────────────────────────────── -->
-  <h2 id="quick">1 · Make your first beat in 5 minutes</h2>
+  <h2 id="quick">Make your first beat in 5 minutes</h2>
   <figure class="shot" data-shot="start"></figure>
   <ul class="callout-key">
     <li><span class="num">1</span><span><b>A template</b> — a finished little song in a style (Trap, Boom Bap, Lo-Fi, House, R&amp;B), or a real piece to play along with or remix: two full Bach pieces (Prelude in C, Passion Chorale), Beethoven's F&uuml;r Elise, Greensleeves, Hot Cross Buns (the easiest first tune), Beethoven's Symphony No. 5 opening (a 12-part orchestra) and Ode to Joy from his Ninth. Best way to start: pick one and change it.</span></li>
@@ -115,7 +223,7 @@
   </ol>
 
   <!-- ─────────────────────────────────────────────── -->
-  <h2 id="screen">2 · The screen, piece by piece</h2>
+  <h2 id="screen">The screen, piece by piece</h2>
   <figure class="shot" data-shot="overview"></figure>
   <ul class="callout-key">
     <li><span class="num">1</span><span><b>Play / Stop</b>. <kbd>Space</kbd> does the same from anywhere.</span></li>
@@ -172,7 +280,7 @@
   </ul>
 
   <!-- ─────────────────────────────────────────────── -->
-  <h2 id="sound">3 · What's making that sound?</h2>
+  <h2 id="sound">What's making that sound?</h2>
   <figure class="shot" data-shot="sound"></figure>
   <ul class="callout-key">
     <li><span class="num">1</span><span><b>The light</b> next to an instrument blinks every time it makes a sound. The whole row brightens too. If something sounds wrong, watch which light blinks with it.</span></li>
@@ -184,7 +292,7 @@
   <div class="tip"><b>Upper vs lower.</b> The timeline (upper) never makes sound by itself — it only says <i>when</i>. The sound itself is the pattern you see in the editor (lower). A kick hit is: the timeline says "Kick plays pattern A here" → pattern A in the drum machine has a square lit on that step → you hear it. In the drum machine, a row's name flashes when that drum hits.</div>
 
   <!-- ─────────────────────────────────────────────── -->
-  <h2 id="abcd">4 · Patterns A, B, C, D — the one idea to get</h2>
+  <h2 id="abcd">Patterns A, B, C, D — the one idea to get</h2>
   <p>Every instrument holds <b>four patterns</b>, named A, B, C and D. A pattern is a short loop (1, 2 or 4 bars): which drum steps hit, or which notes play.</p>
   <p>A <b>block</b> on the timeline says "play pattern <b>A</b> for these bars". So you can have the kick on A in the verse and B in the hook, while the hats switch to C for a bridge — each instrument chooses on its own.</p>
   <ul>
@@ -196,7 +304,7 @@
   </ul>
 
   <!-- ─────────────────────────────────────────────── -->
-  <h2 id="timeline">5 · The song timeline</h2>
+  <h2 id="timeline">The song timeline</h2>
   <figure class="shot" data-shot="timeline"></figure>
   <ul class="callout-key">
     <li><span class="num">1</span><span><b>A section</b> — a named stretch of the song (Intro, Hook, Verse…). Click the name to play from there. Drag its right edge to make it longer/shorter. <b>⋯</b> renames, duplicates, moves or deletes it.</span></li>
@@ -224,8 +332,17 @@
   </table>
   <div class="tip"><b>Undo anything</b> with <kbd>Ctrl</kbd>+<kbd>Z</kbd> (redo: <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>Z</kbd>), or the ↶ ↷ buttons at the top.</div>
 
+  <h3 id="block-part">A block remembers its part</h3>
+  <p>A pattern normally plays from its first bar wherever the section starts. When you move, copy, duplicate, stretch or trim
+    a block on the timeline, the block now remembers <i>which bars of its pattern</i> it plays. Drag a block's <b>left</b> edge
+    in and it keeps the <b>end</b> of the pattern; then move or copy it anywhere and it still plays that part. The block's label
+    says so: <b>A · 3–4</b> = bars 3 to 4 of pattern A. Playback, export and the TV all play it that way.</p>
+  <h3 id="follow">⇥ Follow</h3>
+  <p>The <b>⇥ Follow</b> button on the timeline (off to start with) makes the view scroll along with the play line. Off, the
+    play line moves and the view stays where you put it, so you can work on one spot while the song plays.</p>
+
   <!-- ─────────────────────────────────────────────── -->
-  <h2 id="editor">6 · The drum machine</h2>
+  <h2 id="editor">The drum machine</h2>
   <p>Click any drum's name on the timeline (Kick, Snare, Hi-hat…) and the drum machine opens with <b>every drum shown at once</b>.</p>
   <figure class="shot" data-shot="drums"></figure>
   <ul class="callout-key">
@@ -241,7 +358,7 @@
   <div class="tip"><b>Copy beat to…</b> copies every drum's current pattern to another letter in one go — the quick way to make a "B" version of the whole beat. <b>Clear lane</b> empties just the selected drum's pattern.</div>
 
   <!-- ─────────────────────────────────────────────── -->
-  <h2 id="roll">7 · The piano roll (808, keys, strings, everything with notes)</h2>
+  <h2 id="roll">The piano roll (808, keys, strings, everything with notes)</h2>
   <figure class="shot" data-shot="roll"></figure>
   <ul class="callout-key">
     <li><span class="num">1</span><span><b>Sound</b> — change this instrument. The ones marked <b>(recorded)</b> are real instruments (see <a href="#real">Real instruments</a>); the rest are synths. The notes stay.</span></li>
@@ -273,7 +390,29 @@
   </ul>
 
   <!-- ─────────────────────────────────────────────── -->
-  <h2 id="real">8 · Real recorded instruments and drum kits</h2>
+  <h2 id="random">🎲 Random patterns</h2>
+  <p>Stuck for an idea? Let the dice write one, then change what you don't like. The dice are shaped, not pure chance: the
+    snare and clap always land on 2 and 4, the kick stays near the beat, hats sit on the eighths with the odd roll, and a
+    two- or four-bar pattern gets a small fill in its last bar.</p>
+  <ul>
+    <li><b>Drum machine:</b> 🎲 at the end of a drum row (after the A–D letters) writes that drum's line. <b>🎲 Random beat</b> writes every lane at once.</li>
+    <li><b>Piano roll:</b> <b>🎲 Random</b> writes notes that suit the sound, in the song's key (C minor if none is set): a bass line for a bass or 808 (the 808 may slide), held chords for pads and strings, a one-bar tune with small changes for a lead, or a beat for the drum-kit instrument.</li>
+    <li>It writes into the letter you're on. Locked notes, rows and steps are kept. <b>Undo</b> takes it back.</li>
+  </ul>
+
+  <!-- ─────────────────────────────────────────────── -->
+  <h2 id="hit808">The 808 as a drum, and the drum-kit instrument</h2>
+  <ul>
+    <li><b>An 808 hit in every kit.</b> Every drum kit has an <b>808</b> sound, so an 808 can be a drum lane right beside the
+      kick in the drum machine: one note, like the other drums, easy to see together. (The <b>808 instrument</b>, with its pitch,
+      notes and slides in the piano roll, is still there as before.)</li>
+    <li><b>Drum kit (the song's kit).</b> <b>+ Add instrument → Drum kits</b> adds one instrument that plays the song's kit from
+      the piano roll, one named row per drum (kick at the bottom, 808 at the top). Handy for writing a beat as notes, or for
+      🎲 Random to write one.</li>
+  </ul>
+
+  <!-- ─────────────────────────────────────────────── -->
+  <h2 id="real">Real recorded instruments and drum kits</h2>
   <p>Instruments marked <b>(recorded)</b> are <b>recordings of real instruments</b>, not synths — that's what makes a piano sound like a piano. Pick one in <b>+ Add instrument</b>, in the piano roll's <b>Sound</b>, or in the keyboard's <b>Sound</b>.</p>
   <table>
     <tr><th>Keys</th><td>Grand Piano · Electric Piano (Rhodes) · Vibraphone · Marimba · Kalimba</td></tr>
@@ -311,7 +450,7 @@
   <p class="dim" style="font-size:12px">The recordings are free to share: Splendid Grand Piano (public domain); jRhodes3d Rhodes and D. Smolken upright bass (samples non-commercial, but the music you make with them is yours); tonejs-instruments (CC BY 3.0 — VSCO2, Karoryfer, Univ. of Iowa, Freesound); Versilian Community Sample Library and the Sonic Pi drum sounds (public domain).</p>
 
   <!-- ─────────────────────────────────────────────── -->
-  <h2 id="hitmix">9 · Each hit's and note's volume and left/right</h2>
+  <h2 id="hitmix">Each hit's and note's volume and left/right</h2>
   <p>A clap or hi-hat doesn't change pitch, but it sounds far more human when some hits are softer than others. Under the drum machine is a <b>lane of bars for the selected drum</b> — one bar per hit.</p>
   <figure class="shot" data-shot="mixlane"></figure>
   <ul class="callout-key">
@@ -322,7 +461,7 @@
   <p>The piano roll has the same lane under its notes (see <a href="#roll">the piano roll</a>, numbers 9–10). Placing a different kind of hit (<b>Hit</b>, <b>Accent</b>, <b>Soft</b>) on a square sets its volume back to that kind's level.</p>
 
   <!-- ─────────────────────────────────────────────── -->
-  <h2 id="character">10 · Character — one knob for tone</h2>
+  <h2 id="character">Character — one knob for tone</h2>
   <p>Every instrument, drum and recording has a <b>Character</b>: pick a flavour, then slide <b>Amount</b> up until it sounds right. Behind each one is what a mix engineer would set up (EQ, compression, saturation) — you just pick the result. <b>Amount 0 is the sound untouched</b>, so you can't break anything.</p>
   <figure class="shot" data-shot="character"></figure>
   <ul class="callout-key">
@@ -332,7 +471,7 @@
   <p>It's in the drum machine (for the selected drum), the piano roll, an audio clip's editor (called <b>Polish</b> there), and as a small menu on every mixer strip. It's in the export too.</p>
 
   <!-- ─────────────────────────────────────────────── -->
-  <h2 id="dock">11 · The keyboard at the bottom</h2>
+  <h2 id="dock">The keyboard at the bottom</h2>
   <figure class="shot" data-shot="dock"></figure>
   <ul class="callout-key">
     <li><span class="num">1</span><span><b>Play</b> — which instrument the keyboard plays. Pick <b>Drum pads</b> to get a pad for each drum instead.</span></li>
@@ -346,7 +485,7 @@
   </ul>
 
   <!-- ─────────────────────────────────────────────── -->
-  <h2 id="record">12 · Recording</h2>
+  <h2 id="record">Recording</h2>
   <figure class="shot" data-shot="topbar"></figure>
   <ul class="callout-key">
     <li><span class="num">1</span><span><b>↶ ↷</b> undo / redo.</span></li>
@@ -364,7 +503,7 @@
   <div class="tip"><b>Recording notes instead of sound:</b> turn on <b>● Write notes</b> on the keyboard, press Play, and play. The notes land in the pattern, where you can fix any that are off.</div>
 
   <!-- ─────────────────────────────────────────────── -->
-  <h2 id="audio">13 · Audio clips, uploads — and vocals</h2>
+  <h2 id="audio">Audio clips, uploads — and vocals</h2>
   <p><b>+ Add instrument → Upload an audio file…</b> brings in any audio file (a sample, a vocal, a loop). Click its name on the timeline to see it:</p>
   <figure class="shot" data-shot="audio"></figure>
   <ul class="callout-key">
@@ -377,8 +516,14 @@
   <p>Uploads and recordings are saved with the song.</p>
   <div class="tip"><b>Recording vocals:</b> set the box next to <b>● Rec</b> to <b>microphone</b>, wear headphones, press <b>● Rec</b>. When you stop, the take is already polished; pick <b>Tune → Natural</b> if the pitch wanders. Tune works on one voice or one melody line, not on a whole mix.</div>
 
+  <h3 id="keepintime">Keep in time (loops at any tempo)</h3>
+  <p>An audio clip is made at one tempo. Change the song's BPM and a loop would run off the beat. Tick <b>Keep in time</b> in
+    the clip's editor and give the tempo the clip was made at: the Studio plays a copy stretched to the song's tempo, with the
+    pitch kept, so the loop still fills its bars at any BPM. The original clip is never changed; untick it to hear it as it
+    was. Stretching takes a moment (seconds on a TV) while the music keeps playing; export waits for it.</p>
+
   <!-- ─────────────────────────────────────────────── -->
-  <h2 id="mixer">14 · The mixer</h2>
+  <h2 id="mixer">The mixer</h2>
   <p>Open it from <b>▦ Windows → Mixer</b>.</p>
   <figure class="shot" data-shot="mixer"></figure>
   <ul class="callout-key">
@@ -392,7 +537,7 @@
   </ul>
 
   <!-- ─────────────────────────────────────────────── -->
-  <h2 id="mastering">15 · Auto-mastering and exporting</h2>
+  <h2 id="mastering">Auto-mastering and exporting</h2>
   <p><b>Yes — it auto-masters.</b> When you Export, the finished song goes through a mastering chain before it's saved: it listens to the whole mix, fixes the balance (too much bass, too harsh…), adds depth, glues it together and brings it up to the loudness of a released song, with a limiter so it never distorts.</p>
   <figure class="shot" data-shot="export"></figure>
   <ul class="callout-key">
@@ -407,7 +552,7 @@
   </ul>
 
   <!-- ─────────────────────────────────────────────── -->
-  <h2 id="save">16 · Saving, opening, undo, autosave</h2>
+  <h2 id="save">Saving, opening, undo, autosave</h2>
   <figure class="shot" data-shot="open"></figure>
   <ul class="callout-key">
     <li><span class="num">1</span><span><b>Open</b> lists your saved songs — click one to open it, <b>×</b> deletes it.</span></li>
@@ -424,7 +569,7 @@
   </ul>
 
   <!-- ─────────────────────────────────────────────── -->
-  <h2 id="claude">17 · Ask Claude</h2>
+  <h2 id="claude">Ask Claude</h2>
   <figure class="shot" data-shot="claude"></figure>
   <ul class="callout-key">
     <li><span class="num">1</span><span>Claude answers here, and lists exactly what it changed.</span></li>
@@ -440,16 +585,16 @@
   </ul>
 
   <!-- ─────────────────────────────────────────────── -->
-  <h2 id="midi">18 · A MIDI keyboard</h2>
+  <h2 id="midi">A MIDI keyboard</h2>
   <p>Plug it in, press <b>MIDI</b> at the top, then <b>Connect keyboard</b> and allow it. <b>Play</b> chooses what it drives — usually "Same as the on-screen keys". Velocity, the sustain pedal and the pitch wheel all work. A drum pad controller plays the drums directly.</p>
   <p>Needs Chrome or Edge on a computer. iPhones and iPads can't do MIDI in any browser (Apple doesn't allow it).</p>
 
   <!-- ─────────────────────────────────────────────── -->
-  <h2 id="phone">19 · On your phone</h2>
+  <h2 id="phone">On your phone</h2>
   <p>Rhythm Shop installs like an app. <b>iPhone:</b> open it in Safari → Share → <b>Add to Home Screen</b>. <b>Android:</b> tap <b>Install the app</b> on the home page. Everything works except MIDI on iPhone; turn the phone sideways for the Studio.</p>
 
   <!-- ─────────────────────────────────────────────── -->
-  <h2 id="keys">20 · Keyboard shortcuts</h2>
+  <h2 id="keys">Keyboard shortcuts</h2>
   <table>
     <tr><th>Key</th><th>Does</th></tr>
     <tr><td><kbd>Space</kbd></td><td>Play / stop</td></tr>
@@ -465,7 +610,7 @@
   </table>
 
   <!-- ─────────────────────────────────────────────── -->
-  <h2 id="trouble">21 · When something's wrong</h2>
+  <h2 id="trouble">When something's wrong</h2>
   <table>
     <tr><th>Problem</th><th>Fix</th></tr>
     <tr><td>No sound at all</td><td>Press Play once (browsers won't make sound until you click something). Check the Master slider in the Mixer and your device volume. On iPhone, flip the silent switch off.</td></tr>
@@ -475,38 +620,464 @@
     <tr><td>Mic recordings land late</td><td>Choose microphone in the Rec box; a <b>Timing trim</b> slider appears — nudge it.</td></tr>
     <tr><td>Recording picks up the beat</td><td>Use headphones — on speakers the mic hears the speakers.</td></tr>
   </table>
-  <p style="margin:50px 0 30px;color:var(--dim);font-size:12px">The pictures in this manual are taken straight from the app by <code>tools/make-manual.js</code>, so they match what you see.</p>
+
+  <!-- ═══════════════════ PART THREE ═══════════════════ -->
+  <div class="part" id="practice-part">Part three · Practice Mode</div>
+
+  <h2 id="practice">Practice Mode: learn the notes</h2>
+  <p>Pick an instrument and a beginner song. Each note lights up with its fingering (flute) or key (piano). Play it; when
+    the microphone hears the right note held steady it flashes green, chimes, and moves on. Open it from the home page
+    (<b>Practice Mode</b>).</p>
+  <figure class="shot" data-shot="shop/practice"></figure>
+  <ul class="callout-key">
+    <li><span class="num">1</span><span><b>The instrument</b>: Flute, Piano / Keyboard, or Piano — watch my hands (beta).</span></li>
+    <li><span class="num">2</span><span><b>The song</b>: pick one and press <b>Load song</b>.</span></li>
+    <li><span class="num">3</span><span><b>How to go through it</b> (see below), and <b>Build your own</b>.</span></li>
+    <li><span class="num">4</span><span><b>The strip</b>: the notes of the song; the lit one is next.</span></li>
+    <li><span class="num">5</span><span><b>Play this</b>: the note now, with its fingering or key, and <b>Up next</b>.</span></li>
+    <li><span class="num">6</span><span><b>Start listening</b> (Start camera for the hands mode), then <b>Skip note</b>, <b>Restart</b>, <b>New drill</b>.</span></li>
+    <li><span class="num">7</span><span><b>Settings</b> (below).</span></li>
+  </ul>
+  <h3 id="practice-start">Getting going</h3>
+  <ol class="steps">
+    <li>Pick the instrument and a song, press <b>Load song</b>.</li>
+    <li>Press <b>Start listening</b> and allow the microphone.</li>
+    <li>Play the lit note and hold it steady. Green = got it; it moves on by itself.</li>
+    <li>At the end: <i>You played the whole song! ★</i>. <b>Restart</b> to go again.</li>
+  </ol>
+  <h3 id="practice-instruments">The three instruments</h3>
+  <table>
+    <tr><td style="width:28%"><b>Flute</b></td><td>The microphone listens; a note counts in any octave. A fingering picture shows each note (a standard chart: if your band method book shows a note differently, follow your book and your director).</td></tr>
+    <tr><td><b>Piano / Keyboard</b></td><td>The microphone listens; the note must be in the octave shown, unless you turn that off in Settings.</td></tr>
+    <tr><td><b>Piano — watch my hands (beta)</b></td><td>Silent practice: the camera watches your hand and you hold a finger on the lit key. Press <b>Start camera</b>.</td></tr>
+  </table>
+  <h3 id="practice-ways">Ways through a song</h3>
+  <table>
+    <tr><td style="width:28%"><b>Straight through</b></td><td>The song from the first note to the last.</td></tr>
+    <tr><td><b>In growing chunks</b></td><td>The first few notes, then a few more each time: good for memorising.</td></tr>
+    <tr><td><b>Random note drill</b></td><td>The song's notes in a random order: good for learning the fingerings. <b>New drill</b> shuffles again.</td></tr>
+    <tr><td><b>Build your own</b></td><td>Tap notes to add them (or type note names, such as <i>E D C D E E E</i>), then <b>Use this song</b>. <b>Save the current song</b> keeps it on the server; click a saved song to load it, shift-click to delete it.</td></tr>
+  </table>
+  <p>Songs to start with: Hot Cross Buns, Merrily We Roll Along, Au Clair de la Lune, Mary Had a Little Lamb, Twinkle Twinkle Little
+    Star, When the Saints Go Marching In, London Bridge, Ode to Joy, Jingle Bells (chorus).</p>
+  <h3 id="practice-settings">Settings</h3>
+  <table>
+    <tr><td style="width:34%"><b>How long to hold each note</b></td><td>Quick · Normal · Patient (easier)</td></tr>
+    <tr><td><b>How forgiving on pitch</b></td><td>Strict · Normal · Easy (recommended for beginners)</td></tr>
+    <tr><td><b>Tuning reference (A =)</b></td><td>440 Hz is standard; change it for an instrument tuned a little differently.</td></tr>
+    <tr><td><b>Show note names on the strip</b></td><td>On or off.</td></tr>
+    <tr><td><b>Metronome speed</b></td><td>Slow (60) to Faster (112).</td></tr>
+    <tr><td><b>Instrument settings</b></td><td>The flute's fingering chart; the piano's octave rule.</td></tr>
+  </table>
+  <h3 id="practice-ask">Ask a music question</h3>
+  <p>A box at the bottom answers questions about music in plain words ("what does a dotted half note mean?"). It uses
+    Claude, so it needs the internet.</p>
+
+  <!-- ═══════════════════ PART FOUR ═══════════════════ -->
+  <div class="part" id="flute-part">Part four · Flute Hero</div>
+
+  <h2 id="flutehero">Flute Hero: play a real flute, game style</h2>
+  <p>The notes of a song fall toward you, one lane per note, while a band plays. Play each one on a real flute as it
+    reaches the line; a microphone listens and scores how much of each note you held, in tune and on time. Flute Hero has
+    its own detailed manual with every setting and a teacher's section: <a href="flute-hero-manual.html">the Flute Hero
+    manual</a> (also <a href="flute-hero-manual.pdf">as a PDF</a>). The short version:</p>
+  <figure class="shot" data-shot="flute/play-tv"></figure>
+  <ul class="callout-key">
+    <li><span class="num">1</span><span>Score, song, level and speed, streak.</span></li>
+    <li><span class="num">2</span><span>How far through the song.</span></li>
+    <li><span class="num">3</span><span>The notes: each block is a note; its bottom edge is when to start, its length how long to hold.</span></li>
+    <li><span class="num">4</span><span>The line: play when a block reaches it. It glows while the right note is heard; a white box = due and not heard.</span></li>
+    <li><span class="num">5</span><span>One lane per note name, each its own colour. Any octave counts.</span></li>
+    <li><span class="num">6</span><span><b>Now</b>: the note and its fingering.</span></li>
+    <li><span class="num">7</span><span><b>then</b>: the next note.</span></li>
+    <li><span class="num">8</span><span>What the microphone hears, and whether it is flat or sharp.</span></li>
+    <li><span class="num">9</span><span>Notes played so far; how to pause.</span></li>
+  </ul>
+  <h3 id="flute-setup">Three ways to set it up</h3>
+  <ul>
+    <li><b>A phone on its own:</b> open <span class="addr" data-host>/flute</span>, tap <b>Start listening</b>, prop the phone on the music stand.</li>
+    <li><b>A laptop (or the TV) as the screen, a phone as the microphone:</b> open <span class="addr" data-host>/flute</span> on the
+      laptop (on the TV: StudioView → More → Flute Hero). On the phone, scan the square or open <span class="addr" data-host>/mic</span> and
+      type the 4-letter code, pick <b>Flute</b>, <b>Start listening</b>. Then <b>Line up my timing</b> once.</li>
+    <li><b>A laptop on its own:</b> <b>Use this device's microphone instead</b>.</li>
+  </ul>
+  <p>To show it big, cast the laptop's browser tab or screen to a TV, or plug in an HDMI cable (no delay).</p>
+  <h3 id="flute-settings">The settings in brief</h3>
+  <table>
+    <tr><td style="width:30%"><b>How it plays</b></td><td>Play along (the song keeps going) · Wait for me (each note waits until you play it)</td></tr>
+    <tr><td><b>Level</b></td><td>Easy (notes on the beat) · Normal · Hard (every note)</td></tr>
+    <tr><td><b>Speed</b></td><td>100 / 75 / 50%. Slowed down, each note is still held only as long as at full speed.</td></tr>
+    <tr><td><b>TV plays the tune · The band</b></td><td>Off / Quiet / Loud · Full / Low / Off</td></tr>
+    <tr><td><b>How close counts</b></td><td>Normal (±60 cents) · Easy-going (±85) · Strict (±40)</td></tr>
+    <tr><td><b>Fingering picture · Notes fall</b></td><td>Show / Hide · Slow / Normal / Fast</td></tr>
+    <tr><td><b>My library songs</b></td><td>Hidden (start: only the free songbook and built-in pieces show) · Shown</td></tr>
+    <tr><td><b>Tune to my flute · Line up my timing</b></td><td>Learns your flute, microphone and room; measures the delay of speakers, Wi-Fi and casting.</td></tr>
+  </table>
+  <p>Songs: a 17-song beginner songbook in three levels (all free, public domain), the built-in classical pieces, and your own
+    library songs when shown. A <b>?</b> beside every setting explains it.</p>
+
+  <!-- ═══════════════════ PART FIVE ═══════════════════ -->
+  <div class="part" id="guitar-part">Part five · Guitar lessons</div>
+
+  <h2 id="guitar">Guitar lessons: getting started</h2>
+  <p>A self-paced course on a phone, from never holding a guitar to playing chords and songs. Open the home page →
+    <b>Guitar lessons</b> and add it to the home screen so it opens like an app.</p>
+  <figure class="shot small" data-shot="shop/guitar"></figure>
+  <ol class="steps">
+    <li>Type a name, tap <b>Start</b>.</li>
+    <li>Tap the <b>🎤 bar</b> at the top once and allow the microphone. With a guitar-to-phone adapter, plug it in first.</li>
+    <li><b>Tune first, every time:</b> the <b>Tuner</b> button. Play one string open; it says <i>tighten</i> or <i>loosen</i>.
+      All six boxes turn green when the guitar is in tune.</li>
+    <li>Lessons open one after another. Pass a lesson's mark and the next one opens. <b>Skip for now</b> is allowed, but a lesson
+      only counts once its marks are passed. Stars: 3 = every part right first time.</li>
+  </ol>
+  <h3 id="guitar-parts">What a lesson is made of</h3>
+  <ul>
+    <li><b>Reading</b>: what to do, with a drawing.</li>
+    <li><b>Find the note</b>: play it and hold it a moment; the bar fills.</li>
+    <li><b>Drills</b>: the app names a note, you play it (get 7 of 8).</li>
+    <li><b>I play, you play</b>: it plays a few notes, then it's your turn; three tries each.</li>
+    <li><b>Songs as guitar tab</b>, sliding to the line: first <b>Wait for me</b> (each note waits), then <b>play along</b> with piano, bass and a click.</li>
+    <li><b>Chords</b> (Levels 2 and 3): chord boxes, one-minute changes, strumming on the clicks, songs strummed, and jams with a rock beat.</li>
+  </ul>
+  <p>The <b>song shelf</b> on the home screen lists songbook tunes that use only notes already learned; more open with each lesson.</p>
+
+  <h2 id="guitar-lessons">The lessons</h2>
+  <table>
+    <tr><th>Lesson</th><th>What</th><th>Mark to pass</th></tr>
+    <tr><td>0-1 Your guitar</td><td>Parts, plugging in, how to hold it, first sound</td><td>the app hears it</td></tr>
+    <tr><td>0-2 The six strings</td><td>E A D G B E, each played open</td><td>7 of 8 in the drill</td></tr>
+    <tr><td>0-3 Tuning</td><td>Tighten / loosen, the tuner</td><td>all six in tune</td></tr>
+    <tr><td>0-4 Picking</td><td>Holding the pick, first "I play, you play"</td><td>4 phrases</td></tr>
+    <tr><td>1-1 Your first frets</td><td>Finger numbers; F and G on the high E</td><td>7 of 8, 3 phrases</td></tr>
+    <tr><td>1-2 The B string</td><td>B C D</td><td>8 of 10, 3 phrases</td></tr>
+    <tr><td>1-3 Hot Cross Buns</td><td>Reading tab, a first song</td><td>70% along</td></tr>
+    <tr><td>1-4 Mary Had a Little Lamb</td><td></td><td>70% slower, 75% full speed</td></tr>
+    <tr><td>1-5 The G string</td><td>G A; all eight notes; Au Clair de la Lune</td><td>8 of 10, 70%</td></tr>
+    <tr><td>1-6 Ode to Joy</td><td></td><td>70%</td></tr>
+    <tr><td>1-7 Level 1 test</td><td>Every note, phrases, Ode to Joy at full speed</td><td>10 of 12, 3 phrases, 75%</td></tr>
+    <tr><td>2-1 What a chord is: easy C</td><td>Chord boxes, one-finger C, strumming on the clicks</td><td>70%</td></tr>
+    <tr><td>2-2 Easy G and G7</td><td>One finger on the high E</td><td>5 of 6 chords</td></tr>
+    <tr><td>2-3 Changing chords</td><td>One-minute changes; Hot Cross Buns strummed</td><td>12 changes, 70%</td></tr>
+    <tr><td>2-4 E minor</td><td>First full chord, steady strumming</td><td>75%, 5 of 6</td></tr>
+    <tr><td>2-5 A minor and E</td><td>The same shape moved; a jam</td><td>10 changes, 65%</td></tr>
+    <tr><td>2-6 D and A</td><td>The triangle and the squeeze; a jam</td><td>10 changes, 65%</td></tr>
+    <tr><td>2-7 Level 2 test</td><td>All eight chords, Em ↔ Am, Mary strummed</td><td>8 of 10, 12 changes, 75%</td></tr>
+    <tr><td>3-1 Keep it steady</td><td>Quarter notes, then down-up</td><td>80%, 70%</td></tr>
+    <tr><td>3-2 The famous pattern</td><td>Down, down-up, up-down-up</td><td>65–70%</td></tr>
+    <tr><td>3-3 Faster changes</td><td>The finger that stays</td><td>18–20 changes</td></tr>
+    <tr><td>3-4 Songs with chords</td><td>Mary, Lightly Row, Ode to Joy</td><td>70–75%</td></tr>
+    <tr><td>3-5 Rock jam</td><td>Em C G D with a rock beat</td><td>70–75%</td></tr>
+    <tr><td>3-6 Level 3 test</td><td>D ↔ A, the pattern, the jam, Frère Jacques</td><td>20 changes, 70–75%</td></tr>
+  </table>
+  <h3 id="guitar-chords">Chords: how it listens</h3>
+  <ul>
+    <li><b>Chord box:</b> the neck standing up, the thick low E on the left; dots with finger numbers; <b>o</b> = open, <b>×</b> = don't play.</li>
+    <li>It hears all twelve note names at once, knows the eight chord shapes, and says what's wrong in plain words: <i>"The B string
+      rang open instead of fret 1: finger 1 isn't pressing hard enough"</i>.</li>
+    <li><b>One-minute changes</b> start with the first chord; every clean switch counts. <b>Strumming</b>: arrows slide to the line
+      (↓ down, ↑ up) over soft clicks.</li>
+  </ul>
+  <h3 id="guitar-settings">Settings (⚙)</h3>
+  <p>Name · left-handed (mirrors every drawing) · how close counts in songs · <b>Line up my timing</b> (pluck an open string on 8
+    clicks; do it once) · coach notes on the phone · start over. Headphones or the adapter help a lot in play-along, so the
+    phone hears the guitar rather than the band.</p>
+
+  <h2 id="guitar-tv">Guitar lessons on the TV: coach notes and the family band</h2>
+  <p>StudioView on the TV → <b>More ▸</b> → <b>Guitar lessons</b> (or <span class="addr" data-host>/guitar.html?tv=1</span> on a
+    laptop). The same lessons and progress as the phone.</p>
+  <ol class="steps">
+    <li><b>Connect the guitar's phone:</b> the screen shows a square and a 4-letter code. On the phone by the guitar, scan it (or open
+      <span class="addr" data-host>/mic</span>, pick <b>Guitar</b>), then <b>Start listening</b>.</li>
+    <li><b>Controller:</b> D-pad moves, ✕ presses, ○ goes back or pauses.</li>
+    <li><b>Coach notes</b> (the pink panel) are for the grown-up beside the player: what to watch for in this lesson, what to say,
+      and <b>Just now</b>, a plain tip after a miss. The home screen shows lessons done, minutes, and the notes missed most.</li>
+    <li><b>Family band:</b> one on flute, one on guitar, the same song with the band, each with their own phone as the microphone and
+      their own score. The guitar can play the tune or strum the chords.</li>
+  </ol>
+  <p>Do <b>Line up my timing</b> once on the TV: a TV's sound comes out about a third of a second late.</p>
+
+  <!-- ═══════════════════ PART SIX ═══════════════════ -->
+  <div class="part" id="tv-part">Part six · The TV: StudioView and More</div>
+
+  <h2 id="tv">StudioView: the Studio on the TV</h2>
+  <p>StudioView puts the Studio on the TV with big screens made for a game controller (a PS4 DualShock, or the TV remote): Songs,
+    Arrange, Patterns, Drum machine, Piano roll and Mixer. Every edit is the real Studio's.</p>
+  <h3 id="tv-get">Getting it on the TV</h3>
+  <ul>
+    <li><b>The StudioView app (recommended, Android TV):</b> installed once from the laptop. Open <b>PowerShell</b> on the laptop, with the
+      TV on and on the same network, and run:<br><code>irm <span data-host="url"></span>/apps/install-tv-app.ps1 | iex</code><br>
+      It finds the TV, asks before each step, installs the app and opens it. If the TV asks <i>Allow USB debugging?</i>, tick
+      <b>Always allow</b> and press OK. Later changes to StudioView reach the TV without reinstalling: hold Back for the app's menu →
+      <b>Reload</b>.</li>
+    <li><b>Without the app:</b> the TV's web browser → the Rhythm Shop home page → <b>StudioView, On the TV</b>.</li>
+    <li>Sign in once with the Rhythm Shop password (the on-screen keyboard works with the controller).</li>
+  </ul>
+  <h3 id="tv-sound">Where the sound comes from</h3>
+  <p>In the app, the TV runs its own copy of the Studio, so the sound comes out of the TV. To use the laptop instead: on the TV,
+    <b>Songs → The Studio runs on → The PC</b>; on the laptop open the Studio and press <b>TV</b> in its top bar (it turns amber; "TV
+    on · 1" means a TV is watching). A badge says <b>Sound: this TV</b> or <b>Sound: PC</b>; <b>⚠ struggling</b> means the TV is
+    falling behind with a big song: mute what you don't need, or use the PC for the sound.</p>
+
+  <h2 id="tv-controller">The controller</h2>
+  <p>The strip at the bottom of the screen always says what each button does on the thing you're on.</p>
+  <table>
+    <tr><th>Button</th><th>Does</th></tr>
+    <tr><td>D-pad / left stick</td><td>Move one item at a time (up/down always find the nearest thing).</td></tr>
+    <tr><td>Right stick</td><td>Move fast, several items at a time.</td></tr>
+    <tr><td>✕</td><td>Do it: select, toggle a step or bar, pick. On a value (BPM, fader, pan): grab it, change it, ✕ keeps it, ○ puts it back.</td></tr>
+    <tr><td>○</td><td>Back to the tabs, close a menu, cancel. Hold: the app's menu (Reload).</td></tr>
+    <tr><td>△</td><td>Menu for what you're on (bar, block, section, track, note…).</td></tr>
+    <tr><td>□</td><td>Insert: a 4-bar block on the timeline; fill in the drum machine; duplicate a note in the piano roll.</td></tr>
+    <tr><td>L1 / R1</td><td>Copy / paste what's under the cursor.</td></tr>
+    <tr><td>LT / RT tap</td><td>Jump back / forward: section, letter, beat, note or channel (in the piano roll: note shorter / longer).</td></tr>
+    <tr><td>LT held</td><td>Grab and drag: a block, a note, a whole pattern.</td></tr>
+    <tr><td>RT held</td><td>Record into the pattern: hum → notes, taps → drums (needs a microphone).</td></tr>
+    <tr><td>L3 / R3</td><td>Mute / solo the track.</td></tr>
+    <tr><td>Options</td><td>Play / stop.</td></tr>
+    <tr><td>Share</td><td>Next screen (or next window).</td></tr>
+  </table>
+  <p><b>● Rec song</b> (top bar, or △) writes the timeline from what plays: every bar, each track's current letter goes into the song;
+    a muted track gets nothing there.</p>
+  <h3 id="tv-windows">▦ Windows and your own buttons</h3>
+  <ul>
+    <li><b>▦ Windows</b> (on the tab row): show several screens at once, ready-made layouts (Make a beat, Lay out the song, Write notes,
+      Mix it, Everything), your own saved layouts, and <b>Move &amp; resize</b> (L1/R1 move, L2/R2 width, □ hide).</li>
+    <li><b>Controller: your buttons</b> (in ▦ Windows): the controller drawn with every button's job, per screen. Press a button to find it,
+      ✕ on a job to change it; ready-made layouts too. ✕, ○, the D-pad and the right stick stay fixed so you can't lock yourself out.</li>
+    <li>Each screen has its own colour (Arrange blue, Patterns violet, Drum machine teal, Piano roll green, Mixer red); amber is always
+      "what you're on".</li>
+    <li>On the TV you can set each note's and hit's volume (△), each instrument's volume, 808 slides, and reverb and delay; the rest
+      (export, Ask Claude, Character, locks) stays on the laptop.</li>
+  </ul>
+
+  <h2 id="tv-more">More on the TV</h2>
+  <p>StudioView's tab row → <b>More ▸</b> → a menu of games and tools, all driven by the controller. They also open in any browser
+    (<span class="addr" data-host>/tv-more.html</span>), with a controller or the keyboard.</p>
+  <figure class="shot" data-shot="shop/tv-more"></figure>
+  <h3 id="more-rhythm">Rhythm game</h3>
+  <p>Your songs (and the Studio's grooves) play; every drum hit falls down one of four lanes. Hit it when it reaches the line:
+    lane 1 <b>L1/L2</b> (cymbals, toms, percussion) · lane 2 <b>D-pad</b> (kick, 808) · lane 3 <b>✕</b> (snare, clap, rim) · lane 4
+    <b>R1/R2</b> (hi-hats). Easy = kick and snare on the beat, Normal = every lane in eighth notes, Hard = every hit. <b>You play the
+    drums</b> takes the drums out of the song so your presses make them. Do <b>Line up my timing</b> (✕ on 12 clicks) first.
+    Perfect = within 50 ms, Good = within 100 ms; best scores kept.</p>
+  <figure class="shot" data-shot="shop/tv-rhythm"></figure>
+  <h3 id="more-mc">Minecraft build planner</h3>
+  <p>Pick a build, ✕ to open it, then one row at a time: ✕ done (next row), □ back a row, △ skip ahead, L1/R1 down/up a layer,
+    ○ leave. Builds made on the phone's copy (<span class="addr" data-host>/mc/</span>) show on the TV.</p>
+  <h3 id="more-noteblocks">Note block songs</h3>
+  <p>A piano roll for Minecraft Bedrock note blocks: up/down = pitch, left/right = step, one row of note blocks per track. The numbers
+    beside the note names are the clicks each note block needs. ✕ puts a note / takes it away, L1/R1 change track, LT/RT a bar,
+    Options plays. △ → <b>Build it</b> gives the chat commands to lay it out, the clicks for every block, and where the lever goes.</p>
+  <h3 id="more-hands">Hands (your phone is the camera)</h3>
+  <p>More → <b>Hands</b> shows a code and a square; on the phone, scan it (or open <span class="addr" data-host>/hands-cam.html</span>),
+    <b>Start the camera</b>, and prop the phone under the TV facing you. Only the hands' positions are sent, never the video. Games:
+    <b>Drum pads</b> (bring a hand down on a pad; faster = louder) and <b>Balloon pop</b> (pinch a balloon; 45 seconds).</p>
+  <h3 id="more-flute-guitar">Flute Hero and Guitar lessons</h3>
+  <p>Both are tiles on the More menu, with a phone by the player as the microphone: see <a href="#flutehero">Part four</a> and
+    <a href="#guitar-tv">Guitar lessons on the TV</a>.</p>
+
+  <!-- ═══════════════════ PART SEVEN ═══════════════════ -->
+  <div class="part" id="help-part">Part seven · Help</div>
+
+  <h2 id="help-mic">Help: the microphone</h2>
+  <table>
+    <tr><th style="width:34%">What happens</th><th>Try this</th></tr>
+    <tr><td>The browser never asks, or says the microphone is blocked</td><td>Click the icon left of the address (a lock or sliders) → <b>Microphone</b> → <b>Allow</b>, then reload. Windows: Settings → Privacy &amp; security → Microphone → let apps and the browser use it. Mac: System Settings → Privacy &amp; Security → Microphone → tick the browser. iPhone: Settings → Safari → Microphone → Allow. Android: Settings → Apps → Chrome → Permissions → Microphone.</td></tr>
+    <tr><td>It hears the band, not the instrument</td><td>Turn the band down; headphones, or a guitar-to-phone adapter; move the phone close to the player and away from speakers.</td></tr>
+    <tr><td>It won't take a note played right</td><td>Tune the instrument. In Flute Hero use <b>Tune to my flute</b> or a gentler <b>How close counts</b>; in Practice Mode set <b>How forgiving on pitch</b> to Easy.</td></tr>
+    <tr><td>The phone as the TV's or laptop's microphone isn't heard</td><td>Same 4-letter code? Right instrument picked (Flute / Guitar)? <b>Start listening</b> tapped and the page still open with the screen on? Both online?</td></tr>
+  </table>
+
+  <h2 id="help-sound">Help: sound and timing</h2>
+  <table>
+    <tr><th style="width:34%">What happens</th><th>Try this</th></tr>
+    <tr><td>No sound</td><td>Tap or click once on the page (browsers start sound only after a tap). Check the volume and, on an iPhone, the silent switch. In the Studio see its <a href="#trouble">When something's wrong</a>.</td></tr>
+    <tr><td>Notes in a game count late</td><td><b>Line up my timing</b> in that game. Do it again after changing the set-up (casting, Bluetooth, another phone).</td></tr>
+    <tr><td>The TV stutters with a big song</td><td>Mute tracks you don't need (a muted track stops costing anything), show fewer windows, or let the laptop make the sound.</td></tr>
+    <tr><td>A change to a TV page doesn't show</td><td>Hold Back on the TV → <b>Reload</b>.</td></tr>
+    <tr><td>Asked for a password</td><td>The Rhythm Shop password, once per device (see <a href="#getting-in">Getting in</a>).</td></tr>
+  </table>
+
+  <h2 id="faq">Questions and answers</h2>
+  <dl class="gl">
+    <dt>Do the games or lessons record me?</dt><dd>No. The device that listens works out the note itself and sends only the note and how loud it was, never the sound. The Studio's own <b>● Rec</b> does record, because that's what it's for, and keeps the take in your song.</dd>
+    <dt>Can I use songs I bought?</dt><dd>A song you own can go into your private library (for your own practice) through the Studio: upload the recording, or open its MIDI or MusicXML. Built-in songs and the songbooks are only free (public-domain) music.</dd>
+    <dt>Does anything cost money?</dt><dd>No subscription. <b>Ask Claude</b> (Studio) and <b>Ask a music question</b> (Practice Mode) use a few cents of Claude credit per question.</dd>
+    <dt>Which browser?</dt><dd>Current Chrome or Edge is best; Safari and Firefox work. The microphone needs the secure (https) site, which it is.</dd>
+    <dt>Can I use it offline?</dt><dd>Installed as an app, pages you've opened before open without the internet; saving and anything shared between devices needs it.</dd>
+  </dl>
+
+  <h2 id="privacy">Privacy</h2>
+  <ul>
+    <li>The Rhythm Shop is private: a password on every page and on your library.</li>
+    <li>Microphones and cameras in the games and lessons: the sound and video stay on the device; only notes or hand positions are sent, through the Rhythm Shop's own server, and not kept.</li>
+    <li>Kept on the server: your songs, recordings, settings, progress and scores (see <a href="#kept">Where your work is kept</a>).</li>
+    <li>Ask Claude and Ask a music question send your question (and, in the Studio, the song's notes and settings) to Claude to answer it.</li>
+  </ul>
+
+  <!-- ═══════════════════ APPENDICES ═══════════════════ -->
+  <div class="part" id="app-part">Appendices</div>
+
+  <h2 id="app-controls" data-app="A">Controls at a glance</h2>
+  <table>
+    <tr><th>Where</th><th>Controls</th></tr>
+    <tr><td>Studio (laptop)</td><td>Mouse or touch; keyboard shortcuts in <a href="#keys">Keyboard shortcuts</a>; home row A S D F / J K L ; plays notes or pads; a MIDI keyboard (<a href="#midi">A MIDI keyboard</a>).</td></tr>
+    <tr><td>StudioView (TV)</td><td>The controller table in <a href="#tv-controller">The controller</a>; your own layout in ▦ Windows → Controller: your buttons.</td></tr>
+    <tr><td>More pages, Flute Hero, Guitar on the TV</td><td>D-pad move · ✕ choose · ○ back / pause · Options play or pause. On a laptop: arrows, <kbd>Enter</kbd>, <kbd>Esc</kbd>, <kbd>P</kbd>.</td></tr>
+    <tr><td>Practice Mode</td><td>Buttons on screen; <kbd>→</kbd> skips a note.</td></tr>
+  </table>
+
+  <h2 id="app-sounds" data-app="B">Sounds and where they come from</h2>
+  <ul>
+    <li><b>Synthesised:</b> 808, piano, e-piano, organ, bell, strings, brass, flute, pad, lead, pluck, synth bass; drum kits Trap 808, Boom Bap, House 909, Lo-Fi, Live, Classic.</li>
+    <li><b>Recorded:</b> grand piano, Rhodes, vibes, marimba, kalimba, strings, violin, cello, harp, trumpet, trombone, horn, sax, flute, acoustic and nylon guitar, electric and upright bass; four recorded kits and hand percussion.</li>
+    <li><b>General MIDI:</b> about 110 more instruments (FluidR3_GM by Frank Wen, CC BY 3.0).</li>
+    <li><b>Sound library:</b> effects, riffs, drum loops that fit the tempo, tabla and extra drums (the Sonic Pi sample pack, public domain).</li>
+    <li>The Rhodes and upright bass samples are for non-commercial use; the music you make with them is yours. Full credits under <a href="#real">Real recorded instruments</a>.</li>
+  </ul>
+
+  <h2 id="app-songs" data-app="C">Built-in songs</h2>
+  <table>
+    <tr><th>Where</th><th>Songs</th></tr>
+    <tr><td>Studio templates</td><td>Trap, Boom Bap, Lo-Fi, House, R&amp;B, Blank; Bach: Prelude in C, Bach: Passion Chorale, Beethoven: Für Elise, Beethoven: Ode to Joy, Beethoven: Symphony No. 5 (opening), Greensleeves, Hot Cross Buns</td></tr>
+    <tr><td>Practice Mode</td><td>Hot Cross Buns, Merrily We Roll Along, Au Clair de la Lune, Mary Had a Little Lamb, Twinkle Twinkle Little Star, When the Saints Go Marching In, London Bridge, Ode to Joy, Jingle Bells (chorus)</td></tr>
+    <tr><td>Flute Hero songbook</td><td>17 tunes in three levels: see the <a href="flute-hero-manual.html#songbook">Flute Hero manual</a></td></tr>
+    <tr><td>Guitar lessons</td><td>Songbook tunes as tab and strummed, plus original jams (A minor/E, D/A, E minor/D, Em C G D)</td></tr>
+  </table>
+  <p class="dim">All of these are public domain or original. Songs under copyright only ever live in your own private library.</p>
+
+  <h2 id="glossary" data-app="D">Glossary</h2>
+  <dl class="gl">
+    <dt id="g-808">808</dt><dd>A deep, booming bass drum sound with a pitch, from the Roland TR-808 drum machine; in the Studio, both an instrument (with notes and slides) and a drum hit.</dd>
+    <dt id="g-bar">Bar (measure)</dt><dd>A group of beats, usually four. The Studio's timeline is counted in bars; 16 steps make a bar.</dd>
+    <dt id="g-beat">Beat</dt><dd>The steady pulse you tap your foot to.</dd>
+    <dt id="g-block">Block</dt><dd>A coloured run on the Studio's timeline: which pattern letter a track plays for those bars.</dd>
+    <dt id="g-bpm">BPM</dt><dd>Beats per minute: the tempo.</dd>
+    <dt id="g-cast">Cast / mirror</dt><dd>Sending a laptop's or phone's picture to a TV without a cable.</dd>
+    <dt id="g-cent">Cent</dt><dd>A hundredth of a semitone: how far a note is from perfectly in tune.</dd>
+    <dt id="g-character">Character</dt><dd>The Studio's one-knob tone for a track (Warm, Punchy, Lo-fi, Vocal…).</dd>
+    <dt id="g-chordbox">Chord box</dt><dd>A picture of the guitar neck standing up with dots for the fingers.</dd>
+    <dt id="g-code">Code</dt><dd>The 4 letters a TV or laptop shows so a phone can be its microphone (or camera).</dd>
+    <dt id="g-export">Export</dt><dd>Making a .wav file of the whole song, through the mixer, effects and mastering.</dd>
+    <dt id="g-fingering">Fingering</dt><dd>Which keys or holes to cover for a note.</dd>
+    <dt id="g-fret">Fret</dt><dd>The metal strips across a guitar's neck; "fret 1" = press just behind the first one.</dd>
+    <dt id="g-gm">General MIDI</dt><dd>A standard list of 128 instrument sounds; the Studio has about 110 of them.</dd>
+    <dt id="g-kit">Kit</dt><dd>A set of drum sounds that go together.</dd>
+    <dt id="g-latency">Latency (delay)</dt><dd>The time sound takes through speakers, microphones, Wi-Fi or casting. <b>Line up my timing</b> measures it.</dd>
+    <dt id="g-library">Library</dt><dd>Your saved Studio songs on the Rhythm Shop server, private behind the password.</dd>
+    <dt id="g-mastering">Mastering</dt><dd>The last polish on a whole song before export: even loudness and a limit so it never clips.</dd>
+    <dt id="g-midi">MIDI</dt><dd>Notes as data, not sound: a MIDI keyboard plays the Studio; a .mid file opens as a song.</dd>
+    <dt id="g-musicxml">MusicXML</dt><dd>Sheet music as a file (.musicxml, .xml, .mxl); the Studio opens it as a song.</dd>
+    <dt id="g-octave">Octave</dt><dd>The same note name, higher or lower.</dd>
+    <dt id="g-open">Open string</dt><dd>A guitar string played without pressing a fret.</dd>
+    <dt id="g-pattern">Pattern (A–D)</dt><dd>One of four short parts each Studio instrument has; the timeline chooses which plays where.</dd>
+    <dt id="g-pianoroll">Piano roll</dt><dd>A grid of notes: up = higher, along = later; the length of a bar = how long the note is held.</dd>
+    <dt id="g-pd">Public domain</dt><dd>Music free for anyone to use, because its copyright has ended.</dd>
+    <dt id="g-pump">Pump (sidechain)</dt><dd>A track ducking in volume on each kick, for a breathing, dance-music feel.</dd>
+    <dt id="g-sample">Sample</dt><dd>A recording of a real instrument or sound, played back at different pitches.</dd>
+    <dt id="g-section">Section</dt><dd>A part of a Studio song (intro, verse, chorus…) on the timeline.</dd>
+    <dt id="g-semitone">Semitone</dt><dd>The smallest step between notes, such as C to C♯.</dd>
+    <dt id="g-stem">Stem</dt><dd>One instrument's part of a recorded song, on its own (drums, bass…).</dd>
+    <dt id="g-studioview">StudioView</dt><dd>The Studio's TV screens and the Android TV app that shows them.</dd>
+    <dt id="g-swing">Swing</dt><dd>Delaying every other sixteenth a little, for a looser, bouncy feel.</dd>
+    <dt id="g-tab">Tab</dt><dd>Guitar music written as six lines (the strings) with fret numbers on them.</dd>
+    <dt id="g-template">Template</dt><dd>A ready-made song to start from.</dd>
+    <dt id="g-timeline">Timeline</dt><dd>The Studio's song laid out left to right, a row per instrument.</dd>
+    <dt id="g-track">Track</dt><dd>One instrument (or one drum sound) in a Studio song.</dd>
+    <dt id="g-wait">Wait for me</dt><dd>A way of playing in the games and lessons where each note waits until you play it.</dd>
+  </dl>
+
+  <h2 id="index" class="nonum">Index</h2>
+  <p class="dim idxnote">Numbers are chapters (or page numbers in print).</p>
+  <div class="idx" id="idx"></div>
+
+  <p style="margin:50px 0 30px;color:var(--dim);font-size:12px">The pictures are taken straight from the apps (<code>tools/make-manual.js</code> for the Studio, <code>tools/make-flute-manual.js</code>, <code>tools/make-shop-manual.js</code>), so they match what you see.</p>
 </div>
 
 <script>
-// Draw the numbered boxes on each screenshot from manual/callouts.json.
-fetch('manual/callouts.json').then(r => r.json()).then(all => {
+// The Rhythm Shop book. Pictures from manual/callouts.json (Studio, tools/make-manual.js),
+// manual/flute/ (tools/make-flute-manual.js) and manual/shop/ (tools/make-shop-manual.js); a picture named
+// "flute/play-tv" lives in manual/flute/. Chapter numbers, the contents and the index are built here, so they
+// always match the chapters; the print tool swaps the index's chapter numbers for page numbers.
+const HOST = /^(localhost|127\.|0\.0\.0\.0)/.test(location.hostname) ? 'rhythm-maker-production.up.railway.app' : location.host;
+document.querySelectorAll('[data-host]').forEach(e => { e.textContent = (e.dataset.host === 'url' ? 'https://' : '') + HOST + e.textContent; });
+
+// chapter numbers: 1, 2, 3... through the book; appendices A, B, C...
+const H2 = [...document.querySelectorAll('.wrap h2[id]')].filter(h => !h.classList.contains('nonum'));
+let n = 0;
+H2.forEach(h => { const num = h.dataset.app || String(++n); h.insertAdjacentHTML('afterbegin', `<span class="ch">${num}</span>`); h.dataset.num = num; });
+// contents: the parts and their chapters, in order
+const toc = document.getElementById('toc');
+if (toc) [...document.querySelectorAll('.wrap .part, .wrap h2[id]')].forEach(e => {
+  if (e.classList.contains('part')) toc.insertAdjacentHTML('beforeend', `<div class="p">${e.textContent}</div>`);
+  else if (!e.classList.contains('nonum')) toc.insertAdjacentHTML('beforeend', `<div><a href="#${e.id}"><span>${e.dataset.num}. ${e.textContent.slice(e.dataset.num.length).trim()}</span></a></div>`);
+});
+if (toc) toc.insertAdjacentHTML('beforeend', '<div class="p">Back of the book</div><div><a href="#index">Index</a></div>');
+
+// the index: term -> places
+const IDX = {
+  '808': ['g-808', 'roll', 'hit808'], 'Accent, ghost note, roll': ['editor'], 'Ask a music question': ['practice-ask'], 'Ask Claude': ['claude'],
+  'Audio clips and uploads': ['audio'], 'Autosave': ['save'], 'Band (Flute Hero)': ['flute-settings'], 'Bar': ['g-bar'], 'Beat': ['g-beat'],
+  'Block on the timeline': ['timeline', 'block-part', 'g-block'], 'BPM (tempo)': ['g-bpm', 'quick'], 'Build your own song (Practice)': ['practice-ways'],
+  'Capabilities': ['capabilities'], 'Casting to a TV': ['devices', 'flute-setup', 'g-cast'], 'Cents': ['g-cent', 'flute-settings'],
+  'Character': ['character', 'g-character'], 'Chords (guitar)': ['guitar-chords', 'guitar-lessons'], 'Chord box': ['guitar-chords', 'g-chordbox'],
+  'Code (4 letters)': ['flute-setup', 'guitar-tv', 'g-code'], 'Coach notes': ['guitar-tv'], 'Controller (PS4)': ['tv-controller', 'app-controls'],
+  'Controller: your buttons': ['tv-windows'], 'Credits for sounds': ['app-sounds', 'real'], 'Dice (random patterns)': ['random'],
+  'Drum kit instrument': ['hit808'], 'Drum machine': ['editor'], 'Exporting a .wav': ['mastering', 'g-export'], 'Family band': ['guitar-tv'],
+  'Fingering': ['practice-instruments', 'g-fingering'], 'Flute Hero': ['flutehero', 'flute-setup', 'flute-settings'], 'Follow (⇥)': ['follow'],
+  'Fret': ['g-fret'], 'General MIDI': ['gm', 'g-gm', 'app-sounds'], 'Glossary': ['glossary'], 'Guitar lessons': ['guitar', 'guitar-lessons', 'guitar-tv'],
+  'Hands (phone camera)': ['more-hands'], 'HDMI': ['devices'], 'Hear it first': ['flute-settings'], 'Hear only this, solo': ['hear'],
+  'Home page': ['getting-in'], 'Home screen icon': ['install'], 'Hum in / Tap in': ['save'], 'Install the app': ['install'],
+  'Install the TV app': ['tv-get'], 'Keep in time': ['keepintime'], 'Keyboard at the bottom (dock)': ['dock'], 'Keyboard shortcuts': ['keys', 'app-controls'],
+  'Latency (delay)': ['g-latency', 'help-sound'], 'Library': ['kept', 'save', 'g-library'], 'Line up my timing': ['flute-settings', 'guitar-tv', 'help-sound'],
+  'Locks': ['roll'], 'Mastering': ['mastering', 'g-mastering'], 'Microphone': ['devices', 'help-mic', 'record'], 'MIDI keyboard': ['midi', 'g-midi'],
+  'Minecraft build planner': ['more-mc'], 'Mixer': ['mixer'], 'More on the TV': ['tv-more'], 'MusicXML and MIDI files': ['save', 'g-musicxml'],
+  'Note block songs': ['more-noteblocks'], 'Octave': ['g-octave', 'practice-instruments'], 'Pads': ['pads'], 'Password': ['getting-in', 'privacy'],
+  'Patterns A–D': ['abcd', 'g-pattern'], 'Phone': ['devices', 'phone'], 'Piano roll': ['roll', 'g-pianoroll'], 'Practice Mode': ['practice', 'practice-ways', 'practice-settings'],
+  'Privacy': ['privacy', 'kept'], 'Public domain': ['g-pd', 'app-songs'], 'Pump (sidechain)': ['g-pump'], 'Questions and answers': ['faq'],
+  'Random patterns': ['random'], 'Recorded instruments': ['real', 'app-sounds'], 'Recording': ['record'], 'Rec song (TV)': ['tv-controller'],
+  'Rhythm game': ['more-rhythm'], 'Save, Save as, versions': ['save'], 'Songbook (flute)': ['flute-settings', 'app-songs'], 'Songs built in': ['app-songs'],
+  'Sound from the TV or the PC': ['tv-sound'], 'Sound library': ['library', 'app-sounds'], 'StudioView': ['tv', 'g-studioview'], 'Swing': ['g-swing'],
+  'Tab (guitar)': ['guitar-parts', 'g-tab'], 'Templates': ['app-songs', 'g-template'], 'Timeline': ['timeline', 'g-timeline'], 'Tour': ['tour'],
+  'Troubleshooting': ['trouble', 'help-mic', 'help-sound'], 'Tune (vocals)': ['audio'], 'Tune to my flute': ['flute-settings'], 'Tuner (guitar)': ['guitar'],
+  'TV': ['tv', 'tv-get', 'tv-sound', 'tv-controller'], 'Volume and pan per hit': ['hitmix'], 'Wait for me': ['flute-settings', 'guitar-parts', 'g-wait'],
+  'Watch my hands (piano)': ['practice-instruments'], 'Where things are saved': ['kept'], 'Windows (Studio)': ['windows'], 'Windows (TV)': ['tv-windows']
+};
+function label(id) {
+  const el = document.getElementById(id);
+  if (id === 'cover') return 'cover';
+  if (id.startsWith('g-')) return 'glossary';
+  const h = el.tagName === 'H2' ? el : [...document.querySelectorAll('.wrap h2[id]')].filter(x => x.compareDocumentPosition(el) & Node.DOCUMENT_POSITION_FOLLOWING).pop();
+  return h && h.dataset.num ? (h.dataset.app ? 'app. ' : '') + h.dataset.num : '';
+}
+const idx = document.getElementById('idx'); let letter = '';
+if (idx) Object.keys(IDX).sort((a, b) => a.localeCompare(b, 'en', { numeric: true })).forEach(term => {
+  const L = /[0-9]/.test(term[0]) ? '#' : term[0].toUpperCase();
+  if (L !== letter) { letter = L; idx.insertAdjacentHTML('beforeend', `<div class="l">${L}</div>`); }
+  const refs = IDX[term].filter(id => document.getElementById(id));
+  idx.insertAdjacentHTML('beforeend', `<div>${term}: ${refs.map(id => `<a href="#${id}">${label(id)}</a>`).join(', ')}</div>`);
+});
+
+// pictures with their numbered boxes
+const dirOf = s => s.includes('/') ? s.split('/')[0] + '/' : '';
+const sets = [...new Set([...document.querySelectorAll('figure.shot')].map(f => dirOf(f.dataset.shot)))];
+Promise.all(sets.map(d => fetch('manual/' + d + 'callouts.json').then(r => r.ok ? r.json() : {}).catch(() => ({})).then(j => [d, j]))).then(list => {
+  const all = Object.fromEntries(list);
   document.querySelectorAll('figure.shot').forEach(fig => {
-    const id = fig.dataset.shot;
-    const box = document.createElement('div');
-    box.className = 'shotbox';
-    const img = document.createElement('img');
-    img.src = 'manual/' + id + '.png';
-    img.alt = 'Screenshot: ' + id;
-    img.loading = 'lazy';
-    box.appendChild(img);
-    (all[id] || []).forEach(c => {
-      const m = document.createElement('div');
-      m.className = 'mark';
-      m.style.left = c.x + '%'; m.style.top = c.y + '%';
-      m.style.width = Math.max(c.w, 1.2) + '%'; m.style.height = Math.max(c.h, 1.2) + '%';
-      const n = document.createElement('span');
-      n.className = 'num'; n.textContent = c.n;
-      m.appendChild(n);
-      box.appendChild(m);
+    const id = fig.dataset.shot, d = dirOf(id), key = id.slice(d.length);
+    const box = document.createElement('div'); box.className = 'shotbox';
+    const img = document.createElement('img'); img.src = 'manual/' + id + '.png'; img.alt = 'Screenshot: ' + key; img.loading = 'lazy'; box.appendChild(img);
+    ((all[d] || {})[key] || []).forEach(c => {
+      const m = document.createElement('div'); m.className = 'mark';
+      m.style.left = c.x + '%'; m.style.top = c.y + '%'; m.style.width = Math.max(c.w, 1.2) + '%'; m.style.height = Math.max(c.h, 1.2) + '%';
+      const nn = document.createElement('span'); nn.className = 'num'; nn.textContent = c.n; m.appendChild(nn); box.appendChild(m);
     });
-    // Small screens shrink the pictures — tap one to open it full size.
     box.addEventListener('click', () => window.open(img.src, '_blank'));
     fig.appendChild(box);
-    const hint = document.createElement('div');
-    hint.className = 'zoomhint'; hint.textContent = 'Tap the picture to see it full size.';
-    fig.appendChild(hint);
+    const hint = document.createElement('div'); hint.className = 'zoomhint'; hint.textContent = 'Tap the picture to see it full size.'; fig.appendChild(hint);
   });
+  window.__manualReady = true;
 });
 </script>
 <script src="js/pwa.js"></script>
