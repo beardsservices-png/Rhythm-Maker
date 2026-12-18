@@ -187,7 +187,10 @@ and **BHS Studio** (`public/studio.html`). See `README.md` for the file map.
   sharp/flat (max 45 cents), the mic's clarity (min 0.65) and the room's noise. **On a phone** (15 Dec, Brian: "I can't do it on my phone") the same page
   turns into a phone version (`html.phone`: a small touch screen or a window under 760 px, never inside the TV app): its own mic
   (`startLocalMic`, started inside the tap on a song), one column, a tall game layout (top band + full-width lanes), tap to pause,
-  a card on the home page. Its songbook `js/tv/flute-songs.js` is PUBLIC DOMAIN ONLY
+  a card on the home page. Notes are bars as long as they're held; slowed down, each note keeps its 100% length (`n.d`
+  uses the full-speed step; the guide tune's `n.l` is shortened during play and restored in `restoreMix`). A `?` beside
+  every setting (`HELP` / `CH_HELP`, each `sec` = an anchor in the manual). **Manual:** `flute-hero-manual.html` + `.pdf`,
+  pictures/boxes/PDF from `tools/make-flute-manual.js` (re-run after visible changes; tests check every link and anchor). Its songbook `js/tv/flute-songs.js` is PUBLIC DOMAIN ONLY
   (this repo is public); every bar is checked by the test. MediaPipe is pinned to 0.10.21: 0.10.22 was never released (404), which had also broken Practice
   Mode's "watch my hands".
 - **Guitar lessons** (15 Dec 2026, `public/guitar.html`, a beginner course pitched at ages 10-13, self-paced on a phone): Levels 0-1 in

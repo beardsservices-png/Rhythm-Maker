@@ -357,7 +357,7 @@ const FS = require('../public/js/tv/flute-songs.js');
     const ph = await browser.newPage({ viewport: { width: 390, height: 800 } });
     await ph.goto(B + '/flute-mic.html?room=' + room + '&inst=guitar');
     ok('phone page opens in guitar mode from the TV link', await ph.evaluate(() => document.querySelector('[data-inst="guitar"]').style.background.includes('amber')));
-    await ph.goto(B + '/tv-flute.html'); await ph.waitForSelector('#code');
+    await ph.goto(B + '/tv-flute.html?tv=1'); await ph.waitForSelector('#code');      // the TV layout (a phone-sized window gets the phone layout)
     const fr = await ph.locator('#code').textContent();
     await fetch(B + '/api/ear/' + fr, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ inst: 'guitar', fr: [[Date.now(), 440, 0.5, 0.95]] }) });
     await wait(500);

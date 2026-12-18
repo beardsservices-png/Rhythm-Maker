@@ -39,6 +39,11 @@ body.mt { --wc: #c0607a; }
 .opts button { text-align: left; }
 .opts button span { color: var(--amber); }
 .best { font-size: .95rem; color: var(--paper); line-height: 1.45; }
+.orow { display: flex; gap: .4rem; } .orow > button:first-child { flex: 1; min-width: 0; }
+.qb { flex: none; width: 2.6rem; text-align: center !important; padding-left: 0 !important; padding-right: 0 !important; font-family: Georgia, serif; }
+.helpb { font-size: 1.02rem; line-height: 1.55; max-width: 40rem; } .helpb ul { margin: .4rem 0; padding-left: 1.2rem; } .helpb li { margin: .25rem 0; }
+.helpb b { color: var(--amber); font-weight: normal; } .helpb .cur { color: var(--teal); }
+.legend { font-size: .9rem; color: var(--dim); line-height: 1.45; }
 .parts { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .5rem; }
 .parts button { text-align: left; } .parts small { display: block; color: var(--dim); font-size: .8rem; }
 #game { position: fixed; inset: 0; z-index: 10; background: #10110e; }
@@ -71,6 +76,8 @@ html.phone .parts { grid-template-columns: 1fr; }
 html.phone .tune { min-width: 0; grid-template-columns: 1fr; } html.phone .tune svg { width: 100%; } html.phone .tune .nm { font-size: 3.4rem; }
 html.phone .res .big { font-size: 2.2rem; }
 html.phone .mt-help { display: none; }
+html.phone .qb { min-height: 48px; width: 3rem; }
+html.phone .helpb { font-size: .98rem; }
 </style>
 </head>
 <body class="mt full">
@@ -85,6 +92,7 @@ html.phone .mt-help { display: none; }
       <div class="dim phone-only" hidden>This phone listens to your flute. Prop it up near you (on the music stand), screen facing you, sound on.</div>
       <div class="heard" id="heard">Play a note: it shows here.</div>
       <button class="f" id="localMic" hidden>Use this device's microphone instead</button>
+      <button class="f" id="connHelp">? How to set it up</button>
     </div>
     <div class="songs" id="songs"><p class="dim">Loading songs…</p></div>
     <div class="opts" id="opts"></div>
@@ -168,10 +176,10 @@ const CH = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
 let room = localStorage.getItem('bhs.flute.tvroom');
 if (!room) { room = Array.from({ length: 4 }, () => CH[Math.floor(Math.random() * CH.length)]).join(''); try { localStorage.setItem('bhs.flute.tvroom', room); } catch (_) {} }
 const micUrl = location.origin + '/flute-mic.html?room=' + room;
-$('code').textContent = room; $('url').textContent = location.host + '/flute-mic.html';
+$('code').textContent = room; $('url').textContent = location.host + '/mic';            // short to type; /mic opens flute-mic.html
 try { const q = qrcode(0, 'M'); q.addData(micUrl); q.make(); $('qr').innerHTML = q.createSvgTag({ cellSize: 6, margin: 0, scalable: true }); } catch (_) { $('qr').hidden = true; }
 
-const EAR = { gaps: [], off: null, f: 0, r: 0, at: 0, src: '', prevJ: null, count: 0, rate: 0, countAt: performance.now() };
+const EAR = { gaps: [], off: null, f: 0, r: 0, at: -1e9, src: '', prevJ: null, count: 0, rate: 0, countAt: performance.now() };
 // The phone's clock and the TV's differ, and the network adds a delay that varies. The smallest
 // (arrival - sent) seen lately is the fixed part; using it for every frame takes out the wobble.
 function ingest(frames, src) {
@@ -229,12 +237,64 @@ $('localMic').onclick = async () => {
 };
 document.addEventListener('visibilitychange', async () => { if (PHONE && localMic && document.visibilityState === 'visible' && !wake) { try { wake = await navigator.wakeLock.request('screen'); } catch (_) {} } });
 
+// ── help: a "?" beside every setting, in plain words, with a link into the manual ──
+const MANUAL = 'flute-hero-manual.html';
+const CH_HELP = {
+  mode: { along: 'The song plays at its own speed with the band, like Guitar Hero. A note you miss goes by.', wait: 'Each note stops at the line and waits until you play it (held about a fifth of a second). No band, no hurry. The best way to learn a new song\'s notes.' },
+  diff: { easy: 'Only the notes on the beat, each held a little longer. Fewer notes, more time.', normal: 'The notes on the beat and halfway between.', hard: 'Every note of the tune.' },
+  speed: { 1: 'The song as written.', 0.75: 'Three quarters speed.', 0.5: 'Half speed.' },
+  guide: { off: 'You are the only one playing the tune.', quiet: 'The tune plays softly, to follow. With a phone as the microphone, keep it close to you so it hears your flute, not the speakers.', loud: 'The tune plays out, for learning how it goes. Scores are not fair with this on: the microphone may hear the speakers.' },
+  backing: { full: 'Piano chords, bass and a click (or drums) at full volume.', low: 'The band, quieter.', off: 'No band: only you (and the tune, if that is on).' },
+  fing: { show: 'Shows which keys to press for the note to play now and the next one.', hide: 'No pictures: for players who know the fingerings.' },
+  picky: { 60: 'A note counts within about half a semitone (60 cents) of right.', 85: 'Counts even when a note is well off (85 cents): good for a first try.', 40: 'Only a well-tuned note counts (40 cents).' },
+  look: { slow: 'You see about 3 seconds ahead: notes move slower and sit further apart.', normal: 'About 2½ seconds ahead.', fast: 'About 1¾ seconds ahead: notes move faster, closer together.' }
+};
+const HELP = {
+  mode: { t: 'How it plays', sec: 'set-mode' },
+  diff: { t: 'Level', sec: 'set-level', more: 'The level changes how many notes there are, not the speed.' },
+  speed: { t: 'Speed', sec: 'set-speed', more: 'Slowed down, the notes come further apart, but <b>each note is held only as long as at full speed</b>: the extra time is a breath and a moment to find the next fingering. The band slows down with it, and the TV\'s tune (if it is on) holds each note as long as you do.' },
+  guide: { t: 'TV plays the tune', sec: 'set-guide' },
+  backing: { t: 'The band', sec: 'set-band' },
+  fing: { t: 'Fingering picture', sec: 'set-fingering', more: 'A filled circle = key pressed down; an empty circle = key up. T is the left thumb key, E♭ the right little finger. It is a teaching aid: check it against your method book.' },
+  picky: { t: 'How close counts', sec: 'set-close', more: '100 cents = one semitone (C to C♯). The learned tuning (Tune to my flute) is allowed for first.' },
+  look: { t: 'Notes fall', sec: 'set-fall', more: 'This only changes how early you see the notes. The song\'s speed is the Speed setting.' },
+  tuneb: { t: 'Tune to my flute', sec: 'tune', b: `<p>If it will not take a note you know you played right, let it learn your flute.</p><ul><li>Stay quiet for 2 seconds: it listens to the room.</li><li>Then hold each note it shows (C D E F G A B♭ B) steadily for about a second. Skip any note you do not know yet.</li><li>It learns how sharp or flat your flute plays each note (it allows up to 45 cents), how clear the microphone hears you, and how loud the room is.</li></ul><p>A wrong note still does not count. <b>Back to the standard</b> undoes it.</p>` },
+  cal: { t: 'Line up my timing', sec: 'timing', b: `<p>The speakers, the microphone and (with a phone as the microphone) the Wi-Fi each add a little delay. If notes you played on time come out late or missed, measure it:</p><ul><li>Choose it, then play a short tongued note ("tu") right on each of 8 clicks.</li><li>It works out the delay and judges every note with it in mind.</li></ul><p>Do it again whenever you change the set-up (another phone, casting to a TV, Bluetooth speakers).</p>` },
+  connect: { t: 'How to set it up', sec: 'setup', b: `<p>Three ways, all with the same songs and settings:</p><ul><li><b>A phone on its own</b>: open this page on the phone. It shows the game and listens with its own microphone.</li><li><b>A laptop as the big screen, a phone as the microphone</b>: open this page on the laptop; on the phone open the address shown (or scan the square) and type the 4-letter code. Put the phone near the flute.</li><li><b>A laptop on its own</b>: choose <b>Use this device's microphone</b>.</li></ul><p>To show it on a TV: cast or share the laptop's screen (Chrome's Cast, Windows + K, AirPlay) or plug in an HDMI cable. Then do <b>Line up my timing</b> once.</p>` },
+  part: { t: 'Which part do you play?', sec: 'parts', b: `<p>A song can have several instruments. Pick the one you play: its notes fall in the lanes, and the others become the band. Usually it is the one named Flute, Melody or Right hand. Each part line shows how many notes it has on the chosen level and which notes (lanes) it uses.</p>` },
+  screen: { t: 'Reading the screen', sec: 'screen', b: `<ul><li>Each falling bar is a note. Its <b>bottom edge</b> is when to start; its <b>length</b> is how long to hold it. A short block is a quick note, a tall bar a long one.</li><li>Play when the bottom of the bar reaches the line. While you play the right note its box glows and the bar is eaten at the line; what is left above is how much longer to hold.</li><li>A <b>white box</b> on the line means a note is due and is not being heard.</li><li>The lanes are note names, a colour each. <b>Now</b> shows the note and its fingering; <b>then</b> the next one.</li><li>The ring on the line and the needle show what the microphone hears: left is flat, right is sharp.</li><li>The thin line at the top shows how far through the song you are.</li></ul>` }
+};
+function helpBody(key) {
+  const h = HELP[key];
+  if (h.b) return h.b;
+  const list = CHOICES[key].map(([v, lab]) => `<li${v === opts[key] ? ' class="cur"' : ''}><b>${lab}</b>${v === opts[key] ? ' (now)' : ''}: ${CH_HELP[key][v] || ''}</li>`).join('');
+  return `<ul>${list}</ul>${h.more ? `<p>${h.more}</p>` : ''}<p class="dim">Choose the setting to go to the next choice.</p>`;
+}
+function openManual(sec) { const u = MANUAL + (sec ? '#' + sec : ''); if (PHONE) location.href = u; else window.open(u, '_blank'); }
+function help(key, back) {
+  const h = HELP[key]; if (!h) return;
+  const inApp = !!window.StudioViewApp;
+  box(`<h2>${h.t}</h2><div class="helpb">${helpBody(key)}</div>
+    ${inApp ? `<p class="dim">More in the manual: on a phone or laptop open ${location.host}/flute-manual</p>` : ''}
+    <div class="mt-row"><button class="f" id="hok">OK</button>${inApp ? '' : '<button class="f" id="hman">📖 More in the manual</button>'}</div>`, '#hok');
+  $('hok').onclick = () => { unbox(); if (back) back(); };
+  if ($('hman')) $('hman').onclick = () => openManual(h.sec);
+}
+$('connHelp').onclick = () => help('connect', () => TvNav.first('#connHelp'));
+
 // ── the menu ──
 function paintOpts() {
-  $('opts').innerHTML = `<button class="f" id="tuneb">Tune to my flute: <span>${opts.tune ? Object.keys(opts.tune.offs).length + ' notes learned' : 'not yet'}</span></button><button class="f" id="cal">Line up my timing: <span>${Math.round(delay() * 1000)} ms</span></button>` + Object.keys(CHOICES).map(k => {
+  const q = k => `<button class="f qb" data-h="${k}" aria-label="What is ${k === 'tuneb' ? 'Tune to my flute' : k === 'cal' ? 'Line up my timing' : LABEL[k]}?">?</button>`;
+  $('opts').innerHTML = `<div class="orow"><button class="f" id="tuneb">Tune to my flute: <span>${opts.tune ? Object.keys(opts.tune.offs).length + ' notes learned' : 'not yet'}</span></button>${q('tuneb')}</div><div class="orow"><button class="f" id="cal">Line up my timing: <span>${Math.round(delay() * 1000)} ms</span></button>${q('cal')}</div>` + Object.keys(CHOICES).map(k => {
     const cur = CHOICES[k].find(c => c[0] === opts[k]) || CHOICES[k][0];
-    return `<button class="f" data-o="${k}">${LABEL[k]}: <span>${cur[1]}</span></button>`;
-  }).join('') + `<div class="best" id="hint"></div><button class="f" id="leave">◀ Back</button>`;
+    return `<div class="orow"><button class="f" data-o="${k}">${LABEL[k]}: <span>${cur[1]}</span></button>${q(k)}</div>`;
+  }).join('') + `<div class="best" id="hint"></div><button class="f" id="manb">📖 Manual &amp; help</button><button class="f" id="leave">◀ Back</button>`;
+  $('opts').querySelectorAll('[data-h]').forEach(b => { b.onclick = () => help(b.dataset.h, () => TvNav.first(`[data-h="${b.dataset.h}"]`)); });
+  $('manb').onclick = () => {
+    if (!window.StudioViewApp) return openManual('');
+    box(`<h2>The manual</h2><p class="helpb">Read it on a phone or laptop: open <b>${location.host}/flute-manual</b></p><div class="mt-row"><button class="f" id="hok">OK</button></div>`, '#hok');
+    $('hok').onclick = () => { unbox(); TvNav.first('#manb'); };
+  };
   $('opts').querySelectorAll('[data-o]').forEach(b => {
     b.onclick = () => { const k = b.dataset.o, list = CHOICES[k], i = list.findIndex(c => c[0] === opts[k]); opts[k] = list[(i + 1) % list.length][0]; TvStore.set('fh-opts', opts); paintOpts(); TvNav.first(`[data-o="${k}"]`); };
     b.onfocus = () => { const h = HINT[b.dataset.o]; $('hint').textContent = h ? h[opts[b.dataset.o]] || '' : ''; };
@@ -309,9 +369,10 @@ async function open(src, label) {
 }
 function partBox() {
   const names = p => { const n = FluteChart.simplify(FluteChart.melody(view(), p.key), opts.diff); return { n: n.length, l: FluteChart.lanes(n).map(pc => NAME[pc]).join(' ') }; };
-  box(`<h2>${tvEsc(SONG.label)}</h2><div class="dim">Which part do you play?</div>
+  box(`<h2>${tvEsc(SONG.label)}</h2><div class="orow" style="align-items:center"><div class="dim" style="flex:1">Which part do you play?</div><button class="f qb" data-ph="1" aria-label="What is a part?">?</button></div>
     <div class="parts">${SONG.parts.map(p => { const x = names(p); return `<button class="f${p.key === SONG.part ? ' on' : ''}" data-part="${tvEsc(p.key)}">${tvEsc(p.label)}<small>${x.n} notes on ${opts.diff}: ${x.l}</small></button>`; }).join('')}</div>
     <div class="mt-row"><button class="f" data-go="play">▶ Play (${CHOICES.mode.find(c => c[0] === opts.mode)[1]}, ${opts.diff})</button><button class="f" data-go="hear">🎧 Hear it first</button><button class="f" data-go="cancel">Cancel</button></div>`, '[data-go="play"]');
+  $('box').querySelector('[data-ph]').onclick = () => help('part', partBox);
   $('box').querySelectorAll('[data-part]').forEach(b => b.onclick = () => { SONG.part = b.dataset.part; best['part:' + SONG.key] = SONG.part; TvStore.set('fh-best', best); partBox(); });
   $('box').querySelectorAll('[data-go]').forEach(b => b.onclick = () => { const g = b.dataset.go; unbox(); if (g === 'cancel') return loadList(); start(g === 'hear'); });
 }
@@ -338,11 +399,17 @@ function start(listen) {
   });
   const lead = 3;
   const t0 = wait ? 0 : ac.currentTime + lead;
-  notes.forEach(n => { n.t = t0 + n.step * sp; n.d = n.len * sp; n.pc = ((n.midi % 12) + 12) % 12; n.lane = lanes.indexOf(n.pc); });
+  // Slowed down, the notes come further apart but each is held only as long as at full speed (Brian, Dec 2026:
+  // a beginner should not have to hold a note twice as long at 50%). The rest of the gap is a breath.
+  const hold = 60 / SONG.bpm / 4;
+  notes.forEach(n => { n.t = t0 + n.step * sp; n.d = n.len * Math.min(sp, hold); n.pc = ((n.midi % 12) + 12) % 12; n.lane = lanes.indexOf(n.pc); });
+  // ...and the TV's guide tune holds them as long, so what you hear matches the bars (put back when the song ends)
+  const lens = [];
+  if (!listen && sp > hold * 1.001) Project.tracks().forEach(t => { if (mine.has(t.id)) (t.patterns || []).forEach(p => (p || []).forEach(n => { if (n && n.l) { lens.push([n, n.l]); n.l = n.l * hold / sp; } })); });
   Project.setMode && Project.setMode('song');
   if (!wait) { Transport.stop(); Transport.seekTo(0); Transport.play(t0); }
   const lastEnd = notes[notes.length - 1].t + notes[notes.length - 1].d;
-  G = { listen, wait, notes, lanes, sp, t0, restore, judge: FluteChart.createJudge(notes, { tolerance: TOL(), offset: offsetFor }),
+  G = { listen, wait, notes, lanes, sp, t0, restore, lens, judge: FluteChart.createJudge(notes, { tolerance: TOL(), offset: offsetFor }),
     end: wait ? lastEnd + 0.8 : t0 + Project.songBars() * 16 * sp + 0.6, clock: wait ? notes[0].t - lead : 0, waiting: null, last: performance.now(),
     score: 0, combo: 0, maxCombo: 0, counts: { perfect: 0, good: 0, miss: 0 }, word: null, paused: false, sparks: [] };
   EAR.prevJ = null;
@@ -428,32 +495,48 @@ function draw() {
     g.fillStyle = '#e9e1cc'; g.font = `bold ${Math.round(Math.min(lw * 0.36, 30))}px Georgia, serif`; g.textAlign = 'center'; g.textBaseline = 'middle';
     g.fillText(NAME[pc], x + lw / 2, hitY + 42);
   }
-  g.save(); g.beginPath(); g.rect(0, top, W, H - top); g.clip();     // notes come in under the top band on a phone
-  // bar lines, so the beat can be read coming
-  const bar = G.sp * 16, b0 = Math.ceil((t - G.t0) / bar), b1 = Math.floor((t + look - G.t0) / bar);
-  for (let b = Math.max(0, b0); b <= b1; b++) { const y = hitY - (G.t0 + b * bar - t) * pxs; g.strokeStyle = 'rgba(233,225,204,.16)'; g.lineWidth = 1; g.beginPath(); g.moveTo(x0, y); g.lineTo(x0 + lw * n, y); g.stroke(); }
-  // notes: a gem where it starts, a tail as long as it is held
+  // nothing is drawn below the line (the lane names live there): a note that reaches it is eaten as it is played
+  g.save(); g.beginPath(); g.rect(0, top, W, hitY - top); g.clip();     // notes come in under the top band on a phone
+  // beat lines (faint) and bar lines, so the rhythm can be read coming
+  const beat = G.sp * 4, k0 = Math.ceil((t - G.t0) / beat), k1 = Math.floor((t + look - G.t0) / beat);
+  for (let k = Math.max(0, k0); k <= k1; k++) { const y = hitY - (G.t0 + k * beat - t) * pxs;
+    g.strokeStyle = k % 4 ? 'rgba(233,225,204,.06)' : 'rgba(233,225,204,.18)'; g.lineWidth = k % 4 ? 1 : 2; g.beginPath(); g.moveTo(x0, y); g.lineTo(x0 + lw * n, y); g.stroke(); }
+  // notes: each one a bar as long as it is held, like a piano roll on its side. The bottom edge is when to start
+  // playing it, the top edge when to stop; a quick note is a short block, a long note a tall bar.
   let focus = null;
+  const now = performance.now(), pad = Math.max(4, Math.round(lw * 0.1)), bw = lw - pad * 2, rad = Math.min(10, bw * 0.22);
+  const fsz = Math.round(Math.min(lw * 0.32, 20)), lanesOn = [];
   for (const nt of G.notes) {
     const dt = nt.t - t; if (dt > look) break;
-    const yTop = hitY - (nt.t + nt.d - t) * pxs, yHead = hitY - dt * pxs;
-    if (yTop > H + 30) continue;
     if (!focus && !nt.res && nt.t + nt.d > t) focus = nt;
-    const x = x0 + nt.lane * lw, col = COL[nt.pc];
+    if (nt.on) nt.litAt = now;
+    const lit = now - (nt.litAt || 0) < 180, started = dt <= 0 && !nt.res && nt.t + nt.d > t;
+    if (started) lanesOn.push({ lane: nt.lane, pc: nt.pc, lit });
+    const yHead = hitY - dt * pxs, h = Math.max(20, nt.d * pxs - 3), yTop = yHead - h;   // 3 px apart: two of the same note read as two
+    if (yTop > hitY) continue;                                                             // gone past the line
+    const x = x0 + nt.lane * lw + pad, col = COL[nt.pc];
     const done = nt.res === 'perfect' || nt.res === 'good', miss = nt.res === 'miss';
-    const tw = lw * 0.36;
-    g.globalAlpha = miss ? 0.35 : done ? 0.45 : 0.85;
-    g.fillStyle = miss ? '#4a3a33' : col;
-    const tailBottom = nt.on ? Math.min(yHead, hitY) : yHead;
-    if (tailBottom - yTop > 2) rr(x + (lw - tw) / 2, yTop, tw, tailBottom - yTop, tw / 2), g.fill();
-    g.globalAlpha = 1;
-    if (!(nt.on && yHead > hitY)) {
-      g.fillStyle = miss ? '#4a3a33' : done ? '#2e2f2a' : col; rr(x + 6, yHead - 11, lw - 12, 22, 9); g.fill();
-      if (!miss && !done) { g.fillStyle = '#10110e'; g.font = `bold ${Math.round(Math.min(lw * 0.3, 18))}px Georgia, serif`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(NAME[nt.pc], x + lw / 2, yHead + 1); }
+    g.globalAlpha = miss ? 0.28 : done ? 0.35 : started && !lit ? 0.6 : 1;                 // dims while it is due and not being played
+    g.fillStyle = miss ? '#5a4a43' : col;
+    rr(x, yTop, bw, h, Math.min(rad, h / 2)); g.fill();
+    if (!done && !miss) {
+      g.save(); rr(x, yTop, bw, h, Math.min(rad, h / 2)); g.clip();
+      g.fillStyle = 'rgba(255,255,255,.32)'; g.fillRect(x, yHead - 5, bw, 5);              // the start edge, lighter: come in here
+      const vis = Math.min(yHead, hitY), labY = vis - (started ? 30 : 12);              // being played: the name rides above the glow
+      if (vis - yTop > (started ? 48 : 30)) { g.fillStyle = 'rgba(16,17,14,.22)'; g.fillRect(x + bw / 2 - 2, yTop + 6, 4, labY - fsz * 0.6 - yTop - 8); }   // a long note: a stripe up its middle, keep blowing
+      if (vis - yTop >= (started ? 36 : 18)) { g.fillStyle = '#10110e'; g.font = `bold ${fsz}px Georgia, serif`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(NAME[nt.pc], x + bw / 2, labY + 1); }
+      g.restore();
     }
-    if (nt.on) { g.fillStyle = col; g.globalAlpha = 0.5 + 0.3 * Math.sin(performance.now() / 70); rr(x + 2, hitY - 17, lw - 4, 34, 10); g.fill(); g.globalAlpha = 1; }
+    g.globalAlpha = 1;
   }
   g.restore();
+  // the line: a note being played glows in its box; a note due and not being played gets a white box
+  lanesOn.forEach(o => { const x = x0 + o.lane * lw;
+    if (o.lit) { g.fillStyle = COL[o.pc]; g.globalAlpha = 0.55 + 0.3 * Math.sin(now / 70); rr(x + 2, hitY - 17, lw - 4, 34, 10); g.fill(); g.globalAlpha = 1; }
+    else { g.strokeStyle = '#e9e1cc'; g.lineWidth = 3; rr(x + 3, hitY - 15, lw - 6, 30, 9); g.stroke(); } });
+  // how far through the song
+  const prog = G.wait ? (G.counts.perfect + G.counts.good + G.counts.miss) / G.notes.length : Math.max(0, Math.min(1, (t - G.t0) / Math.max(1, G.end - 0.6 - G.t0)));
+  g.fillStyle = 'rgba(233,225,204,.1)'; g.fillRect(x0, top, lw * n, 4); g.fillStyle = '#d99a3a'; g.fillRect(x0, top, lw * n * prog, 4);
   // what the ear hears, on the line: a ring in that note's lane, nudged left (flat) or right (sharp)
   if (heardPc) {
     const l = G.lanes.indexOf(heardPc.pc);
@@ -468,8 +551,11 @@ function draw() {
   g.textAlign = 'left'; g.textBaseline = 'top'; g.fillStyle = '#e9e1cc'; g.font = 'bold 24px "Courier New", monospace';
   g.fillText(G.listen ? 'Listening' : G.score.toLocaleString(), 22, 18);
   g.font = '15px "Courier New", monospace'; g.fillStyle = '#9b957f';
-  g.fillText(SONG.label.slice(0, 26), 22, 50); g.fillText((SONG.parts.find(p => p.key === SONG.part) || {}).label || '', 22, 70);
-  if (G.combo > 1) { g.fillStyle = '#d99a3a'; g.font = 'bold 18px "Courier New", monospace'; g.fillText(`${G.combo} in a row`, 22, 98); g.fillText(`x${Math.min(4, 1 + Math.floor(G.combo / 8) * 0.5)}`, 22, 120); }
+  const cols = tall ? 15 : 26;
+  g.fillText(SONG.label.slice(0, cols), 22, 50); g.fillText(((SONG.parts.find(p => p.key === SONG.part) || {}).label || '').slice(0, cols), 22, 70);
+  if (!G.listen) { const lvl = CHOICES.diff.find(c => c[0] === opts.diff)[1]; g.fillStyle = opts.speed < 1 ? '#d99a3a' : '#75705f'; g.font = '13px "Courier New", monospace';
+    g.fillText(`${G.wait ? 'Wait for me' : lvl}${opts.speed < 1 ? ` · ${Math.round(opts.speed * 100)}% speed` : ''}`, 22, 90); }
+  if (G.combo > 1) { g.fillStyle = '#d99a3a'; g.font = 'bold 17px "Courier New", monospace'; g.fillText(`${G.combo} in a row ×${Math.min(4, 1 + Math.floor(G.combo / 8) * 0.5)}`, 22, 114); }
   const done = G.counts.perfect + G.counts.good + G.counts.miss;
   g.fillStyle = '#9b957f'; g.font = '15px "Courier New", monospace';
   if (!G.listen) g.fillText(`${done} of ${G.notes.length} notes`, tall ? 14 : 22, tall ? top - 46 : H - 60);
@@ -504,9 +590,13 @@ function draw() {
 function pause() {
   if (!G || G.paused) return;
   G.paused = true; G.pausedAt = gameTime(); if (!G.wait) Transport.pause && Transport.pause();
-  box(`<h2>Paused</h2><div class="mt-row"><button class="f" data-p="go">Keep going</button><button class="f" data-p="again">Start again</button><button class="f" data-p="quit">Quit</button></div>`, '[data-p="go"]');
+  pauseBox();
+}
+function pauseBox() {
+  box(`<h2>Paused</h2><div class="mt-row"><button class="f" data-p="go">Keep going</button><button class="f" data-p="again">Start again</button><button class="f" data-p="quit">Quit</button><button class="f" data-p="help">? Reading the screen</button></div>`, '[data-p="go"]');
   $('box').querySelectorAll('[data-p]').forEach(b => b.onclick = () => {
     const p = b.dataset.p; unbox();
+    if (p === 'help') return help('screen', pauseBox);
     if (p === 'go') {
       if (G.wait) { G.paused = false; G.last = performance.now(); return; }
       // pick up at the start of that bar, after a moment to get the flute up
@@ -521,7 +611,10 @@ function pause() {
     else quit();
   });
 }
-function restoreMix() { if (G) G.restore.forEach(r => { Mixer.setVolume(r.id, r.v); Mixer.setMuted(r.id, r.muted); }); Project.setBpm(SONG.bpm); }
+function restoreMix() {
+  if (G) { G.restore.forEach(r => { Mixer.setVolume(r.id, r.v); Mixer.setMuted(r.id, r.muted); }); (G.lens || []).forEach(([n, l]) => { n.l = l; }); G.lens = []; }
+  Project.setBpm(SONG.bpm);
+}
 function quit(again) { Transport.stop(); restoreMix(); G = null; $('game').hidden = true; if (!again) loadList(); }
 function finish() {
   Transport.stop();
@@ -532,12 +625,18 @@ function finish() {
   const key = [SONG.key, SONG.part, opts.mode, opts.diff].join('|'), prev = best[key], isBest = !prev || G.score > prev.score;
   if (isBest) { best[key] = { score: G.score, acc, stars, combo: G.maxCombo, speed: opts.speed }; TvStore.set('fh-best', best); }
   const r = G.counts, combo = G.maxCombo, score = G.score, wait = G.wait;
+  // which notes to practise: the ones missed most (a teacher's first question)
+  const per = {}; G.notes.forEach(x => { const q = per[x.pc] = per[x.pc] || { pc: x.pc, n: 0, miss: 0 }; q.n++; if (x.res === 'miss') q.miss++; });
+  const work = Object.values(per).filter(q => q.miss).sort((a, b) => b.miss / b.n - a.miss / a.n || b.miss - a.miss).slice(0, 3);
+  const setLine = `${wait ? 'Wait for me' : 'Play along'} · ${CHOICES.diff.find(c => c[0] === opts.diff)[1]} · ${Math.round(opts.speed * 100)}% speed`;
   G = null; $('game').hidden = true;
   const tip = wait ? 'Perfect = played within a second and a half of it arriving.'
     : acc < 40 && r.miss > n * 0.6 ? 'Lots missed? Try <b>Line up my timing</b>, or <b>Wait for me</b> to learn the notes first.' : '';
   box(`<h2>${tvEsc(SONG.label)}</h2><div class="res"><div class="big">${'★'.repeat(stars) || 'Keep at it'} ${acc}%</div>
-    Score <b>${score.toLocaleString()}</b>${isBest ? ' · <b>your best</b>' : ` · best ${prev.score.toLocaleString()}`}<br>
-    Perfect ${r.perfect} · Good ${r.good} · Missed ${r.miss} · longest run ${combo}</div>${tip ? `<p class="dim">${tip}</p>` : ''}
+    <div class="rscore">Score <b>${score.toLocaleString()}</b>${isBest ? ' · <b>your best</b>' : ` · best ${prev.score.toLocaleString()}`}<br>
+    Perfect ${r.perfect} · Good ${r.good} · Missed ${r.miss} · longest run ${combo}<br><span class="dim">${setLine}</span></div>
+    <div class="legend">Perfect = held most of the note in tune · Good = held part of it · Missed = not heard (or the wrong note). ★★★ = 95% or more, ★★ = 80%, ★ = 60%.</div>
+    <div class="rwork">${work.length ? `Notes to practise: ${work.map(q => `<b style="color:${COL[q.pc]}">${NAME[q.pc]}</b> (missed ${q.miss} of ${q.n})`).join(', ')}` : r.miss === 0 ? 'Every note played.' : ''}</div></div>${tip ? `<p class="dim">${tip}</p>` : ''}
     <div class="mt-row"><button class="f" data-r="again">Play it again</button><button class="f" data-r="part">Change the part or level</button><button class="f" data-r="list">Pick another song</button></div>`, '[data-r="again"]');
   $('box').querySelectorAll('[data-r]').forEach(x => x.onclick = () => { unbox(); const k = x.dataset.r; if (k === 'again') start(false); else if (k === 'part') partBox(); else loadList(); });
 }
@@ -639,7 +738,12 @@ TvNav.handler = (a) => {
   if (CAL) return true;
   if (TUNING) { if (a === 'back') stopTuning(); return a === 'back'; }
   if (G && !G.paused) { if (a === 'back' || a === 'options') pause(); return true; }   // in a song the flute does the playing
-  if (!$('ov').hidden && a === 'back') { if (G && G.paused) $('box').querySelector('[data-p="go"]').click(); else { unbox(); loadList(); } return true; }
+  if (!$('ov').hidden && a === 'back') {
+    if ($('hok')) $('hok').click();                                        // a help box: back to where it was asked
+    else if (G && G.paused && $('box').querySelector('[data-p="go"]')) $('box').querySelector('[data-p="go"]').click();
+    else { unbox(); loadList(); }
+    return true;
+  }
   return false;
 };
 TvNav.onBack = () => { location.href = HOME; };

@@ -135,6 +135,7 @@ const PD = require('../public/js/practice/pitch-detector.js');
     await page.goto(B + '/tv-flute.html');
     await page.waitForSelector('#songs button[data-book="hot-cross"]');
     const room = await page.locator('#code').textContent();
+    ok('not "listening" before a phone has sent anything', /not listening/i.test(await page.locator('#live').textContent()), await page.locator('#live').textContent());
     ok('shows a 4-letter code', /^[A-Z0-9]{4}$/.test(room), room);
     await page.screenshot({ path: path.join(dir, 'menu.png') });
     const flat = await page.evaluate(() => [...document.querySelectorAll('.pick > *')].every(e => e.scrollWidth <= e.clientWidth + 2));
@@ -207,6 +208,54 @@ const PD = require('../public/js/practice/pitch-detector.js');
     await page.waitForSelector('[data-p="quit"]');
     await page.click('[data-p="quit"]');
     ok('quit puts the mix back', await page.evaluate(() => !FluteHero.state() && Project.bpm() === FluteHero.song().bpm));
+
+    // slowed to 50%: the notes come twice as far apart but each is held as long as at 100%, and the TV's tune matches
+    await page.evaluate(() => { const o = FluteHero.opts(); o.mode = 'along'; o.diff = 'hard'; o.speed = 0.5; o.guide = 'quiet'; });
+    await page.click('#songs button[data-book="mary"]');
+    await page.waitForSelector('[data-go="play"]'); await page.click('[data-go="play"]');
+    await page.waitForFunction(() => FluteHero.state() && FluteHero.state().notes.length > 0);
+    const slow = await page.evaluate(() => { const G = FluteHero.state(), S = FluteHero.song(), full = 60 / S.bpm / 4;
+      const fl = Project.tracks().find(t => t.name === 'Flute'), first = fl.patterns[0].find(n => n && n.l);
+      return { ok: G.notes.every(n => Math.abs(n.d - n.len * full) < 1e-6), apart: Math.abs((G.notes[1].t - G.notes[0].t) - (G.notes[1].step - G.notes[0].step) * full * 2) < 1e-6, l: first.l }; });
+    ok('at 50%: each note held as long as at 100%', slow.ok);
+    ok('at 50%: the notes come twice as far apart', slow.apart);
+    ok('at 50%: the TV\'s tune holds its notes half as many steps', slow.l === 2, String(slow.l));
+    await page.keyboard.press('Escape'); await page.waitForSelector('[data-p="help"]');
+    await page.click('[data-p="help"]'); await page.waitForSelector('#hok');
+    ok('pause has "Reading the screen" help', /bottom edge/.test(await page.locator('#box').textContent()));
+    await page.keyboard.press('Escape'); await page.waitForSelector('[data-p="quit"]');
+    await page.click('[data-p="quit"]');
+    ok('quitting puts the tune\'s note lengths back', await page.evaluate(() => Project.tracks().find(t => t.name === 'Flute').patterns[0].find(n => n && n.l).l === 4));
+    await page.evaluate(() => { const o = FluteHero.opts(); o.speed = 1; o.guide = 'off'; });
+
+    // a ? beside every setting; each opens its help, and ○ / Esc closes it
+    const qs = await page.$$eval('#opts [data-h]', b => b.map(x => x.dataset.h));
+    ok('every setting has a ?', qs.length === 10, qs.join(','));
+    let helpOk = true;
+    for (const k of qs) { await page.click(`[data-h="${k}"]`); await page.waitForSelector('#hok');
+      const t = (await page.locator('#box').textContent()).length; await page.keyboard.press('Escape'); await wait(80);
+      if (t < 80 || !(await page.evaluate(() => document.getElementById('ov').hidden))) { helpOk = false; console.log('    help ' + k, t); } }
+    ok('each ? explains its setting and closes', helpOk);
+
+    // the manual: loads, every contents / index / help link lands somewhere, every picture is there
+    const man = await browser.newPage({ viewport: { width: 1000, height: 800 } });
+    const manErr = [];
+    man.on('pageerror', e => manErr.push(e.message)); man.on('response', r => { if (r.status() >= 400) manErr.push(r.status() + ' ' + r.url()); });
+    await man.goto(B + '/flute-manual');
+    await man.waitForFunction(() => window.__manualReady, null, { timeout: 8000 });
+    await man.waitForFunction(() => [...document.images].every(i => i.complete), null, { timeout: 8000 });
+    const links = await man.evaluate(() => [...document.querySelectorAll('a[href^="#"]')].map(a => a.getAttribute('href').slice(1)).filter(id => !document.getElementById(id)));
+    ok('manual: every link inside it lands somewhere', links.length === 0, links.join(','));
+    ok('manual: has contents, glossary and index', await man.evaluate(() => ['contents', 'glossary', 'index'].every(id => document.getElementById(id)) && document.querySelectorAll('#idx a').length > 80 && document.querySelectorAll('dl.gl dt[id]').length >= 20));
+    ok('manual: every picture loads, with its numbered boxes', await man.evaluate(() => [...document.images].every(i => i.naturalWidth > 100) && document.querySelectorAll('.mark').length >= 30));
+    const helpSecs = await page.evaluate(() => { const src = [...document.scripts].map(s => s.textContent).join('\n'); return [...src.matchAll(/sec: '([a-z-]+)'/g)].map(m => m[1]); });
+    const missing = await man.evaluate(ids => ids.filter(id => !document.getElementById(id)), helpSecs);
+    ok('every help box points at a real section of the manual', helpSecs.length >= 13 && missing.length === 0, missing.join(','));
+    ok('manual: no errors', manErr.length === 0, manErr.join(' | '));
+    ok('the PDF of the manual is there', (await fetch(B + '/flute-hero-manual.pdf')).headers.get('content-type') === 'application/pdf');
+    await man.close();
+    for (const [a, to] of [['/flute', '/tv-flute.html'], ['/mic', '/flute-mic.html'], ['/flute-manual', '/flute-hero-manual.html']]) {
+      const r = await fetch(B + a, { redirect: 'manual' }); ok(`${a} is a short address for ${to}`, r.status === 302 && r.headers.get('location') === to); }
 
     // tune to my flute: quiet, then each note held; this flute plays everything 35 cents sharp and breathy
     await page.evaluate(() => { const o = FluteHero.opts(); o.tune = null; o.picky = 40; });

@@ -105,9 +105,21 @@ time). Prop the phone on the music stand, screen facing you, sound on. Songs, se
 the fingering sit across the top and the lanes fill the screen below. (Inside the StudioView app, or with `?tv=1`,
 the page stays the TV version; `?phone=1` forces the phone version.)
 
+**Polish for a demo (18 Dec 2026, Brian wanted to show a band teacher):** each note is now a solid bar as long as it
+is held (it used to be a small "gem" on a thin tail, which read as pennies); its bottom edge is when to start, a stripe
+runs up a long note, the bar is eaten at the line as you play it, a white box on the line = due and not heard, faint
+beat lines and a progress line across the top. **Slowed down (75% / 50%) each note is held only as long as at 100%**
+(Brian: a beginner shouldn't hold a note twice as long); the notes just come further apart, and the TV's guide tune is
+shortened to match while the song plays (put back after). The score panel shows level and speed; results list the
+**notes to practise** and what Perfect/Good/Missed mean. A **?** beside every setting (and on the set-up panel, the part
+picker and the pause menu) explains every choice. Short addresses: `/flute`, `/mic`, `/flute-manual`.
+**The manual:** `public/flute-hero-manual.html` (cover, contents, 19 chapters, appendices, glossary, index; the three
+set-ups: phone alone, laptop screen + phone mic, laptop alone, and casting/HDMI to a TV) and its printable
+`flute-hero-manual.pdf` (page numbers in the contents and index). Pictures, numbered boxes and the PDF all come from
+`node tools/make-flute-manual.js` (needs `pdftotext` for the page numbers): re-run it after any visible change.
+
 Like Guitar Hero, but the controller is your flute. The song's tune falls toward you, one lane per
-note (C red up to B violet, the same colours in every song). Each note is a gem with a tail as long
-as you hold it. On the right is **Now / Next** with the fingering picture, and what the mic hears
+note (C red up to B violet, the same colours in every song). Each note is a bar as long as you hold it. On the right is **Now / Next** with the fingering picture, and what the mic hears
 with a flat/sharp needle. The TV has no microphone, so **the phone is the ear**. It only sends the
 note it hears, never the sound.
 

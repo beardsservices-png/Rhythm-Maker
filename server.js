@@ -19,7 +19,7 @@ const MIME = {
   '.html': 'text/html', '.css': 'text/css', '.js': 'application/javascript',
   '.json': 'application/json', '.png': 'image/png', '.svg': 'image/svg+xml',
   '.wav': 'audio/wav', '.mp3': 'audio/mpeg', '.webmanifest': 'application/manifest+json',
-  '.apk': 'application/vnd.android.package-archive', '.ps1': 'text/plain; charset=utf-8'
+  '.apk': 'application/vnd.android.package-archive', '.ps1': 'text/plain; charset=utf-8', '.pdf': 'application/pdf'
 };
 
 // ── The password ────────────────────────────────────────────────────────
@@ -439,6 +439,14 @@ const server = http.createServer((req, res) => {
   if (urlObj.pathname === '/health' || urlObj.pathname === '/healthz') {
     res.writeHead(200, { 'Content-Type': 'application/json' });
     res.end(JSON.stringify({ status: 'ok', dataDir: DATA_DIR }));
+    return;
+  }
+
+  // Short addresses to type on a phone or a laptop (the page itself still asks for the password)
+  const SHORT = { '/flute': '/tv-flute.html', '/flute-manual': '/flute-hero-manual.html', '/mic': '/flute-mic.html' };
+  if (SHORT[urlObj.pathname.replace(/\/$/, '').toLowerCase()]) {
+    res.writeHead(302, { Location: SHORT[urlObj.pathname.replace(/\/$/, '').toLowerCase()] + urlObj.search, 'Cache-Control': 'no-store' });
+    res.end();
     return;
   }
 
