@@ -510,7 +510,7 @@ function draw() {
   // notes: each one a bar as long as it is held, like a piano roll on its side. The bottom edge is when to start
   // playing it, the top edge when to stop; a quick note is a short block, a long note a tall bar.
   let focus = null;
-  const now = performance.now(), pad = Math.max(4, Math.round(lw * 0.1)), bw = lw - pad * 2, rad = Math.min(10, bw * 0.22);
+  const now = performance.now(), pad = Math.max(4, Math.round(lw * 0.1)), bw = lw - pad * 2, rad = 3;   // square blocks, like a piano roll (rounded tops read wrong)
   const fsz = Math.round(Math.min(lw * 0.32, 20)), lanesOn = [];
   for (const nt of G.notes) {
     const dt = nt.t - t; if (dt > look) break;
@@ -529,7 +529,6 @@ function draw() {
       g.save(); rr(x, yTop, bw, h, Math.min(rad, h / 2)); g.clip();
       g.fillStyle = 'rgba(255,255,255,.32)'; g.fillRect(x, yHead - 5, bw, 5);              // the start edge, lighter: come in here
       const vis = Math.min(yHead, hitY), labY = vis - (started ? 30 : 12);              // being played: the name rides above the glow
-      if (vis - yTop > (started ? 48 : 30)) { g.fillStyle = 'rgba(16,17,14,.22)'; g.fillRect(x + bw / 2 - 2, yTop + 6, 4, labY - fsz * 0.6 - yTop - 8); }   // a long note: a stripe up its middle, keep blowing
       if (vis - yTop >= (started ? 36 : 18)) { g.fillStyle = '#10110e'; g.font = `bold ${fsz}px Georgia, serif`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(NAME[nt.pc], x + bw / 2, labY + 1); }
       g.restore();
     }

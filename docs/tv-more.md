@@ -106,8 +106,8 @@ the fingering sit across the top and the lanes fill the screen below. (Inside th
 the page stays the TV version; `?phone=1` forces the phone version.)
 
 **Polish for a demo (18 Dec 2026, Brian wanted to show a band teacher):** each note is now a solid bar as long as it
-is held (it used to be a small "gem" on a thin tail, which read as pennies); its bottom edge is when to start, a stripe
-runs up a long note, the bar is eaten at the line as you play it, a white box on the line = due and not heard, faint
+is held, a square-cornered block like a piano roll (it used to be a round "gem" on a thin tail, which Brian said looked
+phallic; keep note shapes plain blocks, no rounded tops or centre lines); its bottom edge is when to start, the bar is eaten at the line as you play it, a white box on the line = due and not heard, faint
 beat lines and a progress line across the top. **Slowed down (75% / 50%) each note is held only as long as at 100%**
 (Brian: a beginner shouldn't hold a note twice as long); the notes just come further apart, and the TV's guide tune is
 shortened to match while the song plays (put back after). The score panel shows level and speed; results list the
