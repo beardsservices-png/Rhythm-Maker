@@ -240,7 +240,7 @@ $('localMic').onclick = async () => {
 document.addEventListener('visibilitychange', async () => { if (PHONE && localMic && document.visibilityState === 'visible' && !wake) { try { wake = await navigator.wakeLock.request('screen'); } catch (_) {} } });
 
 // ── help: a "?" beside every setting, in plain words, with a link into the manual ──
-const MANUAL = 'flute-hero-manual.html';
+const MANUAL = 'manual.html';                              // Flute Hero is part four of the Rhythm Shop manual; its anchors start fh-
 const CH_HELP = {
   mode: { along: 'The song plays at its own speed with the band, like Guitar Hero. A note you miss goes by.', wait: 'Each note stops at the line and waits until you play it (held about a fifth of a second). No band, no hurry. The best way to learn a new song\'s notes.' },
   diff: { easy: 'Only the notes on the beat, each held a little longer. Fewer notes, more time.', normal: 'The notes on the beat and halfway between.', hard: 'Every note of the tune.' },
@@ -274,7 +274,7 @@ function helpBody(key) {
   const list = CHOICES[key].map(([v, lab]) => `<li${v === opts[key] ? ' class="cur"' : ''}><b>${lab}</b>${v === opts[key] ? ' (now)' : ''}: ${CH_HELP[key][v] || ''}</li>`).join('');
   return `<ul>${list}</ul>${h.more ? `<p>${h.more}</p>` : ''}<p class="dim">Choose the setting to go to the next choice.</p>`;
 }
-function openManual(sec) { const u = MANUAL + (sec ? '#' + sec : ''); if (PHONE) location.href = u; else window.open(u, '_blank'); }
+function openManual(sec) { const u = MANUAL + (sec ? '#fh-' + sec : '#flute-part'); if (PHONE) location.href = u; else window.open(u, '_blank'); }
 function help(key, back) {
   const h = HELP[key]; if (!h) return;
   const inApp = !!window.StudioViewApp;

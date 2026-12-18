@@ -42,6 +42,16 @@
   th{ color: var(--dim); font-weight: normal; text-transform: uppercase; font-size: 11px; letter-spacing: 1px; }
   .back{ position: sticky; top: 8px; float: right; z-index: 5; }
   @media (max-width: 700px){ .toc{ columns: 1; } h2{ font-size: 22px; } .mark .num{ width: 18px; height: 18px; font-size: 10px; left: -9px; top: -9px; } }
+  .ways{ display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; margin: 12px 0; }
+  .ways > a{ display: block; border: 1px solid var(--line); padding: 12px 14px; text-decoration: none; background: var(--bg2); }
+  .ways > a:hover{ border-color: var(--amber); }
+  .ways h4{ margin: 0 0 4px; font-family: Georgia, serif; font-weight: normal; font-size: 17px; color: var(--amber); }
+  .ways p{ margin: 0; font-size: 13px; line-height: 1.55; color: var(--paper); }
+  .note, .warn{ padding: 10px 14px; margin: 14px 0; font-size: 13.5px; line-height: 1.65; }
+  .note{ border-left: 3px solid var(--amber); background: rgba(217,154,58,.07); }
+  .warn{ border-left: 3px solid #c0607a; background: rgba(192,96,122,.08); } .warn > b:first-child{ color: #e08aa0; }
+  .sw{ display: inline-block; width: 14px; height: 14px; border-radius: 3px; vertical-align: -2px; margin-right: 6px; }
+  @media (max-width: 700px){ .ways{ grid-template-columns: 1fr; } }
   /* ── the whole Rhythm Shop book (Dec 2026): parts, cover, contents, glossary, index, print ── */
   .wrap{ max-width: 1040px; }
   .cover{ border: 1px solid var(--line); padding: 34px 30px; margin: 18px 0 26px; background: linear-gradient(160deg, rgba(217,154,58,.10), transparent 60%); }
@@ -52,6 +62,7 @@
   .addr, code{ font-family: inherit; background: var(--bg2); padding: 1px 6px; border-radius: 3px; color: var(--paper); word-break: break-all; }
   .part{ font-family: Georgia, serif; font-size: 13px; letter-spacing: 3px; text-transform: uppercase; color: var(--dim); margin: 70px 0 -34px; scroll-margin-top: 14px; }
   h2 .ch{ color: var(--amber); margin-right: .45em; }
+  .part + p{ margin-top: 48px; }   /* a part's opening words sit below its title, not under it */
   .toc-auto{ columns: 2; column-gap: 34px; font-size: 14px; line-height: 1.8; }
   .toc-auto div{ break-inside: avoid; } .toc-auto .p{ color: var(--dim); font-size: 11.5px; letter-spacing: 2px; text-transform: uppercase; margin-top: 12px; }
   .toc-auto a{ color: var(--paper); text-decoration: none; } .toc-auto a:hover{ color: var(--amber); }
@@ -73,7 +84,7 @@
     .toc-wrap{ break-after: page; }
     .part{ break-before: page; margin-top: 0; }
     h2, h3, dt{ break-after: avoid; }
-    figure, table, .tip, .steps > li, .callout-key li{ break-inside: avoid; }
+    figure, table, .tip, .note, .warn, .steps > li, .callout-key li{ break-inside: avoid; }
     figure.shot .shotbox{ max-width: 150mm; box-shadow: none; border-color: #999; } figure.shot.small .shotbox{ max-width: 62mm; }
     .num{ box-shadow: none; }
     p, li, dd, td{ font-size: 12.5px; line-height: 1.6; } h2{ font-size: 22px; margin-top: 30px; }
@@ -92,7 +103,7 @@
     <h1>Rhythm Shop</h1>
     <div class="sub">Everything in it, how to use it, with pictures: the Studio, Practice Mode, Flute Hero, Guitar lessons and the TV.</div>
     <div class="meta">Edition 1 · December 2026 · Open the Rhythm Shop at <span class="addr" data-host></span><br>
-      Also in print: <a href="rhythm-shop-manual.pdf">rhythm-shop-manual.pdf</a> · Flute Hero has its own detailed manual too: <a href="flute-hero-manual.html">flute-hero-manual.html</a></div>
+      Also in print: <a href="rhythm-shop-manual.pdf">rhythm-shop-manual.pdf</a></div>
     <a class="pdf noprint" href="rhythm-shop-manual.pdf" download>⬇ Download as PDF</a>
     <a class="pdf noprint" href="index.html">▶ Open the Rhythm Shop</a>
   </section>
@@ -118,7 +129,7 @@
     <tr><th>Part</th><th>What it's for</th><th>Where it runs best</th></tr>
     <tr><td><a href="#studio-part"><b>BHS Studio</b></a></td><td>Make music: drums, 808, piano, strings and 130-odd more sounds, four patterns per instrument, a song timeline, recording, mixing, export to a file.</td><td>Laptop (phone works, stacked)</td></tr>
     <tr><td><a href="#practice"><b>Practice Mode</b></a></td><td>Learn notes on a real flute or piano: each note lights up with its fingering or key and turns green when the microphone hears it right.</td><td>Phone or laptop</td></tr>
-    <tr><td><a href="#flutehero"><b>Flute Hero</b></a></td><td>A game for a real flute: the tune falls toward you, you play it, it scores you. With a band, levels, speeds and a tuner.</td><td>Phone, or a laptop/TV with a phone as the microphone</td></tr>
+    <tr><td><a href="#fh-about"><b>Flute Hero</b></a></td><td>A game for a real flute: the tune falls toward you, you play it, it scores you. With a band, levels, speeds and a tuner.</td><td>Phone, or a laptop/TV with a phone as the microphone</td></tr>
     <tr><td><a href="#guitar"><b>Guitar lessons</b></a></td><td>A course from never holding a guitar to playing chords and songs: short lessons, a tuner, "I play, you play", tab.</td><td>Phone, or the TV with a phone as the microphone</td></tr>
     <tr><td><a href="#tv"><b>StudioView and More</b></a></td><td>The Studio on the TV, run from the couch with a PS4 controller, plus TV games and tools: a rhythm game, Minecraft build planner, note block songs, hand tracking, Flute Hero and the guitar lessons.</td><td>The TV (the StudioView app), or any browser</td></tr>
   </table>
@@ -675,46 +686,459 @@
 
   <!-- ═══════════════════ PART FOUR ═══════════════════ -->
   <div class="part" id="flute-part">Part four · Flute Hero</div>
+  <p class="big">A music game for a real flute: the notes of a song fall toward you, one lane per note, while a band plays, and a
+    microphone scores how much of each note you held, in tune and on time. Open it from the home page (<b>Flute Hero</b>), at
+    <span class="addr" data-host>/flute</span>, or on the TV under StudioView → More. Inside the game, the <b>?</b> beside every setting
+    opens the matching page of this part.</p>
 
-  <h2 id="flutehero">Flute Hero: play a real flute, game style</h2>
-  <p>The notes of a song fall toward you, one lane per note, while a band plays. Play each one on a real flute as it
-    reaches the line; a microphone listens and scores how much of each note you held, in tune and on time. Flute Hero has
-    its own detailed manual with every setting and a teacher's section: <a href="flute-hero-manual.html">the Flute Hero
-    manual</a> (also <a href="flute-hero-manual.pdf">as a PDF</a>). The short version:</p>
+  <h2 id="fh-about">What Flute Hero is</h2>
+  <p>Flute Hero is a music game for a <b>real flute</b>. The notes of a song fall down the screen, one lane per note,
+    while a backing band plays. You play each note on your flute as it reaches the line. A microphone (a phone's or a
+    laptop's) listens; the game checks that you played the right note, in tune, at the right time and for long enough,
+    and scores you. It works like the guitar games people know, except the instrument is the real thing.</p>
+  <p>It runs in a web browser. Nothing to install: a phone on its own does everything, or a laptop shows the game big
+    (and can send it to a TV) while a phone by the player is the microphone.</p>
+
+  <h3 id="fh-capabilities">What it can do</h3>
+  <ul class="cap">
+    <li>Listen to a real flute and tell which note you are playing, and whether it is flat or sharp.</li>
+    <li>Show every note as a bar as long as it is held: when to start, how long to hold.</li>
+    <li>Show the <b>fingering</b> for the note to play now and the next one.</li>
+    <li>Play a backing band (piano chords, bass, a click or drums) with each songbook song.</li>
+    <li><b>Play along</b> like a game, or <b>Wait for me</b>: each note waits until you play it.</li>
+    <li>Three <b>levels</b> (Easy, Normal, Hard) that change how many notes there are.</li>
+    <li>Three <b>speeds</b> (100%, 75%, 50%). Slowed down, each note is still held only as long as at full speed.</li>
+    <li><b>Hear it first</b>: the song plays with its tune, nothing scored.</li>
+    <li><b>Tune to my flute</b>: it learns how your flute, microphone and room sound, within limits.</li>
+    <li><b>Line up my timing</b>: measures the delay of the speakers, microphone and Wi-Fi, so notes are judged fairly.</li>
+    <li>Three choices of <b>how close counts</b>, from easy-going to strict.</li>
+    <li>Scores, stars, streaks and a <b>best score</b> kept for every song, part, way of playing and level.</li>
+    <li>After each song: the <b>notes to practise</b> (the ones missed most).</li>
+    <li>17 free <b>songbook</b> songs in three levels, written for a beginner flute (see <a href="#fh-songbook">The songbook</a>).</li>
+    <li>Built-in classical pieces, and any song in your own Rhythm Shop library (kept hidden until you choose to show it): pick which part is yours.</li>
+    <li>Works with touch, a mouse, a keyboard, or a game controller.</li>
+    <li>The sound never leaves the device that hears it: only the note name and loudness are sent.</li>
+    <li>Settings, tuning and best scores are saved, the same on every device.</li>
+  </ul>
+
+  <h2 id="fh-needs">What you need</h2>
+  <table>
+    <tr><th>Thing</th><th>Notes</th></tr>
+    <tr><td>A flute</td><td>Any concert flute (in C). The notes C4 to C7 are all heard.</td></tr>
+    <tr><td>A phone or laptop with a microphone</td><td>The one that listens. A recent iPhone or Android phone, or a laptop, in an up-to-date browser (Chrome, Edge, Safari or Firefox).</td></tr>
+    <tr><td>A screen to watch</td><td>The phone itself, or a laptop. A TV through the laptop (cast or HDMI) for a big picture.</td></tr>
+    <tr><td>The internet</td><td>Wi-Fi or mobile data, to open the game. With a phone as the laptop's microphone, both need the internet (they do not need to be on the same Wi-Fi).</td></tr>
+    <tr><td>Your Rhythm Shop password</td><td>Asked once on each device (see <a href="#getting-in">Getting in</a>).</td></tr>
+    <tr><td>Sound</td><td>The device's speakers, or a speaker plugged in, for the band. Optional: it plays without a band too.</td></tr>
+  </table>
+
+  <h2 id="fh-setup">Setting it up: three ways</h2>
+  <p>All three ways use the same page, songs, settings and scores. The page notices what it is opened on: a phone gets the
+    phone layout, a laptop or larger screen gets the big-screen layout with a code for a phone microphone.</p>
+  <div class="ways">
+    <a href="#fh-setup-phone"><h4>A phone on its own</h4><p>Simplest. The phone shows the game and listens. Prop it on the music stand.</p></a>
+    <a href="#fh-setup-laptop-phone"><h4>Laptop + phone</h4><p>The laptop shows it big (and can send it to a TV). The phone, near the flute, is the microphone.</p></a>
+    <a href="#fh-setup-laptop"><h4>A laptop on its own</h4><p>The laptop shows it and listens with its own microphone.</p></a>
+  </div>
+  <p>The address, on any device: <span class="addr" data-host>/flute</span> (it opens <span class="addr">tv-flute.html</span>).</p>
+
+  <h3 id="fh-setup-phone">A phone on its own</h3>
+  <ol class="steps">
+    <li>On the phone, open <span class="addr" data-host>/flute</span> in the browser (or the Rhythm Shop home page → <b>Flute Hero</b>). Sign in if asked.</li>
+    <li>Tap <b>🎤 Start listening</b>. The phone asks to use the microphone: choose <b>Allow</b>. (Tapping a song also starts listening.)</li>
+    <li>Play a note: it shows in the box ("Hearing B, in tune"). The top line turns green: <b>Listening: this phone</b>.</li>
+    <li>Prop the phone on the music stand or a table, screen towards you, about an arm's length from the flute. Sound on.</li>
+    <li>Tap a song, pick your part, tap <b>▶ Play</b>. Tap the screen at any time to pause.</li>
+  </ol>
+  <figure class="shot small" data-shot="flute/menu-phone"></figure>
+  <ul class="callout-key">
+    <li><span class="num">1</span><span><b>Start listening</b>: turns on this phone's microphone. Tap again to stop.</span></li>
+    <li><span class="num">2</span><span>What it hears right now, and whether it is in tune.</span></li>
+    <li><span class="num">3</span><span><b>? How to set it up</b>: these three ways, in short.</span></li>
+    <li><span class="num">4</span><span>The songs. Tap one to start (<a href="#fh-songs">Songs and parts</a>).</span></li>
+  </ul>
+  <div class="tip"><b>Tip.</b> The screen stays awake while it listens. If the band is loud, set <b>The band</b> to Low so the
+    phone hears your flute rather than its own speaker.</div>
+
+  <h3 id="fh-setup-laptop-phone">Laptop as the screen, phone as the microphone</h3>
+  <p>The way to show it to a group, or on a TV. The laptop shows the game and plays the band; the phone sits near the flute
+    and sends the notes it hears to the laptop over the internet.</p>
+  <ol class="steps">
+    <li>On the laptop, open <span class="addr" data-host>/flute</span> in Chrome or Edge. It shows the big-screen menu with a
+      <b>4-letter code</b>, an address and a square code (a QR code). Sign in if asked.</li>
+    <li>On the phone, point the camera at the square and open the link it offers. Or open
+      <span class="addr" data-host>/mic</span> and type the 4 letters. Sign in on the phone too if asked.</li>
+    <li>On the phone, pick <b>Flute</b> and tap <b>Start listening</b>; allow the microphone.</li>
+    <li>Play a note. The laptop's top right says <b>Listening: your phone</b> and the box shows the note.</li>
+    <li>Put the phone close to the player (on the music stand), <b>not</b> by the laptop's speakers.</li>
+    <li>On the laptop, choose <b>Line up my timing</b> once (<a href="#fh-timing">Line up my timing</a>): the trip from phone to laptop adds a little delay, and this measures it.</li>
+    <li>Pick a song with the mouse (or the arrow keys and <kbd>Enter</kbd>) and play. <kbd>Esc</kbd> or <kbd>P</kbd> pauses.</li>
+  </ol>
+  <figure class="shot" data-shot="flute/menu-tv"></figure>
+  <ul class="callout-key">
+    <li><span class="num">1</span><span>The <b>code</b> the phone types, the address to open on the phone, and the square to scan. The code stays the same on this laptop.</span></li>
+    <li><span class="num">2</span><span>What the microphone hears right now.</span></li>
+    <li><span class="num">3</span><span><b>Use this device's microphone instead</b>: the laptop listens itself (<a href="#fh-setup-laptop">a laptop on its own</a>).</span></li>
+    <li><span class="num">4</span><span><b>? How to set it up</b>.</span></li>
+    <li><span class="num">5</span><span>The songs: the songbook in three levels, built-in pieces, then your library.</span></li>
+    <li><span class="num">6</span><span>The settings (<a href="#fh-settings">Every setting</a>). Choosing one moves it to its next choice.</span></li>
+    <li><span class="num">7</span><span><b>?</b> beside each setting: what every choice does.</span></li>
+    <li><span class="num">8</span><span>Whether a microphone is connected: green when it is.</span></li>
+  </ul>
+  <figure class="shot small" data-shot="flute/mic-phone"></figure>
+  <ul class="callout-key">
+    <li><span class="num">1</span><span>The 4-letter code from the laptop (filled in when you scan the square).</span></li>
+    <li><span class="num">2</span><span><b>Flute</b> (the other choice is for the guitar lessons).</span></li>
+    <li><span class="num">3</span><span><b>Start listening</b>. Leave this page open while you play.</span></li>
+  </ul>
+  <div class="note">One flute per code. Two phones sending to the same code at once would mix their notes.</div>
+
+  <h3 id="fh-setup-laptop">A laptop on its own</h3>
+  <ol class="steps">
+    <li>Open <span class="addr" data-host>/flute</span> on the laptop.</li>
+    <li>Choose <b>Use this device's microphone instead</b> and allow the microphone when the browser asks.</li>
+    <li>Play a note to check it shows, then pick a song.</li>
+  </ol>
+  <p>A laptop's microphone is often by the keyboard or the screen; sit within a metre or two. If the browser never asks,
+    or says the microphone is blocked, see <a href="#fh-trouble-mic">Troubleshooting</a>.</p>
+
+  <h3 id="fh-setup-tv">Showing it on a TV: cast, share or plug in</h3>
+  <p>Set it up as in <a href="#fh-setup-laptop-phone">Laptop + phone</a> (or <a href="#fh-setup-laptop">a laptop on its own</a>), then send the laptop's picture to the TV any of these ways:</p>
+  <table>
+    <tr><th>Way</th><th>How</th><th>Good to know</th></tr>
+    <tr><td><b>HDMI cable</b> (best)</td><td>Plug the laptop into the TV's HDMI socket and pick that input on the TV. Windows: <kbd>Windows</kbd> + <kbd>P</kbd> → <b>Duplicate</b>. Mac: System Settings → Displays → mirror.</td><td>No delay. Sound can come from the TV or stay on the laptop.</td></tr>
+    <tr><td>Cast a Chrome tab</td><td>In Chrome, the <b>⋮</b> menu → <b>Cast…</b> (in newer versions under <b>Cast, save and share</b>) → pick the TV. Works with Chromecast, Google TV and TVs with Chromecast built in.</td><td>Easy, but the TV shows the picture a little late. Do <a href="#fh-timing">Line up my timing</a> after.</td></tr>
+    <tr><td>Windows screen casting</td><td><kbd>Windows</kbd> + <kbd>K</kbd> → pick the TV (Miracast TVs and adapters).</td><td>Same as above: a little late; line up the timing.</td></tr>
+    <tr><td>Mac / iPhone</td><td>Control Centre → <b>Screen Mirroring</b> → the Apple TV or AirPlay TV.</td><td>Same.</td></tr>
+    <tr><td>Video call / meeting app</td><td>Share the browser window in Zoom, Teams or Meet to a room screen.</td><td>Fine to show it; too late on the far end to play along.</td></tr>
+  </table>
+  <div class="tip"><b>Fill the screen.</b> Press <kbd>F11</kbd> on Windows (or <kbd>Ctrl</kbd> + <kbd>⌘</kbd> + <kbd>F</kbd> on a Mac) to hide the browser's bars. Press it again to come back.</div>
+  <div class="tip"><b>Sound.</b> When the picture goes through casting, keep the band's sound on the laptop or a speaker
+    plugged into it if the TV's picture runs late; then the band and the notes stay together. Run <b>Line up my timing</b>
+    whenever the set-up changes.</div>
+  <p class="dim">There is also a dedicated TV app for the Rhythm Shop's own TV set-up (with a game controller); it is not
+    needed for any of the above.</p>
+
+  <p>Signing in and putting the Rhythm Shop on the home screen: see <a href="#getting-in">Getting in</a>.</p>
+
+  <h2 id="fh-quick">Quick start: a first song</h2>
+  <ol class="steps">
+    <li>Set up one of the three ways in <a href="#fh-setup">Setting it up</a> and play a note to check it is heard.</li>
+    <li>Set <b>How it plays</b> to <b>Wait for me</b>, <b>Level</b> to <b>Easy</b>.</li>
+    <li>Pick <b>Hot Cross Buns</b> (Flute songbook: first songs), part <b>Flute</b>, then <b>▶ Play</b>.</li>
+    <li>The first note waits at the line. Look at <b>Now</b> for its name and fingering, play it, and hold it until it turns.</li>
+    <li>When you know the notes, switch to <b>Play along</b> at <b>50%</b> speed, then 75%, then 100%.</li>
+  </ol>
+
+  <h2 id="fh-menu">The menu</h2>
+  <p>The first screen has three areas (on a phone they are stacked: listening, then songs, then settings):</p>
+  <ul>
+    <li><b>Listening</b>: the microphone and what it hears (pictures in <a href="#fh-setup">Setting it up</a>).</li>
+    <li><b>Songs</b>: tap one to open it. Under each title is your best result on it, once you have one.</li>
+    <li><b>Settings</b>: each line shows a setting and its current choice; choosing the line moves to the next choice. The
+      <b>?</b> beside it explains every choice. At the bottom: <b>📖 Manual &amp; help</b> (this manual) and <b>◀ Back</b>.</li>
+  </ul>
+  <figure class="shot" data-shot="flute/help"></figure>
+  <figcaption>The <b>?</b> beside <b>Speed</b>: every choice, the current one marked, and a link to this manual.</figcaption>
+
+  <h2 id="fh-songs">Songs and parts</h2>
+  <h3 id="fh-songs-list">Where the songs come from</h3>
+  <table>
+    <tr><th>Shelf</th><th>What it is</th></tr>
+    <tr><td><b>Flute songbook</b> (three levels)</td><td>17 well-known tunes, all free to use (public domain), written out for a beginner flute, each with piano chords, a bass and a click. List in <a href="#fh-songbook">The songbook</a>.</td></tr>
+    <tr><td><b>Built-in pieces</b></td><td>Classical pieces in the Rhythm Shop: Bach (Prelude in C, Passion Chorale), Beethoven (Für Elise, Ode to Joy, Symphony No. 5's opening), Greensleeves, Hot Cross Buns. Some were written for piano or orchestra: the flute plays the top line.</td></tr>
+    <tr><td><b>Your songs</b></td><td>Songs saved in the Rhythm Shop's Studio. Listed only when <a href="#fh-set-library">My library songs</a> is set to Shown (it starts Hidden). Any song with a tune in it can be played; drums-only songs and recordings cannot (there are no notes to read).</td></tr>
+  </table>
+  <h3 id="fh-parts">Which part do you play?</h3>
+  <p>Opening a song asks which part is yours. A song can have several instruments; your part's notes fall in the lanes
+    and the others become the band. The likely one (named Flute, Melody, Right hand…) is picked for you. Each part line
+    shows how many notes it has on the chosen level and which notes it uses, so you can see at a glance whether it suits
+    a beginner. The game remembers your choice for that song.</p>
+  <figure class="shot" data-shot="flute/parts"></figure>
+  <ul class="callout-key">
+    <li><span class="num">1</span><span>The parts. The lit one is chosen; under it, its notes on this level.</span></li>
+    <li><span class="num">2</span><span><b>▶ Play</b>, with the way of playing and level it will use.</span></li>
+    <li><span class="num">3</span><span><b>🎧 Hear it first</b> (<a href="#fh-hear">Hear it first</a>).</span></li>
+    <li><span class="num">4</span><span><b>?</b> What a part is.</span></li>
+  </ul>
+  <div class="tip"><b>Your own recordings.</b> Popular songs are under copyright, so they are not in the songbook. A song you own
+    can be brought into your private library in the Rhythm Shop's Studio; then it appears under <b>Your songs</b>.</div>
+
+  <h2 id="fh-screen">Reading the playing screen</h2>
+  <p>A song starts with a 3-second count-in (3, 2, 1). On a laptop or TV the screen looks like this:</p>
   <figure class="shot" data-shot="flute/play-tv"></figure>
   <ul class="callout-key">
+    <li><span class="num">1</span><span>Score, song, part, level and speed. <b>“6 in a row ×1.5”</b> is your streak and its score multiplier.</span></li>
+    <li><span class="num">2</span><span>How far through the song you are.</span></li>
+    <li><span class="num">3</span><span><b>The notes.</b> Each bar is one note. Its <b>bottom edge</b> is when to start; its <b>length</b> is how long to hold it. A short block is a quick note; a tall block is a long one. Faint lines mark the beats, brighter lines the bars.</span></li>
+    <li><span class="num">4</span><span><b>The line.</b> Start the note when its bottom edge reaches the line. While you play the right note, its box glows and the bar is eaten at the line; what is left above is how much longer to hold. A <b>white box</b> means a note is due and is not being heard.</span></li>
+    <li><span class="num">5</span><span><b>Lanes.</b> One per note name used in the part, low to high, each with its own colour (<a href="#fh-colours">Note colours</a>). Any octave counts.</span></li>
+    <li><span class="num">6</span><span><b>Now</b>: the note to play now and its fingering (filled circle = key down).</span></li>
+    <li><span class="num">7</span><span><b>then</b>: the next note and a small fingering picture.</span></li>
+    <li><span class="num">8</span><span><b>Hearing</b>: the note the microphone hears, and a needle: left of the centre mark is flat, right is sharp. The ring on the line shows the same thing, in its lane.</span></li>
+    <li><span class="num">9</span><span>Notes played so far, and how to pause.</span></li>
+  </ul>
+  <p>On a phone, the score and the fingering sit across the top and the lanes fill the width below:</p>
+  <figure class="shot small" data-shot="flute/play-phone"></figure>
+  <ul class="callout-key">
     <li><span class="num">1</span><span>Score, song, level and speed, streak.</span></li>
-    <li><span class="num">2</span><span>How far through the song.</span></li>
-    <li><span class="num">3</span><span>The notes: each block is a note; its bottom edge is when to start, its length how long to hold.</span></li>
-    <li><span class="num">4</span><span>The line: play when a block reaches it. It glows while the right note is heard; a white box = due and not heard.</span></li>
-    <li><span class="num">5</span><span>One lane per note name, each its own colour. Any octave counts.</span></li>
-    <li><span class="num">6</span><span><b>Now</b>: the note and its fingering.</span></li>
-    <li><span class="num">7</span><span><b>then</b>: the next note.</span></li>
-    <li><span class="num">8</span><span>What the microphone hears, and whether it is flat or sharp.</span></li>
-    <li><span class="num">9</span><span>Notes played so far; how to pause.</span></li>
+    <li><span class="num">2</span><span>Now, the fingering, and then the next note.</span></li>
+    <li><span class="num">3</span><span>The notes, falling to the line.</span></li>
+    <li><span class="num">4</span><span>The line and lanes.</span></li>
+    <li><span class="num">5</span><span>What it hears, flat or sharp. Tap anywhere on the game to pause.</span></li>
   </ul>
-  <h3 id="flute-setup">Three ways to set it up</h3>
+  <p>The words <b>Perfect</b>, <b>Good</b> or <b>Missed</b> flash in the middle as each note is judged, and a burst of sparks marks a good one.</p>
+
+  <h2 id="fh-scoring">How notes are judged and scored</h2>
+  <h3 id="fh-judging">A note is right when…</h3>
   <ul>
-    <li><b>A phone on its own:</b> open <span class="addr" data-host>/flute</span>, tap <b>Start listening</b>, prop the phone on the music stand.</li>
-    <li><b>A laptop (or the TV) as the screen, a phone as the microphone:</b> open <span class="addr" data-host>/flute</span> on the
-      laptop (on the TV: StudioView → More → Flute Hero). On the phone, scan the square or open <span class="addr" data-host>/mic</span> and
-      type the 4-letter code, pick <b>Flute</b>, <b>Start listening</b>. Then <b>Line up my timing</b> once.</li>
-    <li><b>A laptop on its own:</b> <b>Use this device's microphone instead</b>.</li>
+    <li><b>It is the right note name.</b> Any octave counts (a low E or a high E are both E): beginners often slip an octave, and the fingering picture already shows which one.</li>
+    <li><b>It is close enough to in tune</b>: within 60 cents (about half a semitone) on the Normal setting. <a href="#fh-set-close">How close counts</a> changes this, and <a href="#fh-tune">Tune to my flute</a> allows for your flute.</li>
+    <li><b>It is held</b>: the game adds up how much of the note's length you were playing it.</li>
   </ul>
-  <p>To show it big, cast the laptop's browser tab or screen to a TV, or plug in an HDMI cable (no delay).</p>
-  <h3 id="flute-settings">The settings in brief</h3>
   <table>
-    <tr><td style="width:30%"><b>How it plays</b></td><td>Play along (the song keeps going) · Wait for me (each note waits until you play it)</td></tr>
-    <tr><td><b>Level</b></td><td>Easy (notes on the beat) · Normal · Hard (every note)</td></tr>
-    <tr><td><b>Speed</b></td><td>100 / 75 / 50%. Slowed down, each note is still held only as long as at full speed.</td></tr>
-    <tr><td><b>TV plays the tune · The band</b></td><td>Off / Quiet / Loud · Full / Low / Off</td></tr>
-    <tr><td><b>How close counts</b></td><td>Normal (±60 cents) · Easy-going (±85) · Strict (±40)</td></tr>
-    <tr><td><b>Fingering picture · Notes fall</b></td><td>Show / Hide · Slow / Normal / Fast</td></tr>
-    <tr><td><b>My library songs</b></td><td>Hidden (start: only the free songbook and built-in pieces show) · Shown</td></tr>
-    <tr><td><b>Tune to my flute · Line up my timing</b></td><td>Learns your flute, microphone and room; measures the delay of speakers, Wi-Fi and casting.</td></tr>
+    <tr><th>Result</th><th>Play along</th><th>Wait for me</th></tr>
+    <tr><td><b>Perfect</b></td><td>Held for at least 70% of the note</td><td>Played within 1½ seconds of the note arriving</td></tr>
+    <tr><td><b>Good</b></td><td>Held for 30% to 70%</td><td>Played, but later than that</td></tr>
+    <tr><td><b>Missed</b></td><td>Held for less than 30%, the wrong note, or not heard</td><td>(a note waits, so it cannot be missed)</td></tr>
   </table>
-  <p>Songs: a 17-song beginner songbook in three levels (all free, public domain), the built-in classical pieces, and your own
-    library songs when shown. A <b>?</b> beside every setting explains it.</p>
+  <p>The first eighth of a second of each note is not counted against you (it takes a moment for a note to speak), and a
+    note played a tenth of a second early still counts.</p>
+  <h3 id="fh-points">Points, streaks and stars</h3>
+  <ul>
+    <li>Perfect = <b>100</b> points, Good = <b>50</b>, Missed = 0.</li>
+    <li>Every 8 notes in a row adds ×0.5 to the <b>multiplier</b>, up to ×4. A missed note starts the streak again.</li>
+    <li><b>Accuracy</b> = (Perfects + half the Goods) ÷ all the notes.</li>
+    <li><b>Stars</b>: ★★★ 95% or more, ★★ 80%, ★ 60%.</li>
+    <li>Your <b>best</b> is kept for each song, part, way of playing and level.</li>
+  </ul>
+
+  <h2 id="fh-pause">Pausing, starting again, quitting</h2>
+  <p>Pause with a tap on the game (phone), <kbd>Esc</kbd> or <kbd>P</kbd> (keyboard), or ○ / Options (game controller). The pause menu has:</p>
+  <ul>
+    <li><b>Keep going</b>: picks up from the start of the bar you paused in, after a short moment to lift the flute. Notes from there on are judged again.</li>
+    <li><b>Start again</b>: the song from the top.</li>
+    <li><b>Quit</b>: back to the song list.</li>
+    <li><b>? Reading the screen</b>: a reminder of <a href="#fh-screen">Reading the playing screen</a>.</li>
+  </ul>
+
+  <h2 id="fh-results">The results</h2>
+  <figure class="shot" data-shot="flute/results"></figure>
+  <ul class="callout-key">
+    <li><span class="num">1</span><span>Stars and accuracy.</span></li>
+    <li><span class="num">2</span><span>Score, and whether it is your best. Then Perfect / Good / Missed, the longest run, and how it was played (way, level, speed).</span></li>
+    <li><span class="num">3</span><span><b>Notes to practise</b>: the notes missed most, with how many of each were missed. Practise these on their own (the fingering picture in the Tune box helps).</span></li>
+    <li><span class="num">4</span><span><b>Play it again</b>, <b>Change the part or level</b>, or <b>Pick another song</b>.</span></li>
+  </ul>
+  <p>If most notes were missed, the results suggest <b>Line up my timing</b> or <b>Wait for me</b>.</p>
+
+  <h2 id="fh-hear">Hear it first</h2>
+  <p>On the part picker, <b>🎧 Hear it first</b> plays the whole song at full speed with its tune, while the notes fall as
+    usual. Nothing is scored. Use it to learn how a song goes before playing it. Pause and Quit work as in a game.</p>
+
+  <h2 id="fh-settings">Every setting, explained</h2>
+  <p>Settings are on the menu. Choosing a setting moves it to its next choice; the <b>?</b> beside it shows all of them.
+    They are saved and are the same on every device that opens Flute Hero. Defaults are marked <b>(start)</b>.</p>
+
+  <h3 id="fh-set-mode">How it plays</h3>
+  <table>
+    <tr><td style="width:24%"><b>Play along</b> (start)</td><td>The song keeps going at its speed with the band, like a game. A note you miss goes by.</td></tr>
+    <tr><td><b>Wait for me</b></td><td>Each note stops at the line and waits until you play it (held for a fifth of a second). No band and no hurry: the way to learn a new song's notes.</td></tr>
+  </table>
+  <h3 id="fh-set-level">Level</h3>
+  <table>
+    <tr><td style="width:24%"><b>Easy</b> (start)</td><td>Only the notes on the beat, each held a little longer. If a tune has too few notes on the beat, Normal is used instead.</td></tr>
+    <tr><td><b>Normal</b></td><td>The notes on the beat and halfway between.</td></tr>
+    <tr><td><b>Hard</b></td><td>Every note of the tune.</td></tr>
+  </table>
+  <p>The level changes how many notes there are, not the speed.</p>
+  <h3 id="fh-set-speed">Speed</h3>
+  <table>
+    <tr><td style="width:24%"><b>100%</b> (start)</td><td>The song as written.</td></tr>
+    <tr><td><b>75%</b></td><td>Three quarters speed.</td></tr>
+    <tr><td><b>50%</b></td><td>Half speed.</td></tr>
+  </table>
+  <p>Slowed down, the notes come further apart, but <b>each note is held only as long as it is at full speed</b>. The extra
+    time between notes is a breath and a moment to find the next fingering, so a beginner never has to hold a note twice
+    as long. The band slows down with the song; the tune (if <a href="#fh-set-guide">the TV plays the tune</a>) holds each
+    note as long as you do.</p>
+  <h3 id="fh-set-guide">TV plays the tune</h3>
+  <table>
+    <tr><td style="width:24%"><b>Off</b> (start)</td><td>You are the only one playing the tune.</td></tr>
+    <tr><td><b>Quiet</b></td><td>The tune plays softly, to follow. With a phone as the microphone, keep it close to you so it hears the flute, not the speakers.</td></tr>
+    <tr><td><b>Loud</b></td><td>For learning how it goes. Scores are not fair with this on: the microphone may hear the speakers play the note.</td></tr>
+  </table>
+  <h3 id="fh-set-band">The band</h3>
+  <table>
+    <tr><td style="width:24%"><b>Full</b></td><td>Piano chords, bass and a click (or drums) at full volume.</td></tr>
+    <tr><td><b>Low</b> (start)</td><td>The band, quieter: the best for a phone listening by its own speaker.</td></tr>
+    <tr><td><b>Off</b></td><td>No band.</td></tr>
+  </table>
+  <h3 id="fh-set-fingering">Fingering picture</h3>
+  <table>
+    <tr><td style="width:24%"><b>Show</b> (start)</td><td>The keys to press for the note to play now, and the next one. A filled circle is a key pressed down, an empty circle a key up. <b>T</b> is the left thumb key, <b>E♭</b> the right little finger's key.</td></tr>
+    <tr><td><b>Hide</b></td><td>No pictures, for players who know the fingerings.</td></tr>
+  </table>
+  <div class="warn"><b>Check the fingerings.</b> The pictures are a teaching aid and have not been checked against a
+    particular method book. The game judges the <i>sound</i>, not the fingers; if your book shows a different fingering,
+    follow the book (and ask Claude to correct the chart).</div>
+  <h3 id="fh-set-close">How close counts</h3>
+  <table>
+    <tr><td style="width:24%"><b>Normal</b> (start)</td><td>A note counts within 60 cents of right (about half a semitone).</td></tr>
+    <tr><td><b>Easy-going</b></td><td>Within 85 cents: counts even when a note is well off. Good for a first try.</td></tr>
+    <tr><td><b>Strict</b></td><td>Within 40 cents: only a well-tuned note counts.</td></tr>
+  </table>
+  <p>100 cents is one semitone (C to C♯). The flute's own lean learned by <a href="#fh-tune">Tune to my flute</a> is allowed for first.</p>
+  <h3 id="fh-set-fall">Notes fall</h3>
+  <table>
+    <tr><td style="width:24%"><b>Slow</b></td><td>You see about 3 seconds ahead: the notes move slower and sit further apart.</td></tr>
+    <tr><td><b>Normal</b> (start)</td><td>About 2½ seconds ahead.</td></tr>
+    <tr><td><b>Fast</b></td><td>About 1¾ seconds ahead: the notes move faster, closer together.</td></tr>
+  </table>
+  <p>This only changes how early you see the notes, not the song's speed. On Easy you see a little further ahead.</p>
+  <h3 id="fh-set-library">My library songs</h3>
+  <table>
+    <tr><td style="width:24%"><b>Hidden</b> (start)</td><td>Only the free songbook and the built-in pieces are listed. Songs in the Rhythm Shop's own library (which may include songs kept for private practice) stay out of sight: the setting to use when showing Flute Hero to someone.</td></tr>
+    <tr><td><b>Shown</b></td><td>The library's songs are listed too, under <b>Your songs</b>.</td></tr>
+  </table>
+  <p>Showing them only lists them on this screen; nothing is shared or copied. Like every setting, it is the same on every device.</p>
+
+  <h2 id="fh-tune">Tune to my flute</h2>
+  <p>Every flute, microphone and room is a little different. If the game will not take a note you know you played right,
+    let it learn yours.</p>
+  <ol class="steps">
+    <li>Warm the flute up and tune it as you normally would.</li>
+    <li>Choose <b>Tune to my flute</b>. Stay quiet for 2 seconds: it listens to the room.</li>
+    <li>It shows a note and its fingering: <b>C D E F G A B♭ B</b>, one at a time. Play and hold each steadily for about a
+      second; the bar fills as it listens. <b>Skip this note</b> for one you do not know yet.</li>
+    <li>It shows what it learned: each note <b>right on</b>, or so many cents sharp or flat, <b>now accepted</b>.</li>
+  </ol>
+  <figure class="shot" data-shot="flute/tune"></figure>
+  <p>What it learns, and its limits:</p>
+  <ul>
+    <li><b>Each note's lean</b>: how sharp or flat this flute plays it. It allows up to <b>45 cents</b>. Further off than that,
+      it says so: the head joint may want moving (out if sharp, in if flat).</li>
+    <li><b>How clearly the microphone hears you</b>: a breathy tone or a far-off mic is allowed for, down to a floor.</li>
+    <li><b>How loud the room is</b>: sounds as quiet as the room are ignored, so fans and talking do not count.</li>
+    <li>A note it did not hear uses the flute's usual lean. A wrong note still does not count.</li>
+  </ul>
+  <p><b>Back to the standard</b> undoes it; <b>Keep the old one</b> keeps the last tuning. Do it again for another flute,
+    another microphone or another room. The menu shows how many notes are learned.</p>
+
+  <h2 id="fh-timing">Line up my timing</h2>
+  <p>Speakers, microphones, Bluetooth, casting and (with a phone as the microphone) the internet each add a small delay.
+    Left alone, a note played exactly on time could be judged late. This measures the whole delay once:</p>
+  <ol class="steps">
+    <li>Check the microphone hears you (a note shows at the top).</li>
+    <li>Choose <b>Line up my timing</b>. After a moment, 8 clicks play.</li>
+    <li>Play a short, tongued note ("tu") exactly on each click. Any note.</li>
+    <li>It shows the total delay in milliseconds and judges every note with it in mind. The menu shows the figure.</li>
+  </ol>
+  <p>Do it again whenever the set-up changes: another phone, casting to a TV, a Bluetooth speaker. If it says it heard too
+    few clicks, check the microphone and try again.</p>
+
+  <h2 id="fh-path">A path for a beginner</h2>
+  <p>A suggested order. Move on when a step feels easy (two or three stars), and go back whenever it does not.</p>
+  <table>
+    <tr><th>Step</th><th>Settings</th><th>Songs</th></tr>
+    <tr><td>1. Find the notes</td><td>Wait for me · Easy · Easy-going · fingering Show</td><td>Hot Cross Buns, Mary Had a Little Lamb</td></tr>
+    <tr><td>2. Keep time, slowly</td><td>Play along · Easy · 50% · band Low</td><td>The first songs</td></tr>
+    <tr><td>3. Up to speed</td><td>Play along · Easy · 75%, then 100%</td><td>The first songs, then level 2</td></tr>
+    <tr><td>4. More notes</td><td>Normal, then Hard · How close counts Normal</td><td>Level 2</td></tr>
+    <tr><td>5. Longer tunes</td><td>Normal or Hard · Strict once in tune</td><td>Level 3, built-in pieces</td></tr>
+  </table>
+  <ul>
+    <li><b>Hear it first</b> before a new song.</li>
+    <li>After each try, practise the <b>notes to practise</b> from the results on their own, slowly, then play the song again.</li>
+    <li>Short and often beats long and rare: two or three songs a day.</li>
+  </ul>
+
+  <h2 id="fh-show">Showing Flute Hero to someone</h2>
+  <ol class="steps">
+    <li>Set it up on the laptop with your phone as the microphone (<a href="#fh-setup-laptop-phone">Laptop + phone</a>). To show it big, plug the
+      laptop into a TV or projector with an HDMI cable (no delay), or cast it (<a href="#fh-setup-tv">Showing it on a TV</a>).</li>
+    <li>Leave <b>My library songs</b> on <b>Hidden</b>, so only the free songbook and the built-in pieces are on screen.</li>
+    <li>With that set-up and that flute, run <b>Line up my timing</b> and <b>Tune to my flute</b> once beforehand.</li>
+    <li>Start with <b>🎧 Hear it first</b> on a short songbook tune so they hear how it goes, then play it on <b>Wait for me</b>, then <b>Play along</b>.</li>
+    <li>Pause (<kbd>Esc</kbd>) and choose <b>? Reading the screen</b> to walk them through what they see. The results show the notes to practise.</li>
+  </ol>
+  <ul>
+    <li>One flute at a time: the microphone listens for one player.</li>
+    <li><b>Strict</b> plus the needle is a quick tuning check: hold a long note and watch where the needle sits.</li>
+    <li><b>Wait for me</b> with the tune off shows whether someone knows a song's fingerings; <b>Play along</b> at 50% checks rhythm without the pressure of tempo.</li>
+    <li>To leave them something to read, give them this manual as the <a href="rhythm-shop-manual.pdf">PDF</a>: it needs no password.</li>
+  </ul>
+
+  <h2 id="fh-trouble">Troubleshooting</h2>
+  <table>
+    <tr><th style="width:32%">What happens</th><th>Try this</th></tr>
+    <tr id="fh-trouble-mic"><td>The browser does not ask for the microphone, or says it is blocked</td><td>Click the icon left of the address (a lock or sliders) → <b>Microphone</b> → <b>Allow</b>, then reload. Windows: Settings → Privacy &amp; security → Microphone → let apps (and the browser) use it. Mac: System Settings → Privacy &amp; Security → Microphone → tick the browser. iPhone: Settings → Safari → Microphone → Allow. Android: Settings → Apps → Chrome → Permissions → Microphone.</td></tr>
+    <tr><td>“Phone not listening yet” on the laptop</td><td>On the phone: same 4-letter code? <b>Flute</b> picked? <b>Start listening</b> tapped, page still open, screen on? Both online? Reload the phone page and start again.</td></tr>
+    <tr><td>It hears a note but not the one I play</td><td>Play louder and steadier, nearer the microphone. Check the flute is tuned. Use <b>Tune to my flute</b>. Turn <b>TV plays the tune</b> off and <b>The band</b> to Low (the mic may be hearing the speakers).</td></tr>
+    <tr><td>Notes I play right are missed</td><td>Watch the <b>Hearing</b> needle: far off the centre? Tune the flute or use <b>Tune to my flute</b>, or set <b>How close counts</b> to Easy-going. Hold each note for its whole bar.</td></tr>
+    <tr><td>Notes count late, or the band and the bars do not line up</td><td><b>Line up my timing</b> (<a href="#fh-timing">Line up my timing</a>). On a TV by casting, try HDMI, or keep the sound on the laptop.</td></tr>
+    <tr><td>It counts notes when nobody is playing</td><td>Turn the band down or off; move the mic away from speakers; run <b>Tune to my flute</b> (it learns the room's noise).</td></tr>
+    <tr><td>No sound from the band</td><td>Check the volume and mute switch; on an iPhone the side switch silences web pages. Tap once on the page (browsers start sound only after a tap). <b>The band</b> may be Off.</td></tr>
+    <tr><td>The phone's screen goes dark</td><td>It stays awake while listening on most phones; if not, set the screen timeout longer while practising.</td></tr>
+    <tr><td>Asked for a password</td><td>See <a href="#getting-in">Getting in</a>.</td></tr>
+    <tr><td>“That song has no tune to play”</td><td>The song holds only drums or recordings. Pick another, or another part.</td></tr>
+    <tr><td>The screen is too small or too big on a laptop</td><td>Zoom with <kbd>Ctrl</kbd> + <kbd>+</kbd> / <kbd>Ctrl</kbd> + <kbd>−</kbd> (<kbd>⌘</kbd> on a Mac), and <kbd>F11</kbd> for full screen.</td></tr>
+  </table>
+
+  <h2 id="fh-faq">Questions and answers</h2>
+  <dl class="gl">
+    <dt>Does it record me?</dt><dd>No. The device that listens works out the note itself and sends only the note's pitch and loudness, never the sound. See <a href="#privacy">Privacy</a>.</dd>
+    <dt>Does it matter which octave I play?</dt><dd>No: the note name counts in any octave. Use the fingering picture for the octave the song wants.</dd>
+    <dt>Why does slowing down not make the notes longer?</dt><dd>Holding a note twice as long at half speed is hard on a beginner's breath. So the notes come further apart but last as long as at full speed (see <a href="#fh-set-speed">Speed</a>).</dd>
+    <dt>Can two flutes play at once?</dt><dd>Not on one screen: it listens for one flute. Each player can use their own phone on its own.</dd>
+    <dt>Can it play other instruments?</dt><dd>Flute Hero is for the flute. The Rhythm Shop has separate guitar lessons, and Practice Mode for flute or piano.</dd>
+    <dt>Can I add a song?</dt><dd>Yes: any song in the Rhythm Shop Studio with a tune appears under <b>Your songs</b>. Ask Claude to add free (public-domain) songs to the songbook.</dd>
+    <dt>Does it work without the internet?</dt><dd>The internet is needed to open it and, with a phone as the laptop's microphone, while playing.</dd>
+  </dl>
+
+  <h2 id="fh-colours">Note colours</h2>
+  <p>Each note name keeps its colour in every song, red C up to violet B, so a colour comes to mean a note. A song's lanes
+    show only the notes it uses, low to high.</p>
+  <table id="fh-coltable"><tr><th>Note</th><th>Colour</th><th>Note</th><th>Colour</th></tr></table>
+
+  <h2 id="fh-songbook">The songbook</h2>
+  <p>All public domain (free to use), each written for a beginner flute with piano chords, a bass and a click. Tempo is in beats a minute at 100% speed.</p>
+  <table>
+    <tr><th>Level</th><th>Song</th><th>Notes</th><th>Tempo</th></tr>
+    <tr><td>First songs</td><td>Hot Cross Buns</td><td>three notes</td><td>90</td></tr>
+    <tr><td>First songs</td><td>Mary Had a Little Lamb</td><td>also <i>Merrily We Roll Along</i></td><td>96</td></tr>
+    <tr><td>First songs</td><td>Au Clair de la Lune</td><td></td><td>92</td></tr>
+    <tr><td>First songs</td><td>Lightly Row</td><td></td><td>100</td></tr>
+    <tr><td>First songs</td><td>Canon in D (the famous part)</td><td>Pachelbel, slow half notes</td><td>72</td></tr>
+    <tr><td>Level 2</td><td>Twinkle, Twinkle, Little Star</td><td></td><td>96</td></tr>
+    <tr><td>Level 2</td><td>Frère Jacques</td><td><i>Are You Sleeping</i></td><td>100</td></tr>
+    <tr><td>Level 2</td><td>London Bridge</td><td></td><td>100</td></tr>
+    <tr><td>Level 2</td><td>Ode to Joy</td><td>Beethoven, Symphony No. 9</td><td>104</td></tr>
+    <tr><td>Level 2</td><td>Yankee Doodle</td><td></td><td>112</td></tr>
+    <tr><td>Level 2</td><td>Row, Row, Row Your Boat</td><td>in 6/8: two beats a bar</td><td>90</td></tr>
+    <tr><td>Level 2</td><td>Happy Birthday</td><td>in 3/4, starts on a lead-in</td><td>100</td></tr>
+    <tr><td>Level 2</td><td>We Wish You a Merry Christmas</td><td>in 3/4</td><td>112</td></tr>
+    <tr><td>Level 2</td><td>Jingle Bells (chorus)</td><td></td><td>112</td></tr>
+    <tr><td>Level 3</td><td>Amazing Grace</td><td>in 3/4, starts on a lead-in</td><td>84</td></tr>
+    <tr><td>Level 3</td><td>Silent Night</td><td>in 6/8, F major (B♭)</td><td>76</td></tr>
+    <tr><td>Level 3</td><td>Auld Lang Syne</td><td>the verse, starts on a lead-in</td><td>84</td></tr>
+  </table>
+
+  <h2 id="fh-specs">Specifications and limits</h2>
+  <table>
+    <tr><td style="width:34%">Notes heard</td><td>About A3 to E7 (216 to 2,550 Hz): the whole range of a concert flute, C4 to C7. Judged by note name, any octave.</td></tr>
+    <tr><td>Pitch finding</td><td>The McLeod pitch method, on the listening device, many times a second. A reading must be clear enough (82% by default; tuning may lower it to no less than 65%) and louder than the room.</td></tr>
+    <tr><td>In tune</td><td>Within 60 cents (Normal), 85 (Easy-going) or 40 (Strict), after the learned lean of up to 45 cents.</td></tr>
+    <tr><td>Judging (Play along)</td><td>Perfect ≥ 70% of the note held, Good ≥ 30%; the first 0.12 s is not counted; up to 0.1 s early counts.</td></tr>
+    <tr><td>Judging (Wait for me)</td><td>A note is played when heard for 0.2 s; Perfect within 1.5 s of arriving.</td></tr>
+    <tr><td>Score</td><td>100 / 50 / 0, multiplier +0.5 every 8 in a row, up to ×4. Stars at 95%, 80%, 60% accuracy.</td></tr>
+    <tr><td>Speeds</td><td>100%, 75%, 50% of the song's tempo; each note held as long as at 100%.</td></tr>
+    <tr><td>Look ahead</td><td>Slow 3.2 s, Normal 2.4 s, Fast 1.7 s (Easy +15%).</td></tr>
+    <tr><td>Count-in</td><td>3 seconds.</td></tr>
+    <tr><td>Phone-to-screen link</td><td>A 4-character code; about 25 small messages a second through the Rhythm Shop server; one flute per code.</td></tr>
+    <tr><td>Screens</td><td>Phones (upright), laptops and TVs (960 × 540 and up). Big-screen layout on any screen wider than about 760 points.</td></tr>
+    <tr><td>Browsers</td><td>Current Chrome, Edge, Safari or Firefox. The microphone needs a secure (https) page, which the Rhythm Shop is.</td></tr>
+  </table>
 
   <!-- ═══════════════════ PART FIVE ═══════════════════ -->
   <div class="part" id="guitar-part">Part five · Guitar lessons</div>
@@ -874,7 +1298,7 @@
     <b>Start the camera</b>, and prop the phone under the TV facing you. Only the hands' positions are sent, never the video. Games:
     <b>Drum pads</b> (bring a hand down on a pad; faster = louder) and <b>Balloon pop</b> (pinch a balloon; 45 seconds).</p>
   <h3 id="more-flute-guitar">Flute Hero and Guitar lessons</h3>
-  <p>Both are tiles on the More menu, with a phone by the player as the microphone: see <a href="#flutehero">Part four</a> and
+  <p>Both are tiles on the More menu, with a phone by the player as the microphone: see <a href="#fh-about">Part four</a> and
     <a href="#guitar-tv">Guitar lessons on the TV</a>.</p>
 
   <!-- ═══════════════════ PART SEVEN ═══════════════════ -->
@@ -942,7 +1366,7 @@
     <tr><th>Where</th><th>Songs</th></tr>
     <tr><td>Studio templates</td><td>Trap, Boom Bap, Lo-Fi, House, R&amp;B, Blank; Bach: Prelude in C, Bach: Passion Chorale, Beethoven: Für Elise, Beethoven: Ode to Joy, Beethoven: Symphony No. 5 (opening), Greensleeves, Hot Cross Buns</td></tr>
     <tr><td>Practice Mode</td><td>Hot Cross Buns, Merrily We Roll Along, Au Clair de la Lune, Mary Had a Little Lamb, Twinkle Twinkle Little Star, When the Saints Go Marching In, London Bridge, Ode to Joy, Jingle Bells (chorus)</td></tr>
-    <tr><td>Flute Hero songbook</td><td>17 tunes in three levels: see the <a href="flute-hero-manual.html#songbook">Flute Hero manual</a></td></tr>
+    <tr><td>Flute Hero songbook</td><td>17 tunes in three levels: see <a href="#fh-songbook">the flute songbook</a></td></tr>
     <tr><td>Guitar lessons</td><td>Songbook tunes as tab and strummed, plus original jams (A minor/E, D/A, E minor/D, Em C G D)</td></tr>
   </table>
   <p class="dim">All of these are public domain or original. Songs under copyright only ever live in your own private library.</p>
@@ -950,6 +1374,8 @@
   <h2 id="glossary" data-app="D">Glossary</h2>
   <dl class="gl">
     <dt id="g-808">808</dt><dd>A deep, booming bass drum sound with a pitch, from the Roland TR-808 drum machine; in the Studio, both an instrument (with notes and slides) and a drum hit.</dd>
+    <dt id="g-accuracy">Accuracy</dt><dd>Perfects plus half the Goods, as a share of all the notes in the song.</dd>
+    <dt id="g-band">Band</dt><dd>The other parts of a song (piano chords, bass, click or drums) that play while you play yours.</dd>
     <dt id="g-bar">Bar (measure)</dt><dd>A group of beats, usually four. The Studio's timeline is counted in bars; 16 steps make a bar.</dd>
     <dt id="g-beat">Beat</dt><dd>The steady pulse you tap your foot to.</dd>
     <dt id="g-block">Block</dt><dd>A coloured run on the Studio's timeline: which pattern letter a track plays for those bars.</dd>
@@ -958,33 +1384,46 @@
     <dt id="g-cent">Cent</dt><dd>A hundredth of a semitone: how far a note is from perfectly in tune.</dd>
     <dt id="g-character">Character</dt><dd>The Studio's one-knob tone for a track (Warm, Punchy, Lo-fi, Vocal…).</dd>
     <dt id="g-chordbox">Chord box</dt><dd>A picture of the guitar neck standing up with dots for the fingers.</dd>
+    <dt id="g-clarity">Clarity</dt><dd>How clearly the microphone hears a pitch, as opposed to breath or noise.</dd>
     <dt id="g-code">Code</dt><dd>The 4 letters a TV or laptop shows so a phone can be its microphone (or camera).</dd>
+    <dt id="g-countin">Count-in</dt><dd>The 3, 2, 1 before a song starts.</dd>
     <dt id="g-export">Export</dt><dd>Making a .wav file of the whole song, through the mixer, effects and mastering.</dd>
     <dt id="g-fingering">Fingering</dt><dd>Which keys or holes to cover for a note.</dd>
+    <dt id="g-flat">Flat / sharp</dt><dd>A note a little low (flat) or high (sharp). Also the ♭ and ♯ in a note's name, a semitone lower or higher.</dd>
     <dt id="g-fret">Fret</dt><dd>The metal strips across a guitar's neck; "fret 1" = press just behind the first one.</dd>
     <dt id="g-gm">General MIDI</dt><dd>A standard list of 128 instrument sounds; the Studio has about 110 of them.</dd>
+    <dt id="g-hit">Hit line</dt><dd>The line near the bottom where each note should start.</dd>
     <dt id="g-kit">Kit</dt><dd>A set of drum sounds that go together.</dd>
+    <dt id="g-lane">Lane</dt><dd>A column on the screen for one note name, in its own colour.</dd>
     <dt id="g-latency">Latency (delay)</dt><dd>The time sound takes through speakers, microphones, Wi-Fi or casting. <b>Line up my timing</b> measures it.</dd>
+    <dt id="g-level">Level</dt><dd>Easy, Normal or Hard: how many of the tune's notes you play.</dd>
     <dt id="g-library">Library</dt><dd>Your saved Studio songs on the Rhythm Shop server, private behind the password.</dd>
     <dt id="g-mastering">Mastering</dt><dd>The last polish on a whole song before export: even loudness and a limit so it never clips.</dd>
     <dt id="g-midi">MIDI</dt><dd>Notes as data, not sound: a MIDI keyboard plays the Studio; a .mid file opens as a song.</dd>
+    <dt id="g-multiplier">Multiplier</dt><dd>Points are multiplied by this; it grows with your streak.</dd>
     <dt id="g-musicxml">MusicXML</dt><dd>Sheet music as a file (.musicxml, .xml, .mxl); the Studio opens it as a song.</dd>
     <dt id="g-octave">Octave</dt><dd>The same note name, higher or lower.</dd>
     <dt id="g-open">Open string</dt><dd>A guitar string played without pressing a fret.</dd>
+    <dt id="g-part">Part</dt><dd>One instrument's line in a song. You play one part; the rest are the band.</dd>
     <dt id="g-pattern">Pattern (A–D)</dt><dd>One of four short parts each Studio instrument has; the timeline chooses which plays where.</dd>
     <dt id="g-pianoroll">Piano roll</dt><dd>A grid of notes: up = higher, along = later; the length of a bar = how long the note is held.</dd>
     <dt id="g-pd">Public domain</dt><dd>Music free for anyone to use, because its copyright has ended.</dd>
     <dt id="g-pump">Pump (sidechain)</dt><dd>A track ducking in volume on each kick, for a breathing, dance-music feel.</dd>
+    <dt id="g-qr">QR code (the square)</dt><dd>The black-and-white square on the big screen. A phone's camera opens its link.</dd>
     <dt id="g-sample">Sample</dt><dd>A recording of a real instrument or sound, played back at different pitches.</dd>
     <dt id="g-section">Section</dt><dd>A part of a Studio song (intro, verse, chorus…) on the timeline.</dd>
     <dt id="g-semitone">Semitone</dt><dd>The smallest step between notes, such as C to C♯.</dd>
+    <dt id="g-songbook">Songbook</dt><dd>Flute Hero's own 17 songs, written for a beginner flute.</dd>
     <dt id="g-stem">Stem</dt><dd>One instrument's part of a recorded song, on its own (drums, bass…).</dd>
+    <dt id="g-streak">Streak</dt><dd>Notes in a row without a miss (“6 in a row”).</dd>
     <dt id="g-studioview">StudioView</dt><dd>The Studio's TV screens and the Android TV app that shows them.</dd>
     <dt id="g-swing">Swing</dt><dd>Delaying every other sixteenth a little, for a looser, bouncy feel.</dd>
     <dt id="g-tab">Tab</dt><dd>Guitar music written as six lines (the strings) with fret numbers on them.</dd>
     <dt id="g-template">Template</dt><dd>A ready-made song to start from.</dd>
+    <dt id="g-tempo">Tempo</dt><dd>How fast the music goes, in BPM.</dd>
     <dt id="g-timeline">Timeline</dt><dd>The Studio's song laid out left to right, a row per instrument.</dd>
     <dt id="g-track">Track</dt><dd>One instrument (or one drum sound) in a Studio song.</dd>
+    <dt id="g-tuning">Tuning (learned)</dt><dd>What <a href="#fh-tune">Tune to my flute</a> learns: each note's lean, the mic's clarity and the room's loudness.</dd>
     <dt id="g-wait">Wait for me</dt><dd>A way of playing in the games and lessons where each note waits until you play it.</dd>
   </dl>
 
@@ -1003,6 +1442,14 @@
 const HOST = /^(localhost|127\.|0\.0\.0\.0)/.test(location.hostname) ? 'rhythm-maker-production.up.railway.app' : location.host;
 document.querySelectorAll('[data-host]').forEach(e => { e.textContent = (e.dataset.host === 'url' ? 'https://' : '') + HOST + e.textContent; });
 
+// Flute Hero's note colours (the same list as the game)
+(() => { const t = document.getElementById('fh-coltable'); if (!t) return;
+  const NAME = ['C', 'C♯', 'D', 'E♭', 'E', 'F', 'F♯', 'G', 'A♭', 'A', 'B♭', 'B'];
+  const COL = ['#d0563f', '#d9773a', '#e0943a', '#d9b13a', '#d8c64a', '#6fae4a', '#4a9b6e', '#3fa39b', '#4a8fb0', '#4a7fd0', '#6f6fc8', '#9a6fc8'];
+  const CN = ['red', 'red-orange', 'orange', 'gold', 'yellow', 'green', 'sea green', 'teal', 'sky blue', 'blue', 'indigo', 'violet'];
+  for (let i = 0; i < 6; i++) t.insertAdjacentHTML('beforeend', '<tr>' + [i, i + 6].map(k => `<td style="font-family:Georgia,serif;font-size:17px">${NAME[k]}</td><td><span class="sw" style="background:${COL[k]}"></span>${CN[k]}</td>`).join('') + '</tr>');
+})();
+
 // chapter numbers: 1, 2, 3... through the book; appendices A, B, C...
 const H2 = [...document.querySelectorAll('.wrap h2[id]')].filter(h => !h.classList.contains('nonum'));
 let n = 0;
@@ -1017,32 +1464,173 @@ if (toc) toc.insertAdjacentHTML('beforeend', '<div class="p">Back of the book</d
 
 // the index: term -> places
 const IDX = {
-  '808': ['g-808', 'roll', 'hit808'], 'Accent, ghost note, roll': ['editor'], 'Ask a music question': ['practice-ask'], 'Ask Claude': ['claude'],
-  'Audio clips and uploads': ['audio'], 'Autosave': ['save'], 'Band (Flute Hero)': ['flute-settings'], 'Bar': ['g-bar'], 'Beat': ['g-beat'],
-  'Block on the timeline': ['timeline', 'block-part', 'g-block'], 'BPM (tempo)': ['g-bpm', 'quick'], 'Build your own song (Practice)': ['practice-ways'],
-  'Capabilities': ['capabilities'], 'Casting to a TV': ['devices', 'flute-setup', 'g-cast'], 'Cents': ['g-cent', 'flute-settings'],
-  'Character': ['character', 'g-character'], 'Chords (guitar)': ['guitar-chords', 'guitar-lessons'], 'Chord box': ['guitar-chords', 'g-chordbox'],
-  'Code (4 letters)': ['flute-setup', 'guitar-tv', 'g-code'], 'Coach notes': ['guitar-tv'], 'Controller (PS4)': ['tv-controller', 'app-controls'],
-  'Controller: your buttons': ['tv-windows'], 'Credits for sounds': ['app-sounds', 'real'], 'Dice (random patterns)': ['random'],
-  'Drum kit instrument': ['hit808'], 'Drum machine': ['editor'], 'Exporting a .wav': ['mastering', 'g-export'], 'Family band': ['guitar-tv'],
-  'Fingering': ['practice-instruments', 'g-fingering'], 'Flute Hero': ['flutehero', 'flute-setup', 'flute-settings'], 'Follow (⇥)': ['follow'],
-  'Fret': ['g-fret'], 'General MIDI': ['gm', 'g-gm', 'app-sounds'], 'Glossary': ['glossary'], 'Guitar lessons': ['guitar', 'guitar-lessons', 'guitar-tv'],
-  'Hands (phone camera)': ['more-hands'], 'HDMI': ['devices'], 'Hear it first': ['flute-settings'], 'Hear only this, solo': ['hear'],
-  'Home page': ['getting-in'], 'Home screen icon': ['install'], 'Hum in / Tap in': ['save'], 'Install the app': ['install'],
-  'Install the TV app': ['tv-get'], 'Keep in time': ['keepintime'], 'Keyboard at the bottom (dock)': ['dock'], 'Keyboard shortcuts': ['keys', 'app-controls'],
-  'Latency (delay)': ['g-latency', 'help-sound'], 'Library': ['kept', 'save', 'g-library'], 'Line up my timing': ['flute-settings', 'guitar-tv', 'help-sound'],
-  'Locks': ['roll'], 'Mastering': ['mastering', 'g-mastering'], 'Microphone': ['devices', 'help-mic', 'record'], 'MIDI keyboard': ['midi', 'g-midi'],
-  'Minecraft build planner': ['more-mc'], 'Mixer': ['mixer'], 'More on the TV': ['tv-more'], 'MusicXML and MIDI files': ['save', 'g-musicxml'],
-  'Note block songs': ['more-noteblocks'], 'Octave': ['g-octave', 'practice-instruments'], 'Pads': ['pads'], 'Password': ['getting-in', 'privacy'],
-  'Patterns A–D': ['abcd', 'g-pattern'], 'Phone': ['devices', 'phone'], 'Piano roll': ['roll', 'g-pianoroll'], 'Practice Mode': ['practice', 'practice-ways', 'practice-settings'],
-  'Privacy': ['privacy', 'kept'], 'Public domain': ['g-pd', 'app-songs'], 'Pump (sidechain)': ['g-pump'], 'Questions and answers': ['faq'],
-  'Random patterns': ['random'], 'Recorded instruments': ['real', 'app-sounds'], 'Recording': ['record'], 'Rec song (TV)': ['tv-controller'],
-  'Rhythm game': ['more-rhythm'], 'Save, Save as, versions': ['save'], 'Songbook (flute)': ['flute-settings', 'app-songs'], 'Songs built in': ['app-songs'],
-  'Sound from the TV or the PC': ['tv-sound'], 'Sound library': ['library', 'app-sounds'], 'StudioView': ['tv', 'g-studioview'], 'Swing': ['g-swing'],
-  'Tab (guitar)': ['guitar-parts', 'g-tab'], 'Templates': ['app-songs', 'g-template'], 'Timeline': ['timeline', 'g-timeline'], 'Tour': ['tour'],
-  'Troubleshooting': ['trouble', 'help-mic', 'help-sound'], 'Tune (vocals)': ['audio'], 'Tune to my flute': ['flute-settings'], 'Tuner (guitar)': ['guitar'],
-  'TV': ['tv', 'tv-get', 'tv-sound', 'tv-controller'], 'Volume and pan per hit': ['hitmix'], 'Wait for me': ['flute-settings', 'guitar-parts', 'g-wait'],
-  'Watch my hands (piano)': ['practice-instruments'], 'Where things are saved': ['kept'], 'Windows (Studio)': ['windows'], 'Windows (TV)': ['tv-windows']
+  "808": ["g-808","roll","hit808"],
+  "Accent, ghost note, roll": ["editor"],
+  "Accuracy": ["fh-points","g-accuracy"],
+  "Ask a music question": ["practice-ask"],
+  "Ask Claude": ["claude"],
+  "Audio clips and uploads": ["audio"],
+  "Autosave": ["save"],
+  "Band (Flute Hero)": ["fh-settings"],
+  "Band, the": ["fh-set-band","g-band"],
+  "Bar": ["g-bar"],
+  "Bars (falling notes)": ["fh-screen","g-bar"],
+  "Beat": ["g-beat"],
+  "Beat lines": ["fh-screen","g-beat"],
+  "Best score": ["fh-points","fh-faq"],
+  "Block on the timeline": ["timeline","block-part","g-block"],
+  "Bluetooth speaker": ["fh-timing"],
+  "BPM": ["g-bpm","fh-songbook"],
+  "BPM (tempo)": ["g-bpm","quick"],
+  "Build your own song (Practice)": ["practice-ways"],
+  "Built-in pieces": ["fh-songs-list"],
+  "Capabilities": ["capabilities","fh-capabilities"],
+  "Casting to a TV": ["devices","fh-setup","g-cast","fh-setup-tv"],
+  "Cents": ["g-cent","fh-settings","fh-set-close","g-cents"],
+  "Character": ["character","g-character"],
+  "Chord box": ["guitar-chords","g-chordbox"],
+  "Chords (guitar)": ["guitar-chords","guitar-lessons"],
+  "Chromecast": ["fh-setup-tv"],
+  "Clarity": ["fh-tune","g-clarity","fh-specs"],
+  "Coach notes": ["guitar-tv"],
+  "Code (4 letters)": ["fh-setup","guitar-tv","g-code","fh-setup-laptop-phone"],
+  "Colours of notes": ["fh-colours"],
+  "Controller (game)": ["app-controls"],
+  "Controller (PS4)": ["tv-controller","app-controls"],
+  "Controller: your buttons": ["tv-windows"],
+  "Controls": ["app-controls"],
+  "Count-in": ["fh-screen","g-countin"],
+  "Credits for sounds": ["app-sounds","real"],
+  "Delay (latency)": ["fh-timing","g-latency"],
+  "Dice (random patterns)": ["random"],
+  "Download (PDF)": ["cover"],
+  "Drum kit instrument": ["hit808"],
+  "Drum machine": ["editor"],
+  "Easy / Normal / Hard": ["fh-set-level"],
+  "Easy-going": ["fh-set-close"],
+  "Exporting a .wav": ["mastering","g-export"],
+  "Family band": ["guitar-tv"],
+  "Fingering": ["practice-instruments","g-fingering"],
+  "Fingering picture": ["fh-set-fingering","g-fingering"],
+  "Flat and sharp": ["fh-screen","g-flat"],
+  "Flute Hero": ["fh-about","fh-setup","fh-settings"],
+  "Follow (⇥)": ["follow"],
+  "Fret": ["g-fret"],
+  "Full screen (F11)": ["fh-setup-tv"],
+  "General MIDI": ["gm","g-gm","app-sounds"],
+  "Glossary": ["glossary"],
+  "Good": ["fh-judging"],
+  "Guitar lessons": ["guitar","guitar-lessons","guitar-tv"],
+  "Hands (phone camera)": ["more-hands"],
+  "HDMI": ["devices"],
+  "HDMI cable": ["fh-setup-tv"],
+  "Head joint": ["fh-tune"],
+  "Hear it first": ["fh-settings","fh-hear"],
+  "Hear only this, solo": ["hear"],
+  "Hearing needle": ["fh-screen"],
+  "Hiding your own songs": ["fh-set-library"],
+  "Hit line": ["fh-screen","g-hit"],
+  "Home page": ["getting-in"],
+  "Home screen icon": ["install"],
+  "How close counts": ["fh-set-close"],
+  "How it plays": ["fh-set-mode"],
+  "Hum in / Tap in": ["save"],
+  "Install the app": ["install"],
+  "Install the TV app": ["tv-get"],
+  "Keep in time": ["keepintime"],
+  "Keyboard at the bottom (dock)": ["dock"],
+  "Keyboard shortcuts": ["keys","app-controls"],
+  "Lanes": ["fh-screen","g-lane","fh-colours"],
+  "Laptop + phone": ["fh-setup-laptop-phone"],
+  "Laptop on its own": ["fh-setup-laptop"],
+  "Latency (delay)": ["g-latency","help-sound"],
+  "Lessons, using in": ["fh-lessons"],
+  "Level": ["fh-set-level","g-level"],
+  "Library": ["kept","save","g-library"],
+  "Library songs": ["fh-songs-list","fh-set-library"],
+  "Line up my timing": ["fh-settings","guitar-tv","help-sound","fh-timing"],
+  "Locks": ["roll"],
+  "Mastering": ["mastering","g-mastering"],
+  "Microphone": ["devices","help-mic","record"],
+  "Microphone permission": ["fh-trouble-mic"],
+  "MIDI keyboard": ["midi","g-midi"],
+  "Minecraft build planner": ["more-mc"],
+  "Missed": ["fh-judging"],
+  "Mixer": ["mixer"],
+  "More on the TV": ["tv-more"],
+  "Multiplier": ["fh-points","g-multiplier"],
+  "MusicXML and MIDI files": ["save","g-musicxml"],
+  "My library songs": ["fh-set-library"],
+  "Note block songs": ["more-noteblocks"],
+  "Notes fall": ["fh-set-fall"],
+  "Notes to practise": ["fh-results"],
+  "Octave": ["g-octave","practice-instruments"],
+  "Octaves": ["fh-judging","g-octave"],
+  "Pads": ["pads"],
+  "Parts": ["fh-parts","g-part"],
+  "Password": ["getting-in","privacy"],
+  "Path for a beginner": ["fh-path"],
+  "Patterns A–D": ["abcd","g-pattern"],
+  "Pause": ["fh-pause"],
+  "Perfect": ["fh-judging"],
+  "Phone": ["devices","phone"],
+  "Phone on its own": ["fh-setup-phone"],
+  "Piano roll": ["roll","g-pianoroll"],
+  "Points": ["fh-points"],
+  "Practice Mode": ["practice","practice-ways","practice-settings"],
+  "Privacy": ["privacy","kept"],
+  "Progress line": ["fh-screen"],
+  "Public domain": ["g-pd","app-songs","fh-songbook"],
+  "Pump (sidechain)": ["g-pump"],
+  "QR code": ["fh-setup-laptop-phone","g-qr"],
+  "Questions and answers": ["faq"],
+  "Quick start": ["fh-quick"],
+  "Random patterns": ["random"],
+  "Rec song (TV)": ["tv-controller"],
+  "Recorded instruments": ["real","app-sounds"],
+  "Recording": ["record"],
+  "Results": ["fh-results"],
+  "Rhythm game": ["more-rhythm"],
+  "Save, Save as, versions": ["save"],
+  "Screen mirroring": ["fh-setup-tv"],
+  "Settings": ["fh-settings"],
+  "Signing in": ["getting-in"],
+  "Songbook": ["fh-songbook","g-songbook"],
+  "Songbook (flute)": ["fh-settings","app-songs"],
+  "Songs": ["fh-songs"],
+  "Songs built in": ["app-songs"],
+  "Sound from the TV or the PC": ["tv-sound"],
+  "Sound library": ["library","app-sounds"],
+  "Specifications": ["fh-specs"],
+  "Speed (slow down)": ["fh-set-speed","fh-faq"],
+  "Stars": ["fh-points"],
+  "Streak": ["fh-points","g-streak"],
+  "Strict": ["fh-set-close"],
+  "StudioView": ["tv","g-studioview"],
+  "Swing": ["g-swing"],
+  "Tab (guitar)": ["guitar-parts","g-tab"],
+  "Teachers": ["fh-path","fh-lessons"],
+  "Templates": ["app-songs","g-template"],
+  "Tempo": ["g-tempo","fh-songbook"],
+  "Then (next note)": ["fh-screen"],
+  "Timeline": ["timeline","g-timeline"],
+  "Tour": ["tour"],
+  "Troubleshooting": ["trouble","help-mic","help-sound","fh-trouble"],
+  "Tune (vocals)": ["audio"],
+  "Tune to my flute": ["fh-settings","fh-tune","g-tuning"],
+  "Tuner (guitar)": ["guitar"],
+  "TV": ["tv","tv-get","tv-sound","tv-controller"],
+  "TV plays the tune": ["fh-set-guide"],
+  "TV, showing on a": ["fh-setup-tv"],
+  "Volume and pan per hit": ["hitmix"],
+  "Wait for me": ["fh-settings","guitar-parts","g-wait","fh-set-mode"],
+  "Watch my hands (piano)": ["practice-instruments"],
+  "Where things are saved": ["kept"],
+  "White box on the line": ["fh-screen"],
+  "Windows (Studio)": ["windows"],
+  "Windows (TV)": ["tv-windows"],
+  "Windows + K": ["fh-setup-tv"],
+  "Your songs": ["fh-songs-list"]
 };
 function label(id) {
   const el = document.getElementById(id);

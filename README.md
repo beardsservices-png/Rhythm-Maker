@@ -31,7 +31,7 @@ Two things, from one static Node server:
   and research notes: `docs/studio-redesign.md`. **The manual** (the whole Rhythm Shop: Studio,
   Practice Mode, Flute Hero, Guitar lessons, the TV) with real screenshots and numbered callouts:
   `manual.html` + `rhythm-shop-manual.pdf` (pictures regenerate with `tools/make-manual.js`,
-  `tools/make-flute-manual.js` and `tools/make-shop-manual.js`).
+  `tools/make-flute-manual.js`, then `tools/make-shop-manual.js` for the PDF).
 
 - **StudioView** (`tv.html` + the `tv-app/` Android TV app) — the Studio on the TV,
   driven by the remote or a DualShock 4, with the sound still coming from the PC.
@@ -84,7 +84,7 @@ public/
                          pads (every drum as a big pad — the Handspace layout, no camera)
     samples/             the recordings (mono MP3s, ~11 MB) — tools/build-samples.js
   manual.html + manual/ the Rhythm Shop manual and its screenshots/callouts (manual/flute, manual/shop)
-  rhythm-shop-manual.pdf the same book, printable; flute-hero-manual.html/.pdf Flute Hero's own manual
+  rhythm-shop-manual.pdf the same book, printable (flute-hero-manual.html only redirects into its Flute Hero part)
 tools/make-manual.js    re-takes the Studio's screenshots for the manual from the running app
 tools/make-shop-manual.js  the manual's other screenshots + prints rhythm-shop-manual.pdf
 tools/build-samples.js  fetches, trims, pitch-checks and encodes public/samples/ (needs ffmpeg)

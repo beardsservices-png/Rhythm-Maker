@@ -254,18 +254,20 @@ const PD = require('../public/js/practice/pitch-detector.js');
     man.on('pageerror', e => manErr.push(e.message)); man.on('response', r => { if (r.status() >= 400) manErr.push(r.status() + ' ' + r.url()); });
     await man.goto(B + '/flute-manual');
     await man.waitForFunction(() => window.__manualReady, null, { timeout: 8000 });
-    await man.waitForFunction(() => [...document.images].every(i => i.complete), null, { timeout: 8000 });
+    await man.evaluate(async () => { document.querySelectorAll('img').forEach(i => { i.loading = 'eager'; }); await Promise.all([...document.images].map(i => i.complete ? 0 : new Promise(r => { i.onload = i.onerror = r; }))); });   // the book loads pictures lazily
     const links = await man.evaluate(() => [...document.querySelectorAll('a[href^="#"]')].map(a => a.getAttribute('href').slice(1)).filter(id => !document.getElementById(id)));
     ok('manual: every link inside it lands somewhere', links.length === 0, links.join(','));
     ok('manual: has contents, glossary and index', await man.evaluate(() => ['contents', 'glossary', 'index'].every(id => document.getElementById(id)) && document.querySelectorAll('#idx a').length > 80 && document.querySelectorAll('dl.gl dt[id]').length >= 20));
     ok('manual: every picture loads, with its numbered boxes', await man.evaluate(() => [...document.images].every(i => i.naturalWidth > 100) && document.querySelectorAll('.mark').length >= 30));
     const helpSecs = await page.evaluate(() => { const src = [...document.scripts].map(s => s.textContent).join('\n'); return [...src.matchAll(/sec: '([a-z-]+)'/g)].map(m => m[1]); });
-    const missing = await man.evaluate(ids => ids.filter(id => !document.getElementById(id)), helpSecs);
+    const missing = await man.evaluate(ids => ids.filter(id => !document.getElementById('fh-' + id)), helpSecs);   // Flute Hero = part four of the Rhythm Shop manual
     ok('every help box points at a real section of the manual', helpSecs.length >= 13 && missing.length === 0, missing.join(','));
     ok('manual: no errors', manErr.length === 0, manErr.join(' | '));
-    ok('the PDF of the manual is there', (await fetch(B + '/flute-hero-manual.pdf')).headers.get('content-type') === 'application/pdf');
+    ok('the PDF of the manual is there (the old Flute Hero PDF address leads to it)', (await fetch(B + '/flute-hero-manual.pdf')).headers.get('content-type') === 'application/pdf');
+    const old = await browser.newPage(); await old.goto(B + '/flute-hero-manual.html#set-speed'); await old.waitForURL(/manual\.html#fh-set-speed/, { timeout: 5000 }).catch(() => {});
+    ok('the old Flute Hero manual address lands on the same page of the Rhythm Shop manual', /manual\.html#fh-set-speed$/.test(old.url()), old.url()); await old.close();
     await man.close();
-    for (const [a, to] of [['/flute', '/tv-flute.html'], ['/mic', '/flute-mic.html'], ['/flute-manual', '/flute-hero-manual.html']]) {
+    for (const [a, to] of [['/flute', '/tv-flute.html'], ['/mic', '/flute-mic.html'], ['/flute-manual', '/manual.html#flute-part']]) {
       const r = await fetch(B + a, { redirect: 'manual' }); ok(`${a} is a short address for ${to}`, r.status === 302 && r.headers.get('location') === to); }
 
     // tune to my flute: quiet, then each note held; this flute plays everything 35 cents sharp and breathy

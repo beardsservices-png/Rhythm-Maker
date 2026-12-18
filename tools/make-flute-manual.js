@@ -1,11 +1,11 @@
-// make-flute-manual.js — the pictures for Flute Hero's manual (public/flute-hero-manual.html), taken from the
-// real game with a pretend flute, where each numbered box goes, and the manual printed as a PDF.
+// make-flute-manual.js — the pictures for Flute Hero's part of the Rhythm Shop manual (public/manual.html, data-shot
+// "flute/..."), taken from the real game with a pretend flute, and where each numbered box goes.
 //
-// Re-run it after any change you can see in Flute Hero or its manual:
+// Re-run it after any change you can see in Flute Hero, then tools/make-shop-manual.js (which prints the PDF):
 //   npm install --no-save playwright     (or use one already installed)
 //   node tools/make-flute-manual.js      (starts its own server on a spare port, with an empty data folder)
 //
-// Writes public/manual/flute/<shot>.png, public/manual/flute/callouts.json and public/flute-hero-manual.pdf.
+// Writes public/manual/flute/<shot>.png and public/manual/flute/callouts.json.
 
 const { chromium } = require('playwright');
 const { spawn } = require('child_process');
@@ -165,48 +165,7 @@ fs.mkdirSync(OUT, { recursive: true });
 
     fs.writeFileSync(path.join(OUT, 'callouts.json'), JSON.stringify(callouts, null, 1));
 
-    // ── the manual as a PDF (the page's print layout: light, a part per page). Printed twice: the first time to find
-    // which page each section lands on, the second with those page numbers in the contents and the index. ──
-    page = await browser.newPage({ viewport: { width: 1000, height: 1400 } });
-    await page.emulateMedia({ media: 'print' });
-    await page.goto(B + '/flute-hero-manual.html');
-    await page.waitForFunction(() => window.__manualReady && [...document.images].every(i => i.complete), null, { timeout: 15000 });
-    const pdfOpts = file => ({ path: file, format: 'Letter', printBackground: true,
-      margin: { top: '14mm', bottom: '16mm', left: '13mm', right: '13mm' }, displayHeaderFooter: true, headerTemplate: '<span></span>',
-      footerTemplate: '<div style="font-size:8px;width:100%;text-align:center;color:#777;font-family:Georgia,serif">Flute Hero · user manual · page <span class="pageNumber"></span> of <span class="totalPages"></span></div>' });
-    const first = path.join(data, 'first.pdf'), final = path.join(ROOT, 'public', 'flute-hero-manual.pdf');
-    await page.pdf(pdfOpts(first));
-    let pages = null;
-    try { pages = require('child_process').execFileSync('pdftotext', ['-layout', first, '-'], { encoding: 'utf8', maxBuffer: 64e6 }).split('\f'); }
-    catch (_) { console.log('  (pdftotext not found: the PDF has no page numbers in its contents)'); }
-    if (pages) {
-      const squash = t => t.replace(/contents ↑/g, '').replace(/[^\p{L}\p{N}]+/gu, '').toLowerCase();
-      const flat = pages.map(squash);
-      // every place the contents or the index points to, in the order they come in the manual, with the words to look for
-      const targets = await page.evaluate(() => {
-        const ids = new Set([...document.querySelectorAll('.toc a, .idx a')].map(a => a.getAttribute('href').slice(1)));
-        return [...document.querySelectorAll('[id]')].filter(e => ids.has(e.id)).map(e => {
-          const el = e.tagName === 'TR' ? e.querySelector('td') : e.tagName === 'SECTION' ? e.querySelector('h1') : e;
-          return { id: e.id, text: el.innerText.replace(/contents ↑/g, '').trim().slice(0, 60) };
-        });
-      });
-      const where = {}; let from = 2;                            // the contents themselves are on the first pages
-      for (const t of targets) {
-        if (t.id === 'cover') { where.cover = 1; continue; }
-        const w = squash(t.text); let found = -1;
-        for (let i = from; i < flat.length && w; i++) if (flat[i].includes(w)) { found = i; break; }
-        if (found >= 0) { where[t.id] = found + 1; from = found; }
-      }
-      console.log('  page numbers found for ' + Object.keys(where).length + ' of ' + targets.length + ' places');
-      await page.evaluate(where => {
-        document.querySelectorAll('.toc a').forEach(a => { const n = where[a.getAttribute('href').slice(1)]; if (n) a.insertAdjacentHTML('beforeend', `<span class="pg">${n}</span>`); });
-        document.querySelectorAll('.idx a').forEach(a => { const n = where[a.getAttribute('href').slice(1)]; if (n) a.textContent = 'p. ' + n; });
-        const d = document.querySelector('.idx'); if (d) d.insertAdjacentHTML('beforebegin', '<p class="dim">Numbers are page numbers.</p>');
-      }, where);
-    }
-    await page.pdf(pdfOpts(final));
-    console.log('  flute-hero-manual.pdf');
-    await page.close();
+    // the PDF: tools/make-shop-manual.js prints the whole Rhythm Shop manual, Flute Hero's part included
   } catch (e) { console.error(e); process.exitCode = 1; }
   finally { await browser.close(); server.kill(); }
 })();

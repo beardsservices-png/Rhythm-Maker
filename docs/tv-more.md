@@ -116,10 +116,10 @@ picker and the pause menu) explains every choice. Short addresses: `/flute`, `/m
 **My library songs: Hidden / Shown** (18 Dec, Brian: "I don't want to jeopardize any songs that are 'for practice only'"):
 starts Hidden, so Flute Hero lists only the free songbook and built-in pieces (it doesn't even ask the server for the
 library list); Shown adds *Your songs*. The manual's pictures were taken with an empty library.
-**The manual:** `public/flute-hero-manual.html` (cover, contents, 19 chapters, appendices, glossary, index; the three
-set-ups: phone alone, laptop screen + phone mic, laptop alone, and casting/HDMI to a TV) and its printable
-`flute-hero-manual.pdf` (page numbers in the contents and index). Pictures, numbered boxes and the PDF all come from
-`node tools/make-flute-manual.js` (needs `pdftotext` for the page numbers): re-run it after any visible change.
+**The manual:** Flute Hero is part four of the one Rhythm Shop manual (`manual.html`, `/flute-manual`, printable as
+`rhythm-shop-manual.pdf`): the three set-ups (phone alone, laptop screen + phone mic, laptop alone, casting/HDMI to a TV),
+every setting, tuning, timing, showing it to someone, the songbook, specs. Pictures: `tools/make-flute-manual.js`, then
+`tools/make-shop-manual.js` (prints the PDF; needs `pdftotext` for page numbers).
 
 Like Guitar Hero, but the controller is your flute. The song's tune falls toward you, one lane per
 note (C red up to B violet, the same colours in every song). Each note is a bar as long as you hold it. On the right is **Now / Next** with the fingering picture, and what the mic hears

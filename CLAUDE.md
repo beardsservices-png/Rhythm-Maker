@@ -143,7 +143,8 @@ and **BHS Studio** (`public/studio.html`). See `README.md` for the file map.
   lookahead limiter to −1 dBFS. Export has a "Hear it first" preview.
 - **The manual** `public/manual.html` is the whole Rhythm Shop's book (Dec 2026, Brian: "the full Rhythm Shop manual"):
   parts Welcome · Studio (the old Studio manual; its anchors kept, so the Studio's ? links still land) · Practice Mode ·
-  Flute Hero (summary; the full one is `flute-hero-manual.html`) · Guitar lessons · the TV (StudioView + More) · Help ·
+  Flute Hero (all of it: ONE manual, Brian: "Do not make them separate. I am the only one using the app"; its anchors are
+  `fh-…`, `flute-hero-manual.html` just redirects `#x` → `manual.html#fh-x`) · Guitar lessons · the TV (StudioView + More) · Help ·
   Appendices, glossary, index. Chapter numbers, contents and index are built by the page's script (add an `h2 id` and it's
   numbered; add index terms to `IDX`). Pictures: `data-shot="x"` = `manual/x.png` (Studio, `tools/make-manual.js`, server
   on 5199), `flute/x` (`tools/make-flute-manual.js`), `shop/x` (`tools/make-shop-manual.js`, which also prints
@@ -194,9 +195,9 @@ and **BHS Studio** (`public/studio.html`). See `README.md` for the file map.
   (`startLocalMic`, started inside the tap on a song), one column, a tall game layout (top band + full-width lanes), tap to pause,
   a card on the home page. Notes are bars as long as they're held; slowed down, each note keeps its 100% length (`n.d`
   uses the full-speed step; the guide tune's `n.l` is shortened during play and restored in `restoreMix`). A `?` beside
-  every setting (`HELP` / `CH_HELP`, each `sec` = an anchor in the manual). `opts.lib` (*My library songs*) starts `hide`: the library
-  list (`/api/projects`) is not even fetched, so songs kept for his own practice never show in a demo. **Manual:** `flute-hero-manual.html` + `.pdf`,
-  pictures/boxes/PDF from `tools/make-flute-manual.js` (re-run after visible changes; tests check every link and anchor). Its songbook `js/tv/flute-songs.js` is PUBLIC DOMAIN ONLY
+  every setting (`HELP` / `CH_HELP`, each `sec` = anchor `fh-<sec>` in `manual.html`). `opts.lib` (*My library songs*) starts `hide`: the library
+  list (`/api/projects`) is not even fetched, so songs kept for his own practice never show in a demo. **Manual:** part four of `manual.html`; pictures from
+  `tools/make-flute-manual.js`, then `tools/make-shop-manual.js` for the PDF (tests check every link and anchor). Its songbook `js/tv/flute-songs.js` is PUBLIC DOMAIN ONLY
   (this repo is public); every bar is checked by the test. MediaPipe is pinned to 0.10.21: 0.10.22 was never released (404), which had also broken Practice
   Mode's "watch my hands".
 - **Guitar lessons** (15 Dec 2026, `public/guitar.html`, a beginner course pitched at ages 10-13, self-paced on a phone): Levels 0-1 in

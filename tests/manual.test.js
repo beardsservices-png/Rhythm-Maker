@@ -39,6 +39,7 @@ const wait = ms => new Promise(r => setTimeout(r, ms));
     ok('chapter titles are whole in the contents', /^1\. What's in the Rhythm Shop/.test(m.tocFirst || ''), m.tocFirst);
     ok('an index and a glossary', m.idx >= 150 && m.gl >= 30, `${m.idx} ${m.gl}`);
     ok('every picture loads, with numbered boxes', m.badImg.length === 0 && m.shots >= 20 && m.marks >= 80, `${m.shots} ${m.marks} ${m.badImg.join(',')}`);
+    ok('Flute Hero is all in the book (no second manual)', await page.evaluate(() => ['fh-setup', 'fh-screen', 'fh-settings', 'fh-tune', 'fh-timing', 'fh-show', 'fh-songbook', 'fh-specs'].every(id => document.getElementById(id)) && !/Each student|band room|Rhythm Shop's owner|person who runs/.test(document.body.innerText)));
     ok('one part for each corner of the shop', ['Welcome', 'Studio', 'Practice', 'Flute Hero', 'Guitar', 'TV', 'Help', 'Appendices'].every(w => m.parts.some(p => p.includes(w))), m.parts.join(' | '));
     ok('the live address is written in', /rhythm-maker-production\.up\.railway\.app/.test(m.host || ''), m.host);
     ok('no errors', errs.length === 0, errs.join(' | '));
