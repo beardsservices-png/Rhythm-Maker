@@ -228,9 +228,20 @@ const PD = require('../public/js/practice/pitch-detector.js');
     ok('quitting puts the tune\'s note lengths back', await page.evaluate(() => Project.tracks().find(t => t.name === 'Flute').patterns[0].find(n => n && n.l).l === 4));
     await page.evaluate(() => { const o = FluteHero.opts(); o.speed = 1; o.guide = 'off'; });
 
+    // your own library is hidden unless the setting says Shown (it may hold songs kept for private practice)
+    await fetch(B + '/api/projects/Private%20practice%20song', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ data: { version: 3, bpm: 90, tracks: [], sections: [] } }) });
+    await page.evaluate(() => { const o = FluteHero.opts(); o.lib = 'hide'; });
+    await page.reload(); await page.waitForSelector('#songs button[data-book="hot-cross"]');
+    await page.evaluate(() => { FluteHero.opts().lib = 'hide'; });
+    ok('library songs start hidden', await page.evaluate(() => FluteHero.opts().lib) === 'hide' && await page.locator('#songs [data-lib]').count() === 0 && !/Your songs/.test(await page.locator('#songs').textContent()));
+    await page.click('[data-o="lib"]'); await page.waitForSelector('#songs [data-lib]', { timeout: 4000 }).catch(() => {});
+    ok('Shown lists them under Your songs', await page.locator('#songs [data-lib="Private practice song"]').count() === 1);
+    await page.click('[data-o="lib"]'); await wait(600);
+    ok('Hidden again takes them off the list', await page.locator('#songs [data-lib]').count() === 0);
+
     // a ? beside every setting; each opens its help, and ○ / Esc closes it
     const qs = await page.$$eval('#opts [data-h]', b => b.map(x => x.dataset.h));
-    ok('every setting has a ?', qs.length === 10, qs.join(','));
+    ok('every setting has a ?', qs.length === 11, qs.join(','));
     let helpOk = true;
     for (const k of qs) { await page.click(`[data-h="${k}"]`); await page.waitForSelector('#hok');
       const t = (await page.locator('#box').textContent()).length; await page.keyboard.press('Escape'); await wait(80);

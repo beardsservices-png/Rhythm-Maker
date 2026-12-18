@@ -113,6 +113,9 @@ beat lines and a progress line across the top. **Slowed down (75% / 50%) each no
 shortened to match while the song plays (put back after). The score panel shows level and speed; results list the
 **notes to practise** and what Perfect/Good/Missed mean. A **?** beside every setting (and on the set-up panel, the part
 picker and the pause menu) explains every choice. Short addresses: `/flute`, `/mic`, `/flute-manual`.
+**My library songs: Hidden / Shown** (18 Dec, Brian: "I don't want to jeopardize any songs that are 'for practice only'"):
+starts Hidden, so Flute Hero lists only the free songbook and built-in pieces (it doesn't even ask the server for the
+library list); Shown adds *Your songs*. The manual's pictures were taken with an empty library.
 **The manual:** `public/flute-hero-manual.html` (cover, contents, 19 chapters, appendices, glossary, index; the three
 set-ups: phone alone, laptop screen + phone mic, laptop alone, and casting/HDMI to a TV) and its printable
 `flute-hero-manual.pdf` (page numbers in the contents and index). Pictures, numbered boxes and the PDF all come from

@@ -188,7 +188,7 @@
     <li>Scores, stars, streaks and a <b>best score</b> kept for every song, part, way of playing and level.</li>
     <li>After each song: the <b>notes to practise</b> (the ones missed most).</li>
     <li>17 free <b>songbook</b> songs in three levels, written for a beginner flute (see <a href="#songbook">Appendix C</a>).</li>
-    <li>Built-in classical pieces, and any song in your own Rhythm Shop library: pick which part is yours.</li>
+    <li>Built-in classical pieces, and any song in your own Rhythm Shop library (kept hidden until you choose to show it): pick which part is yours.</li>
     <li>Works with touch, a mouse, a keyboard, or a game controller.</li>
     <li>The sound never leaves the device that hears it: only the note name and loudness are sent.</li>
     <li>Settings, tuning and best scores are saved, the same on every device.</li>
@@ -331,7 +331,7 @@
     <tr><th>Shelf</th><th>What it is</th></tr>
     <tr><td><b>Flute songbook</b> (three levels)</td><td>17 well-known tunes, all free to use (public domain), written out for a beginner flute, each with piano chords, a bass and a click. List in <a href="#songbook">Appendix C</a>.</td></tr>
     <tr><td><b>Built-in pieces</b></td><td>Classical pieces in the Rhythm Shop: Bach (Prelude in C, Passion Chorale), Beethoven (Für Elise, Ode to Joy, Symphony No. 5's opening), Greensleeves, Hot Cross Buns. Some were written for piano or orchestra: the flute plays the top line.</td></tr>
-    <tr><td><b>Your songs</b></td><td>Songs saved in the Rhythm Shop's Studio. Any song with a tune in it can be played; drums-only songs and recordings cannot (there are no notes to read).</td></tr>
+    <tr><td><b>Your songs</b></td><td>Songs saved in the Rhythm Shop's Studio. Listed only when <a href="#set-library">My library songs</a> is set to Shown (it starts Hidden). Any song with a tune in it can be played; drums-only songs and recordings cannot (there are no notes to read).</td></tr>
   </table>
   <h3 id="parts">Which part do you play?</h3>
   <p>Opening a song asks which part is yours. A song can have several instruments; your part's notes fall in the lanes
@@ -483,6 +483,12 @@
     <tr><td><b>Fast</b></td><td>About 1¾ seconds ahead: the notes move faster, closer together.</td></tr>
   </table>
   <p>This only changes how early you see the notes, not the song's speed. On Easy you see a little further ahead.</p>
+  <h3 id="set-library">My library songs</h3>
+  <table>
+    <tr><td style="width:24%"><b>Hidden</b> (start)</td><td>Only the free songbook and the built-in pieces are listed. Songs in the Rhythm Shop's own library (which may include songs kept for private practice) stay out of sight: the setting to use when showing Flute Hero to someone.</td></tr>
+    <tr><td><b>Shown</b></td><td>The library's songs are listed too, under <b>Your songs</b>.</td></tr>
+  </table>
+  <p>Showing them only lists them on this screen; nothing is shared or copied. Like every setting, it is the same on every device.</p>
 
   <h2 id="tune"><span class="ch">13</span>Tune to my flute <a class="top" href="#contents">contents ↑</a></h2>
   <p>Every flute, microphone and room is a little different. If the game will not take a note you know you played right,
@@ -541,6 +547,7 @@
   <ul>
     <li><b>Show the class</b>: laptop on the projector or TV (3.4), a phone on the player's stand as the microphone (3.2). An HDMI
       cable or projector lead has no delay.</li>
+    <li><b>Keep My library songs on Hidden</b> when showing it, so only the free songbook and built-in pieces are on screen.</li>
     <li><b>One player at a time</b> per screen and code: the microphone listens for one flute. Players can take turns; best
       scores are kept per song, part, way of playing and level (not per person).</li>
     <li><b>Each student at home</b> can use their own phone on its own (3.1); they need the Rhythm Shop password.</li>
@@ -713,7 +720,7 @@ const IDX = {
   'Hearing needle': ['screen'], 'Hit line': ['screen', 'g-hit'], 'Home screen icon': ['install'],
   'How close counts': ['set-close'], 'How it plays': ['set-mode'], 'Lanes': ['screen', 'g-lane', 'colours'],
   'Laptop + phone': ['setup-laptop-phone'], 'Laptop on its own': ['setup-laptop'], 'Lessons, using in': ['lessons'],
-  'Level': ['set-level', 'g-level'], 'Library songs': ['songs-list'], 'Line up my timing': ['timing'],
+  'Level': ['set-level', 'g-level'], 'Library songs': ['songs-list', 'set-library'], 'My library songs': ['set-library'], 'Hiding your own songs': ['set-library'], 'Line up my timing': ['timing'],
   'Microphone permission': ['trouble-mic'], 'Missed': ['judging'], 'Multiplier': ['points', 'g-multiplier'],
   'Notes fall': ['set-fall'], 'Notes to practise': ['results'], 'Octaves': ['judging', 'g-octave'], 'Parts': ['parts', 'g-part'],
   'Password': ['signin'], 'Path for a beginner': ['path'], 'Pause': ['pause'], 'Perfect': ['judging'], 'Phone on its own': ['setup-phone'],

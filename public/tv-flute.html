@@ -155,16 +155,18 @@ const CHOICES = {
   backing: [['full', 'Full'], ['low', 'Low'], ['off', 'Off']],
   fing: [['show', 'Show'], ['hide', 'Hide']],
   picky: [[60, 'Normal'], [85, 'Easy-going'], [40, 'Strict']],
-  look: [['slow', 'Slow'], ['normal', 'Normal'], ['fast', 'Fast']]
+  look: [['slow', 'Slow'], ['normal', 'Normal'], ['fast', 'Fast']],
+  lib: [['hide', 'Hidden'], ['show', 'Shown']]
 };
-const LABEL = { mode: 'How it plays', diff: 'Level', speed: 'Speed', guide: 'TV plays the tune', backing: 'The band', fing: 'Fingering picture', look: 'Notes fall', picky: 'How close counts' };
+const LABEL = { mode: 'How it plays', diff: 'Level', speed: 'Speed', guide: 'TV plays the tune', backing: 'The band', fing: 'Fingering picture', look: 'Notes fall', picky: 'How close counts', lib: 'My library songs' };
 const HINT = {
   mode: { along: 'The song keeps going, like Guitar Hero.', wait: 'Each note waits until you play it. No band.' },
   diff: { easy: 'Notes on the beat only.', normal: 'Notes on the beat and in between.', hard: 'Every note of the tune.' },
   picky: { 60: 'A note counts within about half a semitone.', 85: 'Counts even when a note is well off: good for a first try.', 40: 'Only a well-tuned note counts.' },
+  lib: { hide: 'Only the free songbook and the built-in pieces are listed. Your own library stays out of sight (good for showing someone).', show: 'Your Rhythm Shop library is listed too, under Your songs.' },
   guide: { off: 'You are the tune.', quiet: 'Softly, to follow. The phone may hear it: keep it close to you.', loud: 'For learning how it goes. Scores are not fair with this on.' }
 };
-let opts = { mode: 'along', diff: 'easy', speed: 1, guide: 'off', backing: 'low', fing: 'show', look: 'normal', picky: 60, delay: null, tune: null };
+let opts = { mode: 'along', diff: 'easy', speed: 1, guide: 'off', backing: 'low', fing: 'show', look: 'normal', picky: 60, lib: 'hide', delay: null, tune: null };
 let best = {};
 let ac = null;
 const delay = () => opts.delay != null ? opts.delay : ((ac && (ac.outputLatency || ac.baseLatency)) || 0.04) + 0.15;
@@ -247,7 +249,8 @@ const CH_HELP = {
   backing: { full: 'Piano chords, bass and a click (or drums) at full volume.', low: 'The band, quieter.', off: 'No band: only you (and the tune, if that is on).' },
   fing: { show: 'Shows which keys to press for the note to play now and the next one.', hide: 'No pictures: for players who know the fingerings.' },
   picky: { 60: 'A note counts within about half a semitone (60 cents) of right.', 85: 'Counts even when a note is well off (85 cents): good for a first try.', 40: 'Only a well-tuned note counts (40 cents).' },
-  look: { slow: 'You see about 3 seconds ahead: notes move slower and sit further apart.', normal: 'About 2½ seconds ahead.', fast: 'About 1¾ seconds ahead: notes move faster, closer together.' }
+  look: { slow: 'You see about 3 seconds ahead: notes move slower and sit further apart.', normal: 'About 2½ seconds ahead.', fast: 'About 1¾ seconds ahead: notes move faster, closer together.' },
+  lib: { hide: 'Only the free songbook and the built-in pieces are listed. Songs in your own Rhythm Shop library stay out of sight: good when showing someone.', show: 'Your library songs are listed too, under Your songs.' }
 };
 const HELP = {
   mode: { t: 'How it plays', sec: 'set-mode' },
@@ -257,6 +260,7 @@ const HELP = {
   backing: { t: 'The band', sec: 'set-band' },
   fing: { t: 'Fingering picture', sec: 'set-fingering', more: 'A filled circle = key pressed down; an empty circle = key up. T is the left thumb key, E♭ the right little finger. It is a teaching aid: check it against your method book.' },
   picky: { t: 'How close counts', sec: 'set-close', more: '100 cents = one semitone (C to C♯). The learned tuning (Tune to my flute) is allowed for first.' },
+  lib: { t: 'My library songs', sec: 'set-library', more: 'It starts Hidden. Showing them is only a list on this screen: nothing is shared or copied.' },
   look: { t: 'Notes fall', sec: 'set-fall', more: 'This only changes how early you see the notes. The song\'s speed is the Speed setting.' },
   tuneb: { t: 'Tune to my flute', sec: 'tune', b: `<p>If it will not take a note you know you played right, let it learn your flute.</p><ul><li>Stay quiet for 2 seconds: it listens to the room.</li><li>Then hold each note it shows (C D E F G A B♭ B) steadily for about a second. Skip any note you do not know yet.</li><li>It learns how sharp or flat your flute plays each note (it allows up to 45 cents), how clear the microphone hears you, and how loud the room is.</li></ul><p>A wrong note still does not count. <b>Back to the standard</b> undoes it.</p>` },
   cal: { t: 'Line up my timing', sec: 'timing', b: `<p>The speakers, the microphone and (with a phone as the microphone) the Wi-Fi each add a little delay. If notes you played on time come out late or missed, measure it:</p><ul><li>Choose it, then play a short tongued note ("tu") right on each of 8 clicks.</li><li>It works out the delay and judges every note with it in mind.</li></ul><p>Do it again whenever you change the set-up (another phone, casting to a TV, Bluetooth speakers).</p>` },
@@ -296,7 +300,7 @@ function paintOpts() {
     $('hok').onclick = () => { unbox(); TvNav.first('#manb'); };
   };
   $('opts').querySelectorAll('[data-o]').forEach(b => {
-    b.onclick = () => { const k = b.dataset.o, list = CHOICES[k], i = list.findIndex(c => c[0] === opts[k]); opts[k] = list[(i + 1) % list.length][0]; TvStore.set('fh-opts', opts); paintOpts(); TvNav.first(`[data-o="${k}"]`); };
+    b.onclick = () => { const k = b.dataset.o, list = CHOICES[k], i = list.findIndex(c => c[0] === opts[k]); opts[k] = list[(i + 1) % list.length][0]; TvStore.set('fh-opts', opts); paintOpts(); TvNav.first(`[data-o="${k}"]`); if (k === 'lib') loadList(true); };
     b.onfocus = () => { const h = HINT[b.dataset.o]; $('hint').textContent = h ? h[opts[b.dataset.o]] || '' : ''; };
   });
   $('tuneb').onclick = tuneFlute;
@@ -305,9 +309,10 @@ function paintOpts() {
   $('cal').onfocus = () => { $('hint').textContent = `Play a short note on each of 8 clicks. ${PHONE ? 'The phone' : 'The TV, the phone and the Wi-Fi each'} add a little delay; this measures it so notes are judged fairly.`; };
   $('leave').onclick = () => { location.href = HOME; };
 }
-async function loadList() {
+async function loadList(keepFocus) {
   let names = [];
-  try { const r = await fetch('/api/projects', { cache: 'no-store' }); if (r.ok) names = (await r.json()).names || []; } catch (_) { /* offline */ }
+  // your own library (it may hold songs kept for your own practice) is listed only when the setting says Shown
+  if (opts.lib === 'show') { try { const r = await fetch('/api/projects', { cache: 'no-store' }); if (r.ok) names = (await r.json()).names || []; } catch (_) { /* offline */ } }
   // The beat templates (trap, boom bap…) are chords and bass lines, one or two notes: no tune for a flute.
   const BEATS = new Set(['blank', 'trap', 'boombap', 'lofi', 'house', 'rnb']);
   const tpl = Templates.list().filter(t => !BEATS.has(t.id));
@@ -317,6 +322,7 @@ async function loadList() {
     + `<h3>Built-in pieces</h3>` + tpl.map(t => btn(`data-tpl="${t.id}"`, t.label, bestFor('tpl:' + t.id) || t.blurb || '')).join('')
     + (names.length ? `<h3>Your songs</h3>` + names.map(n => btn(`data-lib="${tvEsc(n)}"`, n, bestFor(n) || 'pick the part you play')).join('') : '');
   $('songs').querySelectorAll('button').forEach(b => b.onclick = () => open(b.dataset.book ? { book: b.dataset.book } : b.dataset.pre ? { pre: b.dataset.pre } : b.dataset.tpl ? { tpl: b.dataset.tpl } : { lib: b.dataset.lib }, b.firstChild.textContent));
+  if (keepFocus) return;
   const last = sessionStorage.getItem('bhs.fh.last');
   const lastBtn = last && [...$('songs').querySelectorAll('button')].find(b => srcKey(b.dataset) === last);
   if (lastBtn) TvNav.focus(lastBtn); else TvNav.first('#songs button');
